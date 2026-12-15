@@ -6,7 +6,9 @@ const buttonActions = {
   skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },
   skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
   skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },
-  pass: { type: 'ROOM_ACTION', skill: 'pass' }
+  pass: { type: 'ROOM_ACTION', skill: 'pass' },
+  launch: { type: 'TRAVEL' },
+  land: { type: 'LAND' }
 };
 
 const choiceActions = {
@@ -30,6 +32,5 @@ export function resolvePadAction(state, content, message) {
 
   if (control.type !== 'button' || value !== true) return null;
   if (control.disabled) return null;
-  if (controlId === 'land') return { type: 'LAND' };
   return buttonActions[controlId] || null;
 }

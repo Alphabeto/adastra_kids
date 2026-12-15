@@ -29,12 +29,34 @@ test('advances through setup, selection, and placeholder room flow', () => {
   assert.equal(mapView.title, 'Exploradores Estelares');
   assert.doesNotMatch(mapView.narration, /Misión de rescate/);
   const firstPlanet = state.galaxy.planets.find(planet => !planet.decorative);
+  const secondPlanet = state.galaxy.planets.find(planet => !planet.decorative && planet.id !== firstPlanet.id);
+  const startingFuel = state.fuel;
   state = reduce(state, { type: 'SELECT_PLANET', planetId: firstPlanet.id }, content);
-  assert.equal(state.stage, 'PLANET_MAP');
-  assert.equal(state.fuel, 5);
+  assert.equal(state.stage, 'GALAXY_MAP');
+  assert.equal(state.fuel, startingFuel);
   assert.equal(state.selectedPlanetId, firstPlanet.id);
-  assert.equal(buildScreenView(state, content).scene.params.selectedPlanetId, firstPlanet.id);
+  const firstFocusView = buildScreenView(state, content);
+  assert.equal(firstFocusView.scene.params.selectedPlanetId, firstPlanet.id);
+  assert.equal(firstFocusView.scene.params.focusKey, firstPlanet.id);
+  assert.equal(firstFocusView.scene.params.locations.length, 3);
+  const launchControl = buildPadView(state, content).controls.find(control => control.id === 'launch');
+  assert.equal(launchControl.label, '🎯 Seleccionar');
+  assert.equal(launchControl.disabled, false);
+  state = reduce(state, { type: 'SELECT_PLANET', planetId: secondPlanet.id }, content);
+  assert.equal(state.fuel, startingFuel);
+  assert.equal(buildScreenView(state, content).scene.params.selectedPlanetId, secondPlanet.id);
+  state = reduce(state, { type: 'SELECT_PLANET', planetId: firstPlanet.id }, content);
+  assert.equal(state.fuel, startingFuel);
+  assert.deepEqual(
+    resolvePadAction(state, content, { type: 'control', payload: { controlId: 'launch', value: true } }),
+    { type: 'TRAVEL' }
+  );
+  state = reduce(state, { type: 'TRAVEL' }, content);
+  assert.equal(state.stage, 'PLANET_MAP');
+  assert.equal(state.fuel, startingFuel - 1);
   assert.equal(state.travel.toId, firstPlanet.id);
+  assert.equal(buildScreenView(state, content).scene.params.selectedPlanetId, firstPlanet.id);
+  assert.equal(buildScreenView(state, content).scene.params.focusKey, null);
   const locations = getPlanetLocations(state.seed, firstPlanet);
   const planetPadView = buildPadView(state, content);
   assert.equal(planetPadView.controls.some(control => control.id === 'jump'), false);
@@ -115,6 +137,7 @@ test('rotates the first player by room and completes the configured adventure', 
     type: 'SELECT_PLANET',
     planetId: state.galaxy.planets.find(planet => !planet.decorative).id
   }, content);
+  state = reduce(state, { type: 'TRAVEL' }, content);
 
   const firstRoomView = buildPadView({ ...state, stage: 'ROOM_TURN' }, content);
   assert.match(firstRoomView.turn, /Lyra Vega/);
@@ -123,6 +146,7 @@ test('rotates the first player by room and completes the configured adventure', 
     if (state.stage === 'GALAXY_MAP') {
       const nextPlanet = state.galaxy.planets.find(planet => !planet.decorative && !state.visitedPlanets.includes(planet.id));
       state = reduce(state, { type: 'SELECT_PLANET', planetId: nextPlanet.id }, content);
+      state = reduce(state, { type: 'TRAVEL' }, content);
     }
     for (let room = 0; room < 4; room += 1) {
       if (state.stage === 'PLANET_MAP') {

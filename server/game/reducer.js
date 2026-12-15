@@ -72,15 +72,26 @@ export function reduce(state, action, content) {
 
     case 'SELECT_PLANET': {
       if (state.stage !== 'GALAXY_MAP' || !state.galaxy) return state;
-      if (state.visitedPlanets.includes(action.planetId)) return state;
+      const planet = state.galaxy.planets.find(entry => entry.id === action.planetId && !entry.decorative);
+      if (!planet) return state;
+      return { ...state, selectedPlanetId: planet.id, selectedLocationId: null };
+    }
+
+    case 'TRAVEL': {
+      if (state.stage !== 'GALAXY_MAP' || !state.galaxy || !state.selectedPlanetId) return state;
       if (state.fuel < 1) return state;
-      const destination = state.galaxy.planets.find(planet => planet.id === action.planetId && !planet.decorative);
-      if (!destination || state.visitedPlanets.includes(destination.id)) return state;
+      const destination = state.galaxy.planets.find(planet => planet.id === state.selectedPlanetId && !planet.decorative);
+      if (!destination) return state;
+      if (destination.id === state.currentPlanetId) return state;
       const fromId = state.currentPlanetId;
-      const visitedPlanets = [...state.visitedPlanets, destination.id];
+      const visitedPlanets = state.visitedPlanets.includes(destination.id)
+        ? state.visitedPlanets
+        : [...state.visitedPlanets, destination.id];
       const galaxy = {
         ...state.galaxy,
-        planets: state.galaxy.planets.map(planet => planet.id === destination.id ? { ...planet, visited: true } : planet)
+        planets: state.galaxy.planets.map(planet => (
+          planet.id === destination.id ? { ...planet, visited: true } : planet
+        ))
       };
       return {
         ...state,

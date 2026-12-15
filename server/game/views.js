@@ -60,12 +60,11 @@ export function buildPadView(state, content) {
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton('continue', '➡️ Continuar')];
   } else if (state.stage === 'GALAXY_MAP') {
-    const visited = new Set(state.visitedPlanets);
     controls = [{
       type: 'choice',
       id: 'planet',
       options: (state.galaxy?.planets || [])
-        .filter(planet => !planet.decorative && !visited.has(planet.id))
+        .filter(planet => !planet.decorative)
         .map(planet => {
           const biome = content.planets.find(entry => entry.id === planet.biomeId);
           return {
@@ -74,6 +73,10 @@ export function buildPadView(state, content) {
             selected: planet.id === state.selectedPlanetId
           };
         })
+    }, {
+      ...controlButton('launch', '🎯 Seleccionar', 'primary'),
+      position: 'action',
+      disabled: !state.selectedPlanetId || state.fuel < 1 || state.selectedPlanetId === state.currentPlanetId
     }];
   } else if (state.stage === 'PLANET_MAP') {
     const planet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
@@ -124,7 +127,8 @@ export function buildPadView(state, content) {
 
 export function buildScreenView(state, content, padConnected = false) {
   const mission = content.missions.find(entry => entry.id === state.selectedMissionId);
-  const planet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
+  const focusedPlanetId = state.stage === 'GALAXY_MAP' ? state.selectedPlanetId : state.currentPlanetId;
+  const planet = state.galaxy?.planets.find(entry => entry.id === focusedPlanetId);
   const inRoom = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage) && planet;
   const planetLocations = planet ? getPlanetLocations(state.seed, planet) : [];
   const selectedLocation = planetLocations.find(location => location.id === state.selectedLocationId) || null;
@@ -136,9 +140,10 @@ export function buildScreenView(state, content, padConnected = false) {
         params: {
           galaxy: state.galaxy,
           currentPlanetId: state.currentPlanetId,
-          selectedPlanetId: state.stage === 'PLANET_MAP' ? state.currentPlanetId : state.selectedPlanetId,
-          locations: state.stage === 'PLANET_MAP' ? planetLocations : [],
+          selectedPlanetId: focusedPlanetId,
+          locations: state.stage === 'GALAXY_MAP' || state.stage === 'PLANET_MAP' ? planetLocations : [],
           selectedLocation,
+          focusKey: state.stage === 'GALAXY_MAP' ? state.selectedPlanetId : null,
           visitedIds: state.visitedPlanets,
           travel: state.travel
         }
