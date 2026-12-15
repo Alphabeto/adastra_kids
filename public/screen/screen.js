@@ -21,6 +21,12 @@ document.querySelector('#debugReset').addEventListener('click', () => socket.emi
 document.querySelector('#regenerateGalaxy').addEventListener('click', () => {
   socket.emit('screen:debug:regenerate', document.querySelector('#debugSeed').value.trim());
 });
+document.querySelector('#debugAddItem').addEventListener('click', () => {
+  socket.emit('screen:debug:item:add', document.querySelector('#debugItemId').value);
+});
+document.querySelector('#debugRemoveItem').addEventListener('click', () => {
+  socket.emit('screen:debug:item:remove', document.querySelector('#debugItemId').value);
+});
 qualitySelect.addEventListener('change', () => director?.setRenderQuality(qualitySelect.value));
 
 function setDebugEnabled(enabled) {

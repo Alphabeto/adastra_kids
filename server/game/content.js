@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validateEffectList } from './effects.js';
+import { validateCondition } from './conditions.js';
 
 const dataDirectory = fileURLToPath(new URL('../../data/', import.meta.url));
 
@@ -170,9 +172,14 @@ export function validateContent(content) {
 
   for (const [index, item] of content.items.entries()) {
     const label = `items.json[${index}]`;
-    assertFields(item, ['name', 'emoji', 'description', 'type', 'effects'], label);
+    assertFields(item, ['name', 'emoji', 'description', 'type', 'effects', 'tags', 'uses', 'consumable'], label);
     for (const field of ['name', 'emoji', 'description', 'type']) assertString(item[field], `${label}.${field}`);
-    assertFields(item.effects, [], `${label}.effects`);
+    if (Array.isArray(item.effects)) validateEffectList(item.effects, `${label}.effects`);
+    else assertFields(item.effects, [], `${label}.effects`);
+    assert(Array.isArray(item.tags), `${label}.tags debe ser una lista.`);
+    item.tags.forEach(tag => assertString(tag, `${label}.tags`));
+    assert(item.uses === null || (Number.isInteger(item.uses) && item.uses >= 0), `${label}.uses debe ser null o un entero no negativo.`);
+    assert(typeof item.consumable === 'boolean', `${label}.consumable debe ser booleano.`);
   }
 
   for (const field of ['creatures', 'npcs']) {
@@ -197,6 +204,28 @@ export function validateContent(content) {
   }
 
   validateNames(content.galaxyNames, biomeIds, config);
+
+  for (const item of content.items) {
+    if (item.effects && Array.isArray(item.effects)) validateEffectList(item.effects, `items.json:${item.id}.effects`);
+  }
+
+  function validateVocabulary(value, label) {
+    if (Array.isArray(value)) {
+      value.forEach((entry, index) => validateVocabulary(entry, `${label}[${index}]`));
+      return;
+    }
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (['effects', 'onSolved', 'onAssist'].includes(key) && Array.isArray(child)) {
+        validateEffectList(child, `${label}.${key}`);
+      }
+      if (['visibleIf', 'enabledIf', 'requires', 'condition'].includes(key)) {
+        validateCondition(child, `${label}.${key}`);
+      }
+      validateVocabulary(child, `${label}.${key}`);
+    }
+  }
+  validateVocabulary(content, 'content');
   return content;
 }
 

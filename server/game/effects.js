@@ -1,0 +1,164 @@
+export const EFFECT_NAMES = new Set([
+  'hull',
+  'fuel',
+  'stars',
+  'giveItem',
+  'removeItem',
+  'setFlag',
+  'clearFlag',
+  'missionProgress',
+  'status',
+  'narrate',
+  'unlockHotspot',
+  'revealHotspot',
+  'completeLocation',
+  'clearPlanet',
+  'goTo'
+]);
+
+export function validateEffect(effect, label = 'effect') {
+  if (!effect || typeof effect !== 'object' || Array.isArray(effect)) {
+    throw new Error(`${label} debe ser un objeto.`);
+  }
+  if (!Object.hasOwn(effect, 'do') || typeof effect.do !== 'string') {
+    throw new Error(`${label} debe tener el campo "do" como texto.`);
+  }
+  if (!EFFECT_NAMES.has(effect.do)) throw new Error(`Efecto desconocido "${effect.do}" en ${label}.`);
+  return true;
+}
+
+function cloneState(state) {
+  return {
+    ...state,
+    inventory: [...(state.inventory || [])],
+    flags: { ...(state.flags || {}) },
+    missionProgress: { ...(state.missionProgress || {}) },
+    statuses: { ...(state.statuses || {}) },
+    unlockedHotspots: [...(state.unlockedHotspots || [])],
+    revealedHotspots: [...(state.revealedHotspots || [])],
+    completedLocations: [...(state.completedLocations || [])],
+    clearedPlanets: [...(state.clearedPlanets || [])],
+    fx: [...(state.fx || [])]
+  };
+}
+
+function replaceSlots(values, itemId) {
+  return values.includes(itemId) ? values : [...values, itemId];
+}
+
+export function applyEffects(state, effects, ctx = {}) {
+  validateEffectList(effects);
+  let next = cloneState(state);
+  const fx = [];
+  const slots = ctx.cargoSlots ?? state.cargoSlots ?? 6;
+  const narrate = ctx.narrate || ((text) => String(text)
+    .replaceAll('{player}', ctx.player ?? '')
+    .replaceAll('{planet}', ctx.planet ?? '')
+    .replaceAll('{location}', ctx.location ?? ''));
+
+  for (const effect of effects) {
+    switch (effect.do) {
+      case 'hull': {
+        const maxHull = ctx.maxHull ?? state.maxHull ?? 6;
+        const delta = Number(effect.delta);
+        if (!Number.isFinite(delta)) throw new Error('hull.delta debe ser numérico.');
+        next.hull = Math.max(0, Math.min(maxHull, (next.hull ?? 0) + delta));
+        break;
+      }
+      case 'fuel': {
+        const delta = Number(effect.delta);
+        if (!Number.isFinite(delta)) throw new Error('fuel.delta debe ser numérico.');
+        next.fuel = (next.fuel ?? 0) + delta;
+        break;
+      }
+      case 'stars': {
+        const delta = Number(effect.delta);
+        if (!Number.isFinite(delta)) throw new Error('stars.delta debe ser numérico.');
+        next.stars = (next.stars ?? 0) + delta;
+        break;
+      }
+      case 'giveItem': {
+        if (typeof effect.itemId !== 'string') throw new Error('giveItem.itemId debe ser texto.');
+        if (next.inventory.includes(effect.itemId)) break;
+        if (next.inventory.length >= slots) {
+          next.interaction = {
+            type: 'drop_item',
+            itemId: effect.itemId,
+            prompt: 'La bodega está llena. Elige un objeto para dejar.'
+          };
+          fx.push({ type: 'inventory_full', itemId: effect.itemId });
+          break;
+        }
+        next.inventory = [...next.inventory, effect.itemId];
+        fx.push({ type: 'item_gained', itemId: effect.itemId });
+        break;
+      }
+      case 'removeItem':
+        if (typeof effect.itemId !== 'string') throw new Error('removeItem.itemId debe ser texto.');
+        next.inventory = next.inventory.filter(itemId => itemId !== effect.itemId);
+        break;
+      case 'setFlag':
+        if (typeof effect.key !== 'string') throw new Error('setFlag.key debe ser texto.');
+        next.flags[effect.key] = Object.hasOwn(effect, 'value') ? effect.value : true;
+        break;
+      case 'clearFlag':
+        if (typeof effect.key !== 'string') throw new Error('clearFlag.key debe ser texto.');
+        delete next.flags[effect.key];
+        break;
+      case 'missionProgress': {
+        if (typeof effect.key !== 'string') throw new Error('missionProgress.key debe ser texto.');
+        if (Object.hasOwn(effect, 'value')) next.missionProgress[effect.key] = effect.value;
+        else {
+          const delta = Number(effect.delta);
+          if (!Number.isFinite(delta)) throw new Error('missionProgress.delta debe ser numérico.');
+          next.missionProgress[effect.key] = (Number(next.missionProgress[effect.key]) || 0) + delta;
+        }
+        break;
+      }
+      case 'status':
+        if (typeof effect.target !== 'string' || !['active', 'all'].includes(effect.target)) {
+          throw new Error('status.target debe ser "active" o "all".');
+        }
+        if (typeof effect.name !== 'string') throw new Error('status.name debe ser texto.');
+        next.statuses = { ...next.statuses, [effect.name]: { target: effect.target } };
+        break;
+      case 'narrate': {
+        if (typeof effect.text !== 'string') throw new Error('narrate.text debe ser texto.');
+        const text = narrate(effect.text);
+        next.storyNarration = text;
+        fx.push({ type: 'narration', text });
+        break;
+      }
+      case 'unlockHotspot':
+        if (typeof effect.hotspotId !== 'string') throw new Error('unlockHotspot.hotspotId debe ser texto.');
+        next.unlockedHotspots = replaceSlots(next.unlockedHotspots, effect.hotspotId);
+        break;
+      case 'revealHotspot':
+        if (typeof effect.hotspotId !== 'string') throw new Error('revealHotspot.hotspotId debe ser texto.');
+        next.revealedHotspots = replaceSlots(next.revealedHotspots, effect.hotspotId);
+        break;
+      case 'completeLocation':
+        if (typeof effect.locationId !== 'string') throw new Error('completeLocation.locationId debe ser texto.');
+        next.completedLocations = replaceSlots(next.completedLocations, effect.locationId);
+        break;
+      case 'clearPlanet':
+        if (typeof effect.planetId !== 'string') throw new Error('clearPlanet.planetId debe ser texto.');
+        next.clearedPlanets = replaceSlots(next.clearedPlanets, effect.planetId);
+        break;
+      case 'goTo':
+        if (typeof effect.locationId !== 'string') throw new Error('goTo.locationId debe ser texto.');
+        next.selectedLocationId = effect.locationId;
+        next.currentLocationId = effect.locationId;
+        break;
+    }
+  }
+
+  delete next.fx;
+  return { state: next, fx };
+}
+
+export function validateEffectList(effects, label = 'effects') {
+  if (!Array.isArray(effects)) throw new Error(`${label} debe ser una lista.`);
+  effects.forEach((effect, index) => validateEffect(effect, `${label}[${index}]`));
+  return true;
+}

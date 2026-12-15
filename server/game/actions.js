@@ -16,7 +16,13 @@ const choiceActions = {
   character: (value) => ({ type: 'SELECT_CHARACTER', characterId: value }),
   mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
   planet: (value) => ({ type: 'SELECT_PLANET', planetId: value }),
-  location: (value) => ({ type: 'SELECT_LOCATION', locationId: value })
+  location: (value) => ({ type: 'SELECT_LOCATION', locationId: value }),
+  drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value })
+};
+
+const inventoryActions = {
+  inventory: { type: 'OPEN_INVENTORY' },
+  close_inventory: { type: 'CLOSE_INVENTORY' }
 };
 
 export function resolvePadAction(state, content, message) {
@@ -32,5 +38,5 @@ export function resolvePadAction(state, content, message) {
 
   if (control.type !== 'button' || value !== true) return null;
   if (control.disabled) return null;
-  return buttonActions[controlId] || null;
+  return buttonActions[controlId] || inventoryActions[controlId] || null;
 }

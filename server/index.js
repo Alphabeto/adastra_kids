@@ -10,12 +10,14 @@ import { reduce } from './game/reducer.js';
 import { buildPadView, buildScreenView } from './game/views.js';
 import { resolvePadAction } from './game/actions.js';
 import { generateGalaxy } from './game/galaxy.js';
+import { loadSave, writeSave } from './game/save.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = express();
 app.locals.content = loadContent();
 const content = app.locals.content;
-let gameState = createInitialState(content);
+const savePath = path.join(root, 'saves', 'game.json');
+let gameState = loadSave(savePath, createInitialState, content);
 const server = http.createServer(app);
 const io = new SocketServer(server);
 
@@ -31,6 +33,7 @@ app.get('/pad', (_req, res) => res.sendFile(path.join(root, 'public/pad/index.ht
 let padSocket = null;
 
 function publishViews() {
+  writeSave(savePath, gameState);
   const screenView = buildScreenView(gameState, content, Boolean(padSocket));
   const padView = buildPadView(gameState, content);
   io.to('screen').emit('screen:view', screenView);
@@ -65,6 +68,19 @@ io.on('connection', socket => {
   socket.on('screen:debug:reset', () => {
     if (!socket.rooms.has('screen') || !socket.debugEnabled) return;
     gameState = createInitialState(content);
+    publishViews();
+  });
+
+  socket.on('screen:debug:item:add', itemId => {
+    if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof itemId !== 'string') return;
+    if (!content.items.some(item => item.id === itemId)) return;
+    gameState = reduce(gameState, { type: 'DEBUG_ADD_ITEM', itemId }, content);
+    publishViews();
+  });
+
+  socket.on('screen:debug:item:remove', itemId => {
+    if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof itemId !== 'string') return;
+    gameState = reduce(gameState, { type: 'DEBUG_REMOVE_ITEM', itemId }, content);
     publishViews();
   });
 

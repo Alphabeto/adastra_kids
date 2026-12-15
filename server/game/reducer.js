@@ -1,7 +1,9 @@
 import { generateGalaxy } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
+import { applyEffects } from './effects.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
+const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
 
 export function reduce(state, action, content) {
   switch (action.type) {
@@ -21,7 +23,7 @@ export function reduce(state, action, content) {
       if (!character) return state;
       const classInfo = content.classes.find(entry => entry.id === character.class);
       if (!classInfo || classInfo.isAdultClass !== (seat === 'captain')) return state;
-      const characters = [...state.characters, { seat, characterId: character.id }];
+      const characters = [...state.characters, { seat, characterId: character.id, ageTier: ageTiers[seat] }];
       return {
         ...state,
         characters,
@@ -38,6 +40,7 @@ export function reduce(state, action, content) {
         stage: 'BRIEFING'
       };
 
+    // DEPRECATED: remove at end of stage 5
     case 'CONTINUE':
       if (state.stage === 'BRIEFING') {
         const planetCount = content.config.lengths[state.length].planets;
@@ -138,6 +141,45 @@ export function reduce(state, action, content) {
 
     case 'RESET':
       return createInitialState(content);
+
+    case 'EFFECTS': {
+      if (!Array.isArray(action.effects)) return state;
+      const result = applyEffects(state, action.effects, {
+        cargoSlots: state.cargoSlots,
+        maxHull: state.maxHull,
+        narrate: text => text.replaceAll('{player}', state.characters.find(player => player.seat === (['kid1', 'kid2', 'captain'][state.turnIndex] || 'kid1'))?.characterId || '')
+      });
+      return { ...result.state, fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx })) };
+    }
+
+    case 'DEBUG_ADD_ITEM': {
+      if (typeof action.itemId !== 'string') return state;
+      if (!content.items.some(item => item.id === action.itemId)) return state;
+      const result = applyEffects(state, [{ do: 'giveItem', itemId: action.itemId }], { cargoSlots: state.cargoSlots });
+      return { ...result.state, fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx })) };
+    }
+
+    case 'DEBUG_REMOVE_ITEM': {
+      if (typeof action.itemId !== 'string') return state;
+      const result = applyEffects(state, [{ do: 'removeItem', itemId: action.itemId }], { cargoSlots: state.cargoSlots });
+      return { ...result.state, fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx })) };
+    }
+
+    case 'DROP_ITEM': {
+      if (typeof action.itemId !== 'string' || !(state.inventory || []).includes(action.itemId)) return state;
+      const requested = state.interaction?.itemId;
+      const result = applyEffects(state, [
+        { do: 'removeItem', itemId: action.itemId },
+        ...(requested ? [{ do: 'giveItem', itemId: requested }] : [])
+      ], { cargoSlots: state.cargoSlots });
+      return { ...result.state, interaction: null, fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx })) };
+    }
+
+    case 'OPEN_INVENTORY':
+      return { ...state, inventoryOpen: true };
+
+    case 'CLOSE_INVENTORY':
+      return { ...state, inventoryOpen: false };
 
     default:
       return state;

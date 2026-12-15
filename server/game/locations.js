@@ -10,6 +10,7 @@ const locationNames = {
   luna_caramelo: ['Colina de Caramelo', 'Bosque Esponjoso', 'Lago de Azúcar']
 };
 
+// DEPRECATED: remove at end of stage 5
 export function getPlanetLocations(seed, planet) {
   if (!planet?.id || !planet?.biomeId) throw new TypeError('A planet with an id and biomeId is required.');
   const random = createRng(`${seed}:${planet.id}:locations`);

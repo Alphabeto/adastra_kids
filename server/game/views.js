@@ -2,11 +2,49 @@ import { getPlanetLocations } from './locations.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
+// DEPRECATED: the room scene is kept only until stage 5 removes the old flow.
+
 function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
 
 export function buildPadView(state, content) {
+  if (state.inventoryOpen) {
+    const items = (state.inventory || []).map(itemId => content.items.find(item => item.id === itemId)).filter(Boolean);
+    return {
+      turn: '🎒 Mochila',
+      prompt: 'Elige un objeto para tirar.',
+      controls: [
+        {
+          type: 'choice',
+          id: 'drop_item',
+          options: items.map(item => ({
+            id: item.id,
+            label: `${item.emoji} ${item.name}`
+          }))
+        },
+        controlButton('close_inventory', '⬅️ Atrás')
+      ]
+    };
+  }
+
+  if (state.interaction?.type === 'drop_item') {
+    return {
+      turn: '🎒 Mochila',
+      prompt: state.interaction.prompt,
+      controls: [
+        {
+          type: 'choice',
+          id: 'drop_item',
+          options: (state.inventory || []).map(itemId => {
+            const item = content.items.find(entry => entry.id === itemId);
+            return item ? { id: item.id, label: `${item.emoji} ${item.name}` } : null;
+          }).filter(Boolean)
+        }
+      ]
+    };
+  }
+
   const prompt = {
     TITLE: '¡La aventura está a punto de empezar!',
     LOBBY: '¿Cuánto queréis que dure la aventura?',
@@ -114,6 +152,10 @@ export function buildPadView(state, content) {
     controls = [controlButton('continue', '🔄 Jugar otra vez')];
   }
 
+  if (state.stage !== 'CHARACTER_SELECT' && state.stage !== 'MISSION_SELECT') {
+    controls = [...controls, controlButton('inventory', '🎒 Mochila', 'secondary')];
+  }
+
   const activeCharacter = state.characters.find(player => player.seat === (state.stage === 'ROOM_TURN'
     ? ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]
     : 'kid1'));
@@ -173,7 +215,7 @@ export function buildScreenView(state, content, padConnected = false) {
   const roomLabel = state.stage === 'ROOM_TURN' || state.stage === 'ROOM_RESULT' || state.stage === 'ROOM_SCENE'
     ? `Sala ${state.roomIndex + 1}`
     : '';
-  const stageText = {
+  const stageText = state.saveMessage ? state.saveMessage : {
     TITLE: 'Preparad el móvil y poneos cómodos.',
     LOBBY: `Duración elegida: ${state.length ? { corta: 'corta', normal: 'normal', larga: 'larga' }[state.length] : 'por elegir'}.`,
     CHARACTER_SELECT: `Elegid vuestros personajes (${state.characters.length}/3).`,
@@ -202,10 +244,10 @@ export function buildScreenView(state, content, padConnected = false) {
       color: activeCharacter.color
     } : null,
     status: {
-      hull: content.config.ship.hull,
+      hull: state.hull ?? content.config.ship.hull,
       fuel: state.fuel,
-      stars: 0,
-      cargo: 0
+      stars: state.stars ?? 0,
+      cargo: (state.inventory || []).length
     },
     location: (inRoom || state.stage === 'PLANET_MAP') && planet
       ? { planet: planet.name, name: selectedLocation?.name || 'Elige ubicación' }

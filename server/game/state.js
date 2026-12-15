@@ -1,5 +1,8 @@
+import { SAVE_SCHEMA_VERSION } from './save.js';
+
 export function createInitialState(content) {
   return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
     stage: 'TITLE',
     length: null,
     characters: [],
@@ -12,6 +15,26 @@ export function createInitialState(content) {
     fuel: content?.config.ship.fuel ?? 6,
     visitedPlanets: [],
     currentPlanetId: null,
+    inventory: [],
+    cargoSlots: content?.config?.ship?.cargoSlots ?? 6,
+    hull: content?.config?.ship?.hull ?? 6,
+    maxHull: content?.config?.ship?.hull ?? 6,
+    stars: 0,
+    flags: {},
+    missionProgress: {},
+    statuses: {},
+    unlockedHotspots: [],
+    revealedHotspots: [],
+    completedLocations: [],
+    clearedPlanets: [],
+    focusId: null,
+    interaction: null,
+    inventoryOpen: false,
+    currentLocationId: null,
+    lockedPlanetId: null,
+    fx: [],
+    storyNarration: '',
+    saveMessage: '',
     roomIndex: 0,
     turnIndex: 0,
     lastResult: ''

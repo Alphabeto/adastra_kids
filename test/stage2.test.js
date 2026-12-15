@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { loadContent, validateContent } from '../server/game/content.js';
+import { applyEffects } from '../server/game/effects.js';
+import { evaluateCondition } from '../server/game/conditions.js';
+import { createInitialState } from '../server/game/state.js';
+import { reduce } from '../server/game/reducer.js';
+import { loadSave, writeSave, SAVE_SCHEMA_VERSION } from '../server/game/save.js';
+
+const content = loadContent();
+
+test('effects are immutable and produce serializable state', () => {
+  const state = createInitialState(content);
+  const before = structuredClone(state);
+  const result = applyEffects(state, [
+    { do: 'hull', delta: -2 },
+    { do: 'stars', delta: 3 },
+    { do: 'giveItem', itemId: 'lampara_brillante' },
+    { do: 'setFlag', key: 'oscuro', value: true },
+    { do: 'missionProgress', key: 'fragmentos', delta: 1 }
+  ], { cargoSlots: 6, maxHull: 6 });
+  assert.deepEqual(state, before);
+  assert.equal(result.state.hull, 4);
+  assert.equal(result.state.stars, 3);
+  assert.deepEqual(result.state.inventory, ['lampara_brillante']);
+  assert.equal(result.state.flags.oscuro, true);
+  assert.equal(result.state.missionProgress.fragmentos, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.state)), result.state);
+});
+
+test('invalid effects and conditions throw clear validation errors', () => {
+  assert.throws(() => applyEffects(createInitialState(content), [{ do: 'inventar' }]), /Efecto desconocido "inventar"/);
+  assert.throws(() => evaluateCondition(createInitialState(content), { inventar: true }), /Condición desconocida "inventar"/);
+
+  const bad = JSON.parse(JSON.stringify(content));
+  bad.items[0].effects = [{ do: 'inventar' }];
+  assert.throws(() => validateContent(bad), /Efecto desconocido "inventar"/);
+
+  const badCondition = JSON.parse(JSON.stringify(content));
+  badCondition.planets[0].hotspots = [{ visibleIf: { inventar: true } }];
+  assert.throws(() => validateContent(badCondition), /Condición desconocida "inventar"/);
+});
+
+test('conditions evaluate item tags, flags, mission progress, hull and combinators', () => {
+  let state = createInitialState(content);
+  state = applyEffects(state, [
+    { do: 'giveItem', itemId: 'lampara_brillante' },
+    { do: 'setFlag', key: 'cueva_leida', value: true },
+    { do: 'missionProgress', key: 'fragmentos', value: 2 },
+    { do: 'hull', delta: -4 }
+  ], { cargoSlots: 6, maxHull: 6 }).state;
+  assert.equal(evaluateCondition(state, { hasTag: 'light' }, { content }), true);
+  assert.equal(evaluateCondition(state, { flag: 'cueva_leida' }, { content }), true);
+  assert.equal(evaluateCondition(state, { missionProgressAtLeast: 2, key: 'fragmentos' }, { content }), true);
+  assert.equal(evaluateCondition(state, { hullAtMost: 3 }, { content }), true);
+  assert.equal(evaluateCondition(state, { all: [{ hasTag: 'light' }, { not: { flag: 'ausente' } }] }, { content }), true);
+});
+
+test('inventory is limited to cargo slots and full pickup creates a drop interaction', () => {
+  let state = { ...createInitialState(content), inventory: [
+    'escudo_burbuja', 'iman', 'rayo_cosquillas', 'paraguas_espacial', 'celda_combustible', 'llave_cristal'
+  ] };
+  const before = structuredClone(state);
+  const result = applyEffects(state, [{ do: 'giveItem', itemId: 'lampara_brillante' }], { cargoSlots: 6 });
+  assert.deepEqual(state, before);
+  assert.deepEqual(result.state.inventory, before.inventory);
+  assert.equal(result.state.interaction.type, 'drop_item');
+  assert.equal(result.state.interaction.itemId, 'lampara_brillante');
+
+  state = reduce(result.state, { type: 'DROP_ITEM', itemId: 'iman' }, content);
+  assert.equal(state.interaction, null);
+  assert.equal(state.inventory.includes('iman'), false);
+  assert.equal(state.inventory.includes('lampara_brillante'), true);
+  assert.equal(state.inventory.length, 6);
+});
+
+test('character selection stores senior, junior and adult age tiers', () => {
+  let state = createInitialState(content);
+  state = reduce(state, { type: 'START_GAME' }, content);
+  state = reduce(state, { type: 'SET_LENGTH', length: 'corta' }, content);
+  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'lyra_vega' }, content);
+  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'chispa_soler' }, content);
+  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'andromeda_rios' }, content);
+  assert.deepEqual(state.characters.map(player => player.ageTier), ['senior', 'junior', 'adult']);
+});
+
+test('items include tags uses consumable and the two key items', () => {
+  const lamp = content.items.find(item => item.id === 'lampara_brillante');
+  assert.ok(lamp.tags.includes('light'));
+  assert.equal(lamp.uses, null);
+  assert.equal(lamp.consumable, false);
+  assert.ok(content.items.find(item => item.id === 'llave_cristal').tags.includes('key'));
+  assert.ok(content.items.find(item => item.id === 'tarjeta_acceso').tags.includes('key'));
+});
+
+test('save with another schema version starts a new game with Spanish notice', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-'));
+  const file = path.join(directory, 'game.json');
+  const state = createInitialState(content);
+  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 1 });
+  const loaded = loadSave(file, createInitialState, content);
+  assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
+  assert.match(loaded.saveMessage, /versión anterior/);
+  rmSync(directory, { recursive: true, force: true });
+});
