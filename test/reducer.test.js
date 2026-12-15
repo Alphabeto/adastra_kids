@@ -5,6 +5,7 @@ import { reduce } from '../server/game/reducer.js';
 import { createInitialState } from '../server/game/state.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { resolvePadAction } from '../server/game/actions.js';
+import { getPlanetLocations } from '../server/game/locations.js';
 
 const content = loadContent();
 
@@ -23,23 +24,74 @@ test('advances through setup, selection, and placeholder room flow', () => {
   state = reduce(state, { type: 'CONTINUE' }, content);
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.ok(state.galaxy);
-  assert.equal(buildScreenView(state, content).scene.name, 'space_nav');
+  const mapView = buildScreenView(state, content);
+  assert.equal(mapView.scene.name, 'space_nav');
+  assert.equal(mapView.title, 'Exploradores Estelares');
+  assert.doesNotMatch(mapView.narration, /Misión de rescate/);
   const firstPlanet = state.galaxy.planets.find(planet => !planet.decorative);
   state = reduce(state, { type: 'SELECT_PLANET', planetId: firstPlanet.id }, content);
-  assert.equal(state.stage, 'GALAXY_MAP');
+  assert.equal(state.stage, 'PLANET_MAP');
+  assert.equal(state.fuel, 5);
   assert.equal(state.selectedPlanetId, firstPlanet.id);
   assert.equal(buildScreenView(state, content).scene.params.selectedPlanetId, firstPlanet.id);
-  state = reduce(state, { type: 'TRAVEL' }, content);
-  assert.equal(state.fuel, 5);
   assert.equal(state.travel.toId, firstPlanet.id);
-  const roomView = buildScreenView(state, content);
-  assert.equal(roomView.scene.params.travel.toId, firstPlanet.id);
-  assert.match(roomView.narration, new RegExp(firstPlanet.name));
+  const locations = getPlanetLocations(state.seed, firstPlanet);
+  const planetPadView = buildPadView(state, content);
+  assert.equal(planetPadView.controls.some(control => control.id === 'jump'), false);
+  const locationControl = planetPadView.controls.find(control => control.id === 'location');
+  assert.equal(locationControl.options.length, 3);
+  assert.deepEqual(
+    locationControl.options.map(option => option.color),
+    locations.map(location => location.color)
+  );
+  assert.deepEqual(
+    buildScreenView(state, content).scene.params.locations.map(location => location.color),
+    locations.map(location => location.color)
+  );
+  assert.equal(reduce(state, { type: 'LAND' }, content), state);
+  assert.equal(reduce(state, { type: 'SELECT_LOCATION', locationId: 'unknown' }, content), state);
+  const landControl = planetPadView.controls.find(control => control.id === 'land');
+  assert.equal(landControl.position, 'action');
+  assert.equal(landControl.disabled, true);
+  assert.equal(resolvePadAction(state, content, {
+    type: 'control',
+    payload: { controlId: 'land', value: true }
+  }), null);
+  assert.deepEqual(locations, getPlanetLocations(state.seed, firstPlanet));
+  state = reduce(state, { type: 'SELECT_LOCATION', locationId: locations[0].id }, content);
+  const selectedLocationView = buildScreenView(state, content);
+  assert.equal(selectedLocationView.scene.params.selectedLocation.id, locations[0].id);
+  assert.equal(buildPadView(state, content).controls.find(control => control.id === 'land').disabled, false);
+  assert.deepEqual(
+    resolvePadAction(state, content, { type: 'control', payload: { controlId: 'land', value: true } }),
+    { type: 'LAND' }
+  );
+  state = reduce(state, { type: 'LAND' }, content);
+  assert.equal(state.stage, 'ROOM_SCENE');
+  const landingView = buildScreenView(state, content);
+  assert.ok(landingView.scene.params.landingKey);
   state = reduce(state, { type: 'CONTINUE' }, content);
+  const firstLocationView = buildScreenView(state, content);
+  assert.equal(firstLocationView.scene.name, 'planet_location');
+  assert.equal(firstLocationView.scene.params.type, 'exterior');
+  assert.equal(firstLocationView.scene.params.biomeId, firstPlanet.biomeId);
+  assert.equal(firstLocationView.location.planet, firstPlanet.name);
+  assert.equal(firstLocationView.location.name, locations[0].name);
+  assert.ok(Math.abs(locations[0].surface.x) < 1);
+  assert.ok(Math.abs(locations[0].surface.y) < 1);
+  assert.ok(locations[0].surface.z > 0);
   state = reduce(state, { type: 'ROOM_ACTION', skill: 'ingenio' }, content);
+  assert.equal(buildScreenView(state, content).scene.name, 'planet_location');
   state = reduce(state, { type: 'CONTINUE' }, content);
   assert.equal(state.stage, 'ROOM_TURN');
   assert.equal(state.turnIndex, 1);
+  const secondLocationView = buildScreenView({ ...state, roomIndex: 1 }, content);
+  const secondLocation = secondLocationView.scene.params;
+  assert.equal(secondLocation.type, 'interior');
+  assert.equal(secondLocation.interiorType, 'room');
+  assert.deepEqual(secondLocationView.location, { planet: firstPlanet.name, name: locations[0].name });
+  assert.equal(buildScreenView({ ...state, roomIndex: 3 }, content).scene.params.interiorType, 'hangar');
+  assert.equal(buildScreenView({ ...state, roomIndex: 5 }, content).scene.params.interiorType, 'building');
 });
 
 test('rejects invalid or out-of-stage actions without changing state', () => {
@@ -63,7 +115,6 @@ test('rotates the first player by room and completes the configured adventure', 
     type: 'SELECT_PLANET',
     planetId: state.galaxy.planets.find(planet => !planet.decorative).id
   }, content);
-  state = reduce(state, { type: 'TRAVEL' }, content);
 
   const firstRoomView = buildPadView({ ...state, stage: 'ROOM_TURN' }, content);
   assert.match(firstRoomView.turn, /Lyra Vega/);
@@ -72,10 +123,15 @@ test('rotates the first player by room and completes the configured adventure', 
     if (state.stage === 'GALAXY_MAP') {
       const nextPlanet = state.galaxy.planets.find(planet => !planet.decorative && !state.visitedPlanets.includes(planet.id));
       state = reduce(state, { type: 'SELECT_PLANET', planetId: nextPlanet.id }, content);
-      state = reduce(state, { type: 'TRAVEL' }, content);
     }
     for (let room = 0; room < 4; room += 1) {
-      if (state.stage === 'ROOM_SCENE') state = reduce(state, { type: 'CONTINUE' }, content);
+      if (state.stage === 'PLANET_MAP') {
+        const planet = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId);
+        const location = getPlanetLocations(state.seed, planet)[0];
+        state = reduce(state, { type: 'SELECT_LOCATION', locationId: location.id }, content);
+        state = reduce(state, { type: 'LAND' }, content);
+        state = reduce(state, { type: 'CONTINUE' }, content);
+      }
       for (let player = 0; player < 3; player += 1) {
         state = reduce(state, { type: 'ROOM_ACTION', skill: 'pass' }, content);
         state = reduce(state, { type: 'CONTINUE' }, content);

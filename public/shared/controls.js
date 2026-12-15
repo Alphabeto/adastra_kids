@@ -5,6 +5,7 @@ export function renderControls(container, controls, submit) {
 function renderControl(control, submit) {
   const wrapper = document.createElement('div');
   wrapper.className = 'control';
+  if (control.position === 'action') wrapper.classList.add('action-row');
   if (control.type === 'button' || control.type === 'dice') {
     const button = makeButton(control.label || (control.type === 'dice' ? '🎲 Tirar dado' : 'Continuar'));
     button.classList.toggle('secondary', control.style === 'secondary');
@@ -15,6 +16,10 @@ function renderControl(control, submit) {
     for (const option of control.options || []) {
       const button = makeButton(option.label || String(option.id));
       button.classList.toggle('selected', Boolean(option.selected));
+      if (option.color) {
+        button.style.setProperty('--choice-color', option.color);
+        button.classList.add('color-coded');
+      }
       button.setAttribute('aria-pressed', String(Boolean(option.selected)));
       button.addEventListener('click', () => submit(control.id, option.id));
       wrapper.append(button);

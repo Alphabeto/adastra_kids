@@ -8,6 +8,11 @@ header { display: flex; align-items: center; padding: 0 18px; background: #15245
 .control { display: contents; }
 button { min-height: 76px; margin: 0; border: 0; border-radius: 16px; padding: 12px; background: #ffb52e; color: #171100; font-size: clamp(22px, 4vw, 30px); font-weight: 800; touch-action: manipulation; }
 button.secondary { background: #4a70bd; color: #fff; }
+button.color-coded { border: 2px solid color-mix(in srgb, var(--choice-color), white 35%); background: color-mix(in srgb, var(--choice-color), #10172e 74%); color: #fff; }
+button.color-coded.selected { box-shadow: inset 0 0 0 2px var(--choice-color), 0 0 14px color-mix(in srgb, var(--choice-color), transparent 55%); }
+.control.action-row { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+.control.action-row button { width: 100%; background: #ffb52e; color: #171100; }
+.control.action-row button:disabled { background: #6b7282; color: #d3d7df; opacity: .7; }
 button:active { transform: scale(.98); filter: brightness(1.12); }
 .control p { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 24px; }
 .control .unsupported { color: #ffd166; }

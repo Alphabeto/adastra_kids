@@ -2,7 +2,6 @@ import { SpaceScene } from './space-scene.js';
 import { detectWebGL, getQuality, setQuality } from './quality.js';
 
 let container;
-let fallbackContainer;
 let canvas;
 let labelsContainer;
 let scene = null;
@@ -15,9 +14,8 @@ let onFailure = () => {};
 let onStats = () => {};
 let stats = { fps: 0, calls: 0, triangles: 0 };
 
-export function mount(canvasContainer, fallback, failureHandler, statsHandler) {
+export function mount(canvasContainer, failureHandler, statsHandler) {
   container = canvasContainer;
-  fallbackContainer = fallback;
   onFailure = failureHandler || onFailure;
   onStats = statsHandler || onStats;
   canvas = document.createElement('canvas');
@@ -58,7 +56,7 @@ function renderFrame(now) {
 }
 
 function disableAfterFailure(error) {
-  console.error('3D space scene failed; using the flat planet list.', error);
+  console.error('3D space scene failed.', error);
   scene?.dispose();
   scene = null;
   available = false;
@@ -68,23 +66,12 @@ function disableAfterFailure(error) {
 
 export function update(view) {
   if (view) lastView = view;
-  const spaceScene = lastView?.scene?.name === 'space_nav';
-  const showFallback = spaceScene && (!enabled || !available);
-  if (container) container.hidden = !spaceScene || showFallback;
-  if (fallbackContainer) {
-    fallbackContainer.hidden = !showFallback;
-    if (showFallback) {
-      fallbackContainer.replaceChildren(...(lastView.fallbackPlanets || []).map(planet => {
-        const item = document.createElement('div');
-        item.className = `fallback-planet${planet.visited ? ' visited' : ''}`;
-        item.textContent = `${planet.visited ? '✔ ' : ''}${planet.emoji} ${planet.name}`;
-        return item;
-      }));
-    }
-  }
-  if (spaceScene && enabled && available && scene) {
+  const sceneName = lastView?.scene?.name;
+  const hasScene = sceneName === 'space_nav' || sceneName === 'planet_location';
+  if (container) container.hidden = !hasScene || !enabled || !available;
+  if (hasScene && enabled && available && scene) {
     try {
-      scene.update(lastView.scene.params);
+      scene.update(lastView.scene);
     } catch (error) {
       disableAfterFailure(error);
     }
@@ -112,5 +99,4 @@ export function dispose() {
   scene = null;
   container?.replaceChildren();
   container = null;
-  fallbackContainer = null;
 }

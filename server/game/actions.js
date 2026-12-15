@@ -13,7 +13,8 @@ const choiceActions = {
   length: (value) => ({ type: 'SET_LENGTH', length: value }),
   character: (value) => ({ type: 'SELECT_CHARACTER', characterId: value }),
   mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
-  planet: (value) => ({ type: 'SELECT_PLANET', planetId: value })
+  planet: (value) => ({ type: 'SELECT_PLANET', planetId: value }),
+  location: (value) => ({ type: 'SELECT_LOCATION', locationId: value })
 };
 
 export function resolvePadAction(state, content, message) {
@@ -29,6 +30,6 @@ export function resolvePadAction(state, content, message) {
 
   if (control.type !== 'button' || value !== true) return null;
   if (control.disabled) return null;
-  if (controlId === 'jump') return { type: 'TRAVEL' };
+  if (controlId === 'land') return { type: 'LAND' };
   return buttonActions[controlId] || null;
 }

@@ -82,6 +82,7 @@ io.on('connection', socket => {
       seed: seed.trim(),
       galaxy,
       selectedPlanetId: null,
+      selectedLocationId: null,
       currentPlanetId: null,
       travel: null,
       fuel: content.config.ship.fuel,

@@ -7,7 +7,6 @@ const connectionIndicator = document.querySelector('#connectionIndicator');
 const overlay = document.querySelector('#startOverlay');
 const debugPanel = document.querySelector('#debugPanel');
 const debugControls = document.querySelector('#debugControls');
-const fallbackPlanets = document.querySelector('#fallbackPlanets');
 const qualitySelect = document.querySelector('#debugQuality');
 const renderStats = document.querySelector('#renderStats');
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
@@ -34,18 +33,6 @@ function set3dEnabled(enabled) {
   if (enabled && director && !director.getStats().available) return;
   threeEnabled = enabled;
   director?.setEnabled(enabled);
-  if (currentView && !director) showFlatFallback(currentView);
-}
-
-function showFlatFallback(view) {
-  const active = view.scene?.name === 'space_nav';
-  fallbackPlanets.hidden = !active;
-  fallbackPlanets.replaceChildren(...(active ? view.fallbackPlanets : []).map(planet => {
-    const item = document.createElement('div');
-    item.className = `fallback-planet${planet.visited ? ' visited' : ''}`;
-    item.textContent = `${planet.visited ? '✔ ' : ''}${planet.emoji} ${planet.name}`;
-    return item;
-  }));
 }
 
 document.addEventListener('keydown', event => {
@@ -58,7 +45,6 @@ import('./space/director.js').then(spaceDirector => {
   director = spaceDirector;
   director.mount(
     document.querySelector('#spaceContainer'),
-    fallbackPlanets,
     () => { threeEnabled = false; },
     stats => {
       renderStats.textContent = `FPS ${stats.fps} · Llamadas ${stats.calls} · Triángulos ${stats.triangles}`;
@@ -67,9 +53,8 @@ import('./space/director.js').then(spaceDirector => {
   director.setEnabled(threeEnabled);
   if (currentView) director.update(currentView);
 }).catch(error => {
-  console.error('Could not load local Three.js scene; using the flat planet list.', error);
+  console.error('Could not load the local Three.js scene.', error);
   threeEnabled = false;
-  if (currentView) showFlatFallback(currentView);
 });
 
 socket.on('connect', () => {
@@ -78,7 +63,7 @@ socket.on('connect', () => {
 });
 socket.on('screen:view', view => {
   currentView = view;
-  document.body.classList.toggle('space-active', view.scene?.name === 'space_nav');
+  document.body.classList.toggle('space-active', ['space_nav', 'planet_location'].includes(view.scene?.name));
   document.querySelector('#gameTitle').textContent = view.title;
   document.querySelector('#narration').textContent = view.narration;
   document.querySelector('#sceneEmoji').textContent = view.emoji;
@@ -90,14 +75,13 @@ socket.on('screen:view', view => {
     ? view.activePlayer.name
     : '';
   document.querySelector('#turnBanner').style.color = view.activePlayer?.color || '';
-  document.querySelector('#progress').textContent = view.progress.planetTarget
-    ? `Planetas ${view.progress.visitedPlanets}/${view.progress.planetTarget} · Sala ${view.progress.room}/${view.progress.roomTarget}`
+  document.querySelector('#progress').textContent = view.location
+    ? `${view.location.planet} · ${view.location.name}`
     : '';
   document.querySelector('#seedCode').textContent = view.seed ? `Semilla ${view.seed}` : '';
   padStatus.textContent = view.padConnected ? 'Mando conectado' : 'Esperando al mando';
   connectionIndicator.classList.toggle('connected', view.padConnected);
   director?.update(view);
-  if (!director) showFlatFallback(view);
 });
 socket.on('debug:view', ({ state, padView }) => {
   document.querySelector('#debugState').textContent = JSON.stringify(state, null, 2);

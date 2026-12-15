@@ -1,4 +1,5 @@
 import { generateGalaxy } from './galaxy.js';
+import { getPlanetLocations } from './locations.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
 
@@ -51,24 +52,29 @@ export function reduce(state, action, content) {
         if (state.turnIndex < seats.length - 1) return { ...state, stage: 'ROOM_TURN', turnIndex: state.turnIndex + 1 };
         const roomIndex = state.roomIndex + 1;
         const roomsPerPlanet = content.config.lengths[state.length].rooms;
-        if (roomIndex < roomsPerPlanet) return { ...state, stage: 'ROOM_SCENE', roomIndex };
+        if (roomIndex < roomsPerPlanet) {
+          return { ...state, stage: 'PLANET_MAP', roomIndex, selectedLocationId: null, travel: null };
+        }
         if (state.visitedPlanets.length >= content.config.lengths[state.length].planets) {
           return { ...state, stage: 'ENDING', roomIndex };
         }
-        return { ...state, stage: 'GALAXY_MAP', roomIndex };
+        return {
+          ...state,
+          stage: 'GALAXY_MAP',
+          roomIndex,
+          selectedPlanetId: null,
+          selectedLocationId: null,
+          travel: null
+        };
       }
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
 
-    case 'SELECT_PLANET':
+    case 'SELECT_PLANET': {
       if (state.stage !== 'GALAXY_MAP' || !state.galaxy) return state;
       if (state.visitedPlanets.includes(action.planetId)) return state;
-      if (!state.galaxy.planets.some(planet => planet.id === action.planetId && !planet.decorative)) return state;
-      return { ...state, selectedPlanetId: action.planetId };
-
-    case 'TRAVEL': {
-      if (state.stage !== 'GALAXY_MAP' || !state.galaxy || !state.selectedPlanetId || state.fuel < 1) return state;
-      const destination = state.galaxy.planets.find(planet => planet.id === state.selectedPlanetId && !planet.decorative);
+      if (state.fuel < 1) return state;
+      const destination = state.galaxy.planets.find(planet => planet.id === action.planetId && !planet.decorative);
       if (!destination || state.visitedPlanets.includes(destination.id)) return state;
       const fromId = state.currentPlanetId;
       const visitedPlanets = [...state.visitedPlanets, destination.id];
@@ -78,15 +84,36 @@ export function reduce(state, action, content) {
       };
       return {
         ...state,
-        stage: 'ROOM_SCENE',
+        stage: 'PLANET_MAP',
         galaxy,
         currentPlanetId: destination.id,
-        selectedPlanetId: null,
+        selectedPlanetId: destination.id,
+        selectedLocationId: null,
         travel: { fromId, toId: destination.id },
         fuel: state.fuel - 1,
         visitedPlanets,
         roomIndex: 0,
         turnIndex: 0
+      };
+    }
+
+    case 'SELECT_LOCATION': {
+      if (state.stage !== 'PLANET_MAP' || !state.galaxy || !state.currentPlanetId) return state;
+      const planet = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId);
+      if (!planet) return state;
+      if (!getPlanetLocations(state.seed, planet).some(location => location.id === action.locationId)) return state;
+      return { ...state, selectedLocationId: action.locationId, travel: null };
+    }
+
+    case 'LAND': {
+      if (state.stage !== 'PLANET_MAP' || !state.galaxy || !state.currentPlanetId || !state.selectedLocationId) return state;
+      const currentPlanet = state.galaxy.planets.find(planet => planet.id === state.currentPlanetId);
+      if (!currentPlanet || !getPlanetLocations(state.seed, currentPlanet)
+        .some(location => location.id === state.selectedLocationId)) return state;
+      return {
+        ...state,
+        stage: 'ROOM_SCENE',
+        travel: { type: 'landing', planetId: state.currentPlanetId, locationId: state.selectedLocationId }
       };
     }
 
