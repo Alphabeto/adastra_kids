@@ -1,0 +1,8 @@
+[
+  { "id": "escudo_burbuja", "name": "Escudo burbuja", "emoji": "🫧", "description": "", "type": "equipment", "effects": {} },
+  { "id": "lampara_brillante", "name": "Lámpara brillante", "emoji": "🔦", "description": "", "type": "tool", "effects": {} },
+  { "id": "iman", "name": "Imán", "emoji": "🧲", "description": "", "type": "tool", "effects": {} },
+  { "id": "rayo_cosquillas", "name": "Rayo cosquillas", "emoji": "⚡", "description": "", "type": "tool", "effects": {} },
+  { "id": "paraguas_espacial", "name": "Paraguas espacial", "emoji": "☂️", "description": "", "type": "equipment", "effects": {} },
+  { "id": "celda_combustible", "name": "Celda de combustible", "emoji": "🔋", "description": "", "type": "resource", "effects": {} }
+]

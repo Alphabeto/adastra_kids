@@ -1,0 +1,134 @@
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { Server as SocketServer } from 'socket.io';
+import QRCode from 'qrcode';
+import { port, getLocalIp } from './config.js';
+import { loadContent } from './game/content.js';
+import { createInitialState } from './game/state.js';
+import { reduce } from './game/reducer.js';
+import { buildPadView, buildScreenView } from './game/views.js';
+import { resolvePadAction } from './game/actions.js';
+import { generateGalaxy } from './game/galaxy.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const app = express();
+app.locals.content = loadContent();
+const content = app.locals.content;
+let gameState = createInitialState(content);
+const server = http.createServer(app);
+const io = new SocketServer(server);
+
+app.use('/screen', express.static(path.join(root, 'public/screen')));
+app.use('/pad', express.static(path.join(root, 'public/pad')));
+app.use('/shared', express.static(path.join(root, 'public/shared')));
+app.use('/shared', express.static(path.join(root, 'shared')));
+app.use('/vendor', express.static(path.join(root, 'public/vendor')));
+
+app.get('/screen', (_req, res) => res.sendFile(path.join(root, 'public/screen/index.html')));
+app.get('/pad', (_req, res) => res.sendFile(path.join(root, 'public/pad/index.html')));
+
+let padUrl = `http://${getLocalIp()}:${port}/pad`;
+app.get('/api/qr', async (_req, res) => {
+  try {
+    res.json({ url: padUrl, dataUrl: await QRCode.toDataURL(padUrl, { width: 320, margin: 1 }) });
+  } catch (error) {
+    res.status(500).json({ error: 'No se pudo crear el código QR' });
+  }
+});
+
+let padSocket = null;
+
+function publishViews() {
+  const screenView = buildScreenView(gameState, content, Boolean(padSocket));
+  const padView = buildPadView(gameState, content);
+  io.to('screen').emit('screen:view', screenView);
+  if (padSocket) padSocket.emit('pad:view', padView);
+  for (const screen of io.sockets.sockets.values()) {
+    if (screen.rooms.has('screen') && screen.debugEnabled) {
+      screen.emit('debug:view', { state: gameState, padView });
+    }
+  }
+}
+
+io.on('connection', socket => {
+  socket.on('screen:join', () => {
+    socket.join('screen');
+    socket.emit('screen:view', buildScreenView(gameState, content, Boolean(padSocket)));
+  });
+
+  socket.on('screen:debug', enabled => {
+    if (!socket.rooms.has('screen') || typeof enabled !== 'boolean') return;
+    socket.debugEnabled = enabled;
+    if (enabled) socket.emit('debug:view', { state: gameState, padView: buildPadView(gameState, content) });
+  });
+
+  socket.on('screen:debug:action', message => {
+    if (!socket.rooms.has('screen') || !socket.debugEnabled) return;
+    const action = resolvePadAction(gameState, content, message);
+    if (!action) return;
+    gameState = reduce(gameState, action, content);
+    publishViews();
+  });
+
+  socket.on('screen:debug:reset', () => {
+    if (!socket.rooms.has('screen') || !socket.debugEnabled) return;
+    gameState = createInitialState(content);
+    publishViews();
+  });
+
+  socket.on('screen:debug:regenerate', seed => {
+    if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof seed !== 'string' || !seed.trim()) return;
+    const length = gameState.length || 'normal';
+    const galaxy = generateGalaxy(seed.trim(), content.galaxyNames, {
+      planetCount: content.config.lengths[length].planets,
+      biomes: content.planets
+    });
+    gameState = {
+      ...gameState,
+      stage: 'GALAXY_MAP',
+      length,
+      seed: seed.trim(),
+      galaxy,
+      selectedPlanetId: null,
+      currentPlanetId: null,
+      travel: null,
+      fuel: content.config.ship.fuel,
+      visitedPlanets: [],
+      roomIndex: 0,
+      turnIndex: 0
+    };
+    publishViews();
+  });
+
+  socket.on('pad:join', ({ token } = {}) => {
+    if (padSocket && padSocket !== socket) padSocket.emit('pad:replaced');
+    padSocket = socket;
+    socket.padToken = token || socket.id;
+    socket.join('pad');
+    publishViews();
+  });
+
+  socket.on('pad:action', message => {
+    if (socket !== padSocket) return;
+    const action = resolvePadAction(gameState, content, message);
+    if (!action) return;
+    gameState = reduce(gameState, action, content);
+    publishViews();
+  });
+
+  socket.on('disconnect', () => {
+    if (socket === padSocket) {
+      padSocket = null;
+      publishViews();
+    }
+  });
+});
+
+server.listen(port, '0.0.0.0', () => {
+  const ip = getLocalIp();
+  console.log(`Exploradores Estelares: http://localhost:${port}`);
+  console.log(`Pantalla: http://${ip}:${port}/screen`);
+  console.log(`Mando:    http://${ip}:${port}/pad`);
+});

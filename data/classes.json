@@ -1,0 +1,42 @@
+[
+  {
+    "id": "piloto",
+    "name": "Piloto",
+    "bonusSkill": "agilidad",
+    "tool": "brujula_estelar",
+    "ability": { "id": "vuelo_preciso", "name": "Vuelo preciso", "description": "" },
+    "isAdultClass": false
+  },
+  {
+    "id": "ingeniero",
+    "name": "Ingeniero",
+    "bonusSkill": "ingenio",
+    "tool": "llave_multiversal",
+    "ability": { "id": "arreglo_rapido", "name": "Arreglo rápido", "description": "" },
+    "isAdultClass": false
+  },
+  {
+    "id": "xenobiologo",
+    "name": "Xenobiólogo",
+    "bonusSkill": "labia",
+    "tool": "traductor_cosmico",
+    "ability": { "id": "charla_estelar", "name": "Charla estelar", "description": "" },
+    "isAdultClass": false
+  },
+  {
+    "id": "explorador",
+    "name": "Explorador",
+    "bonusSkill": "treasure",
+    "tool": "visor_de_rastros",
+    "ability": { "id": "ojo_explorador", "name": "Ojo explorador", "description": "" },
+    "isAdultClass": false
+  },
+  {
+    "id": "capitan",
+    "name": "Capitán",
+    "bonusSkill": null,
+    "tool": "mapa_de_mando",
+    "ability": { "id": "plan_de_equipo", "name": "Plan de equipo", "description": "" },
+    "isAdultClass": true
+  }
+]

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exploradores Estelares</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/screen/screen.css">
+</head>
+<body>
+  <main>
+    <div id="spaceContainer" aria-hidden="true" hidden></div>
+    <div id="startOverlay" class="overlay">
+      <button id="startButton" class="primary">¡Despegar! 🚀</button>
+    </div>
+    <button id="toggle3d" class="toggle-3d" type="button" aria-pressed="true">3D: Sí</button>
+    <section class="status">❤️ <span id="hull">6</span> &nbsp; ⛽ <span id="fuel">6</span> &nbsp; ⭐ <span id="stars">0</span> &nbsp; 🎒 <span id="cargo">0</span></section>
+    <section id="stageArea" class="stage">
+      <div id="sceneEmoji" class="planet" aria-hidden="true">🪐</div>
+      <h1 id="gameTitle">Exploradores Estelares</h1>
+      <p id="narration">El móvil controla la aventura.</p>
+      <div id="fallbackPlanets" hidden aria-label="Planetas disponibles"></div>
+    </section>
+    <section class="bottom">
+      <div><div id="padStatus">Esperando al mando compartido…</div><div id="turnBanner"></div><div id="progress"></div><div id="seedCode"></div></div>
+      <div id="qrPanel"><img id="qrImage" alt="Código QR del mando"><a id="padUrl" target="_blank"></a></div>
+    </section>
+    <aside id="debugPanel" hidden aria-label="Panel de depuración">
+      <header class="debug-header">
+        <strong>Depuración</strong>
+        <button id="debugReset" type="button">Restablecer partida</button>
+        <button id="debugClose" type="button" aria-label="Cerrar depuración">✕</button>
+      </header>
+      <div class="debug-columns">
+        <section>
+          <h2>Estado</h2>
+          <pre id="debugState"></pre>
+        </section>
+        <section>
+          <h2>Vista del mando</h2>
+          <pre id="debugPadView"></pre>
+          <div id="debugControls" aria-label="Simulación del mando"></div>
+          <div class="debug-tools">
+            <label for="debugQuality">Calidad 3D</label>
+            <select id="debugQuality">
+              <option value="low">Baja</option>
+              <option value="medium" selected>Media</option>
+              <option value="high">Alta</option>
+            </select>
+            <span id="renderStats">FPS — · Llamadas — · Triángulos —</span>
+            <label for="debugSeed">Semilla</label>
+            <input id="debugSeed" value="AZUL-ZORRO-42" maxlength="48">
+            <button id="regenerateGalaxy" type="button">Regenerar galaxia</button>
+          </div>
+        </section>
+      </div>
+      <p>Atajo: D para abrir o cerrar este panel.</p>
+    </aside>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/screen/screen.js"></script>
+</body>
+</html>

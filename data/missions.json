@@ -1,0 +1,47 @@
+[
+  {
+    "id": "treasure_hunt",
+    "name": "Búsqueda del tesoro",
+    "emoji": "💎",
+    "objectiveText": "",
+    "briefing": "",
+    "progressLabel": "",
+    "finale": ""
+  },
+  {
+    "id": "rescue",
+    "name": "Misión de rescate",
+    "emoji": "🛟",
+    "objectiveText": "",
+    "briefing": "",
+    "progressLabel": "",
+    "finale": ""
+  },
+  {
+    "id": "delivery",
+    "name": "Entrega especial",
+    "emoji": "📦",
+    "objectiveText": "",
+    "briefing": "",
+    "progressLabel": "",
+    "finale": ""
+  },
+  {
+    "id": "ship_repair",
+    "name": "Reparación de la nave",
+    "emoji": "🛠️",
+    "objectiveText": "",
+    "briefing": "",
+    "progressLabel": "",
+    "finale": ""
+  },
+  {
+    "id": "thief_mystery",
+    "name": "El misterio del ladrón",
+    "emoji": "🕵️",
+    "objectiveText": "",
+    "briefing": "",
+    "progressLabel": "",
+    "finale": ""
+  }
+]

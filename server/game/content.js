@@ -1,0 +1,225 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dataDirectory = fileURLToPath(new URL('../../data/', import.meta.url));
+
+const contentFiles = [
+  'characters',
+  'classes',
+  'missions',
+  'planets',
+  'rooms',
+  'items',
+  'creatures',
+  'npcs',
+  'events',
+  'puzzles',
+  'config',
+  'galaxy-names'
+];
+
+const skills = new Set(['agilidad', 'ingenio', 'labia', 'treasure']);
+const roomTypes = new Set(['puzzle', 'creature', 'friendly', 'treasure', 'hazard', 'rest']);
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function assertFields(value, fields, label) {
+  assert(value && typeof value === 'object' && !Array.isArray(value), `${label} debe ser un objeto.`);
+  for (const field of fields) {
+    assert(Object.hasOwn(value, field), `${label} no contiene el campo "${field}".`);
+  }
+}
+
+function assertString(value, label) {
+  assert(typeof value === 'string', `${label} debe ser texto.`);
+}
+
+function assertUniqueIds(entries, label) {
+  const ids = new Set();
+  for (const [index, entry] of entries.entries()) {
+    assertFields(entry, ['id'], `${label}[${index}]`);
+    assertString(entry.id, `${label}[${index}].id`);
+    assert(entry.id.trim().length > 0, `${label}[${index}].id no puede estar vacío.`);
+    assert(!ids.has(entry.id), `${label} contiene el id duplicado "${entry.id}".`);
+    ids.add(entry.id);
+  }
+  return ids;
+}
+
+function assertStringArray(value, label) {
+  assert(Array.isArray(value), `${label} debe ser una lista.`);
+  for (const [index, item] of value.entries()) assertString(item, `${label}[${index}]`);
+}
+
+function validateNames(names, biomeIds, config) {
+  assertFields(names, ['starNames', 'planetNames', 'moonNames'], 'galaxy-names.json');
+  for (const field of ['starNames', 'planetNames', 'moonNames']) {
+    assert(Array.isArray(names[field]) && names[field].length > 0, `galaxy-names.json: "${field}" debe ser una lista no vacía.`);
+  }
+
+  const simpleNames = (entries, label) => {
+    const seen = new Set();
+    entries.forEach((value, index) => {
+      assertString(value, `galaxy-names.json: ${label}[${index}]`);
+      const normalized = value.trim().toLocaleLowerCase('es');
+      assert(normalized.length > 0, `galaxy-names.json: ${label}[${index}] no puede estar vacío.`);
+      assert(!seen.has(normalized), `galaxy-names.json: nombre duplicado "${value}" en ${label}.`);
+      seen.add(normalized);
+    });
+  };
+  simpleNames(names.starNames, 'starNames');
+  simpleNames(names.moonNames, 'moonNames');
+
+  const planetNamesSeen = new Set();
+  names.planetNames.forEach((entry, index) => {
+    const label = `galaxy-names.json: planetNames[${index}]`;
+    const name = typeof entry === 'string' ? entry : entry?.name;
+    assertString(name, `${label}.name`);
+    const normalized = name.trim().toLocaleLowerCase('es');
+    assert(normalized.length > 0, `${label}.name no puede estar vacío.`);
+    assert(!planetNamesSeen.has(normalized), `galaxy-names.json: nombre de planeta duplicado "${name}".`);
+    planetNamesSeen.add(normalized);
+    if (typeof entry !== 'string') {
+      assertFields(entry, ['name'], label);
+      if (entry.biome !== undefined) assert(biomeIds.has(entry.biome), `${label} hace referencia al bioma desconocido "${entry.biome}".`);
+      if (entry.emoji !== undefined) assertString(entry.emoji, `${label}.emoji`);
+    }
+  });
+
+  const longestAdventure = Math.max(...Object.values(config.lengths).map(length => length.planets));
+  assert(
+    names.planetNames.length >= longestAdventure + 3,
+    `galaxy-names.json necesita al menos ${longestAdventure + 3} nombres de planeta.`
+  );
+}
+
+export function validateContent(content) {
+  const collectionFields = [
+    'characters', 'classes', 'missions', 'planets', 'rooms', 'items',
+    'creatures', 'npcs', 'events', 'puzzles'
+  ];
+  assertFields(content, [...collectionFields, 'config', 'galaxyNames'], 'content');
+  for (const field of collectionFields) {
+    assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
+  }
+
+  const idsByCollection = {};
+  for (const field of collectionFields) idsByCollection[field] = assertUniqueIds(content[field], `${field}.json`);
+
+  const { config } = content;
+  assertFields(config, ['lengths', 'ship', 'skillBonus', 'dice'], 'config.json');
+  assertFields(config.lengths, ['corta', 'normal', 'larga'], 'config.json.lengths');
+  for (const [lengthId, length] of Object.entries(config.lengths)) {
+    assertFields(length, ['planets', 'rooms'], `config.json.lengths.${lengthId}`);
+    assert(Number.isInteger(length.planets) && length.planets > 0, `config.json.lengths.${lengthId}.planets debe ser un entero positivo.`);
+    assert(Number.isInteger(length.rooms) && length.rooms > 0, `config.json.lengths.${lengthId}.rooms debe ser un entero positivo.`);
+  }
+  assertFields(config.ship, ['hull', 'fuel', 'cargoSlots'], 'config.json.ship');
+  for (const [key, value] of Object.entries(config.ship)) {
+    assert(Number.isInteger(value) && value >= 0, `config.json.ship.${key} debe ser un entero no negativo.`);
+  }
+  assert(Number.isInteger(config.skillBonus), 'config.json.skillBonus debe ser un entero.');
+  assertString(config.dice, 'config.json.dice');
+
+  const classById = new Map(content.classes.map(entry => [entry.id, entry]));
+  for (const [index, entry] of content.classes.entries()) {
+    assertFields(entry, ['name', 'bonusSkill', 'tool', 'ability', 'isAdultClass'], `classes.json[${index}]`);
+    assertString(entry.name, `classes.json[${index}].name`);
+    assert(entry.bonusSkill === null || skills.has(entry.bonusSkill), `classes.json[${index}].bonusSkill no es válido.`);
+    assertString(entry.tool, `classes.json[${index}].tool`);
+    assertFields(entry.ability, ['id', 'name', 'description'], `classes.json[${index}].ability`);
+    assert(typeof entry.isAdultClass === 'boolean', `classes.json[${index}].isAdultClass debe ser booleano.`);
+  }
+
+  for (const [index, character] of content.characters.entries()) {
+    const label = `characters.json[${index}]`;
+    assertFields(character, ['name', 'class', 'gender', 'color', 'emoji', 'bonusSkill', 'tool', 'ability', 'trait', 'bio', 'catchphrase', 'bipLine'], label);
+    assertString(character.name, `${label}.name`);
+    assert(classById.has(character.class), `${label} hace referencia a la clase desconocida "${character.class}".`);
+    assert(character.bonusSkill === null || skills.has(character.bonusSkill), `${label}.bonusSkill no es válido.`);
+    assertString(character.gender, `${label}.gender`);
+    for (const field of ['color', 'emoji', 'tool', 'trait', 'bio', 'catchphrase', 'bipLine']) assertString(character[field], `${label}.${field}`);
+    assertFields(character.ability, ['id', 'name', 'description'], `${label}.ability`);
+  }
+
+  const biomeIds = idsByCollection.planets;
+  for (const [index, biome] of content.planets.entries()) {
+    const label = `planets.json[${index}]`;
+    assertFields(biome, ['name', 'emoji', 'description', 'roomTypes', 'creatures', 'npcs', 'palette'], label);
+    for (const field of ['name', 'emoji', 'description']) assertString(biome[field], `${label}.${field}`);
+    assertStringArray(biome.roomTypes, `${label}.roomTypes`);
+    for (const type of biome.roomTypes) assert(roomTypes.has(type), `${label} contiene un tipo de sala desconocido "${type}".`);
+    for (const creatureId of biome.creatures) assert(idsByCollection.creatures.has(creatureId), `${label} hace referencia a la criatura desconocida "${creatureId}".`);
+    for (const npcId of biome.npcs) assert(idsByCollection.npcs.has(npcId), `${label} hace referencia al personaje desconocido "${npcId}".`);
+    assert(Array.isArray(biome.palette) && biome.palette.length === 3, `${label}.palette debe contener tres colores.`);
+    for (const color of biome.palette) assert(typeof color === 'string' && /^#[\da-f]{6}$/i.test(color), `${label}.palette contiene un color hexadecimal no válido.`);
+  }
+
+  for (const [index, room] of content.rooms.entries()) {
+    const label = `rooms.json[${index}]`;
+    assertFields(room, ['type', 'title', 'description', 'biomes', 'options'], label);
+    assert(roomTypes.has(room.type), `${label}.type no es válido.`);
+    for (const field of ['title', 'description']) assertString(room[field], `${label}.${field}`);
+    assertStringArray(room.biomes, `${label}.biomes`);
+    for (const biomeId of room.biomes) assert(biomeIds.has(biomeId), `${label} hace referencia al bioma desconocido "${biomeId}".`);
+    assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
+  }
+
+  for (const [index, item] of content.items.entries()) {
+    const label = `items.json[${index}]`;
+    assertFields(item, ['name', 'emoji', 'description', 'type', 'effects'], label);
+    for (const field of ['name', 'emoji', 'description', 'type']) assertString(item[field], `${label}.${field}`);
+    assertFields(item.effects, [], `${label}.effects`);
+  }
+
+  for (const field of ['creatures', 'npcs']) {
+    for (const [index, entry] of content[field].entries()) {
+      const label = `${field}.json[${index}]`;
+      assertFields(entry, ['name', 'emoji', 'description', 'dialogue'], label);
+      for (const key of ['name', 'emoji', 'description']) assertString(entry[key], `${label}.${key}`);
+      assert(Array.isArray(entry.dialogue), `${label}.dialogue debe ser una lista.`);
+    }
+  }
+
+  for (const [index, mission] of content.missions.entries()) {
+    const label = `missions.json[${index}]`;
+    assertFields(mission, ['name', 'emoji', 'objectiveText', 'briefing', 'progressLabel', 'finale'], label);
+    for (const key of ['name', 'emoji', 'objectiveText', 'briefing', 'progressLabel', 'finale']) assertString(mission[key], `${label}.${key}`);
+  }
+  for (const [index, event] of content.events.entries()) {
+    const label = `events.json[${index}]`;
+    assertFields(event, ['name', 'emoji', 'description', 'effect'], label);
+    for (const key of ['name', 'emoji', 'description']) assertString(event[key], `${label}.${key}`);
+    assertFields(event.effect, [], `${label}.effect`);
+  }
+
+  validateNames(content.galaxyNames, biomeIds, config);
+  return content;
+}
+
+export function loadContent(directory = dataDirectory) {
+  const content = {};
+  for (const name of contentFiles) {
+    const filePath = path.join(directory, `${name}.json`);
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+    } catch (error) {
+      throw new Error(`No se pudo cargar ${path.basename(directory)}\\${name}.json: ${error.message}`, { cause: error });
+    }
+    content[name === 'galaxy-names' ? 'galaxyNames' : name] = parsed;
+  }
+  validateContent(content);
+  return deepFreeze(content);
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}

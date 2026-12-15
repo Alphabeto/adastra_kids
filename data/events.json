@@ -1,0 +1,7 @@
+[
+  { "id": "meteoritos", "name": "Lluvia de meteoritos", "emoji": "☄️", "description": "", "effect": {} },
+  { "id": "piratas", "name": "Piratas espaciales", "emoji": "🏴‍☠️", "description": "", "effect": {} },
+  { "id": "gremlin", "name": "Gremlin", "emoji": "👹", "description": "", "effect": {} },
+  { "id": "senal_misteriosa", "name": "Señal misteriosa", "emoji": "📡", "description": "", "effect": {} },
+  { "id": "nave_amiga", "name": "Nave amiga", "emoji": "🛸", "description": "", "effect": {} }
+]

@@ -1,0 +1,34 @@
+import { buildPadView } from './views.js';
+
+const buttonActions = {
+  start: { type: 'START_GAME' },
+  continue: { type: 'CONTINUE' },
+  skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },
+  skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
+  skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },
+  pass: { type: 'ROOM_ACTION', skill: 'pass' }
+};
+
+const choiceActions = {
+  length: (value) => ({ type: 'SET_LENGTH', length: value }),
+  character: (value) => ({ type: 'SELECT_CHARACTER', characterId: value }),
+  mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
+  planet: (value) => ({ type: 'SELECT_PLANET', planetId: value })
+};
+
+export function resolvePadAction(state, content, message) {
+  if (message?.type !== 'control' || typeof message.payload?.controlId !== 'string') return null;
+  const { controlId, value } = message.payload;
+  const control = buildPadView(state, content).controls.find(entry => entry.id === controlId);
+  if (!control) return null;
+
+  if (control.type === 'choice') {
+    if (!control.options.some(option => option.id === value)) return null;
+    return choiceActions[controlId]?.(value) || null;
+  }
+
+  if (control.type !== 'button' || value !== true) return null;
+  if (control.disabled) return null;
+  if (controlId === 'jump') return { type: 'TRAVEL' };
+  return buttonActions[controlId] || null;
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hielo",
+    "name": "Hielo",
+    "emoji": "🧊",
+    "description": "",
+    "roomTypes": [],
+    "creatures": [],
+    "npcs": [],
+    "palette": ["#f4fbff", "#9bd8f5", "#527da8"]
+  },
+  {
+    "id": "selva",
+    "name": "Selva",
+    "emoji": "🌿",
+    "description": "",
+    "roomTypes": [],
+    "creatures": [],
+    "npcs": [],
+    "palette": ["#c2e69b", "#58a66a", "#205c4b"]
+  },
+  {
+    "id": "cuevas_cristal",
+    "name": "Cuevas de cristal",
+    "emoji": "🔮",
+    "description": "",
+    "roomTypes": [],
+    "creatures": [],
+    "npcs": [],
+    "palette": ["#d9b8ff", "#8d7ce8", "#55d6d2"]
+  },
+  {
+    "id": "desierto_dos_soles",
+    "name": "Desierto de dos soles",
+    "emoji": "🏜️",
+    "description": "",
+    "roomTypes": [],
+    "creatures": [],
+    "npcs": [],
+    "palette": ["#ffe29a", "#f4a259", "#c96b3b"]
+  },
+  {
+    "id": "chatarreria",
+    "name": "Chatarrería",
+    "emoji": "⚙️",
+    "description": "",
+    "roomTypes": [],
+    "creatures": [],
+    "npcs": [],
+    "palette": ["#c4c9c7", "#858b88", "#9c563b"]
+  },
+  {
+    "id": "luna_caramelo",
+    "name": "Luna de caramelo",
+    "emoji": "🍬",
+    "description": "",
+    "roomTypes": [],
+    "creatures": [],
+    "npcs": [],
+    "palette": ["#ffd1e8", "#f5a9c8", "#b8e3d2"]
+  }
+]
