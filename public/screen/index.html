@@ -19,18 +19,28 @@
     <div id="startOverlay" class="overlay">
       <button id="startButton" class="primary">¡Despegar! 🚀</button>
     </div>
-    <button id="toggle3d" class="toggle-3d" type="button" aria-pressed="true">3D: Sí</button>
-    <section class="status">❤️ <span id="hull">6</span> &nbsp; ⛽ <span id="fuel">6</span> &nbsp; ⭐ <span id="stars">0</span> &nbsp; 🎒 <span id="cargo">0</span></section>
+    <section class="status" aria-label="Recursos de la nave">
+      <div class="resource" aria-label="Casco"><span aria-hidden="true">❤️</span><span id="hull">6</span></div>
+      <div class="resource" aria-label="Combustible"><span aria-hidden="true">⛽</span><span id="fuel">6</span></div>
+      <div class="resource" aria-label="Estrellas"><span aria-hidden="true">⭐</span><span id="stars">0</span></div>
+      <div class="resource" aria-label="Carga"><span aria-hidden="true">🎒</span><span id="cargo">0</span></div>
+    </section>
     <section id="stageArea" class="stage">
       <div id="sceneEmoji" class="planet" aria-hidden="true">🪐</div>
       <h1 id="gameTitle">Exploradores Estelares</h1>
       <p id="narration">El móvil controla la aventura.</p>
       <div id="fallbackPlanets" hidden aria-label="Planetas disponibles"></div>
     </section>
-    <section class="bottom">
-      <div><div id="padStatus">Esperando al mando compartido…</div><div id="turnBanner"></div><div id="progress"></div><div id="seedCode"></div></div>
-      <div id="qrPanel"><img id="qrImage" alt="Código QR del mando"><a id="padUrl" target="_blank"></a></div>
-    </section>
+    <footer class="bottom" aria-label="Estado de la aventura">
+      <div class="status-connection">
+        <span id="connectionIndicator" class="connection-indicator" aria-hidden="true"></span>
+        <span id="padStatus">Esperando al mando</span>
+      </div>
+      <span class="status-divider" aria-hidden="true"></span>
+      <div class="status-turn"><span class="status-label">Turno</span><span id="turnBanner"></span></div>
+      <div id="progress" class="status-progress"></div>
+      <div id="seedCode" class="status-seed"></div>
+    </footer>
     <aside id="debugPanel" hidden aria-label="Panel de depuración">
       <header class="debug-header">
         <strong>Depuración</strong>

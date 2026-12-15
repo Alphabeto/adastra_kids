@@ -2,14 +2,12 @@ import { connectSocket } from '/shared/socket.js';
 import { renderControls } from '/shared/controls.js';
 
 const socket = connectSocket();
-const qrImage = document.querySelector('#qrImage');
-const padUrl = document.querySelector('#padUrl');
 const padStatus = document.querySelector('#padStatus');
+const connectionIndicator = document.querySelector('#connectionIndicator');
 const overlay = document.querySelector('#startOverlay');
 const debugPanel = document.querySelector('#debugPanel');
 const debugControls = document.querySelector('#debugControls');
 const fallbackPlanets = document.querySelector('#fallbackPlanets');
-const toggle3dButton = document.querySelector('#toggle3d');
 const qualitySelect = document.querySelector('#debugQuality');
 const renderStats = document.querySelector('#renderStats');
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
@@ -25,8 +23,6 @@ document.querySelector('#regenerateGalaxy').addEventListener('click', () => {
   socket.emit('screen:debug:regenerate', document.querySelector('#debugSeed').value.trim());
 });
 qualitySelect.addEventListener('change', () => director?.setRenderQuality(qualitySelect.value));
-toggle3dButton.addEventListener('click', () => set3dEnabled(!threeEnabled));
-toggle3dButton.setAttribute('aria-pressed', String(threeEnabled));
 
 function setDebugEnabled(enabled) {
   debugEnabled = enabled;
@@ -37,8 +33,6 @@ function setDebugEnabled(enabled) {
 function set3dEnabled(enabled) {
   if (enabled && director && !director.getStats().available) return;
   threeEnabled = enabled;
-  toggle3dButton.textContent = `3D: ${enabled ? 'Sí' : 'No'}`;
-  toggle3dButton.setAttribute('aria-pressed', String(enabled));
   director?.setEnabled(enabled);
   if (currentView && !director) showFlatFallback(currentView);
 }
@@ -60,18 +54,12 @@ document.addEventListener('keydown', event => {
   if (event.key === '3') set3dEnabled(!threeEnabled);
 });
 
-toggle3dButton.textContent = `3D: ${threeEnabled ? 'Sí' : 'No'}`;
 import('./space/director.js').then(spaceDirector => {
   director = spaceDirector;
   director.mount(
     document.querySelector('#spaceContainer'),
     fallbackPlanets,
-    () => {
-      threeEnabled = false;
-      toggle3dButton.textContent = '3D no disponible';
-      toggle3dButton.setAttribute('aria-pressed', 'false');
-    toggle3dButton.disabled = true;
-    },
+    () => { threeEnabled = false; },
     stats => {
       renderStats.textContent = `FPS ${stats.fps} · Llamadas ${stats.calls} · Triángulos ${stats.triangles}`;
     }
@@ -81,19 +69,8 @@ import('./space/director.js').then(spaceDirector => {
 }).catch(error => {
   console.error('Could not load local Three.js scene; using the flat planet list.', error);
   threeEnabled = false;
-  toggle3dButton.textContent = '3D no disponible';
-  toggle3dButton.setAttribute('aria-pressed', 'false');
-  toggle3dButton.disabled = true;
   if (currentView) showFlatFallback(currentView);
 });
-
-fetch('/api/qr')
-  .then(response => response.json())
-  .then(({ url, dataUrl }) => {
-    qrImage.src = dataUrl;
-    padUrl.href = url;
-    padUrl.textContent = url;
-  });
 
 socket.on('connect', () => {
   socket.emit('screen:join');
@@ -110,14 +87,15 @@ socket.on('screen:view', view => {
   document.querySelector('#stars').textContent = view.status.stars;
   document.querySelector('#cargo').textContent = view.status.cargo;
   document.querySelector('#turnBanner').textContent = view.activePlayer
-    ? `Turno de ${view.activePlayer.name}`
+    ? view.activePlayer.name
     : '';
   document.querySelector('#turnBanner').style.color = view.activePlayer?.color || '';
   document.querySelector('#progress').textContent = view.progress.planetTarget
     ? `Planetas ${view.progress.visitedPlanets}/${view.progress.planetTarget} · Sala ${view.progress.room}/${view.progress.roomTarget}`
     : '';
-  document.querySelector('#seedCode').textContent = view.seed ? `Semilla: ${view.seed}` : '';
-  padStatus.textContent = view.padConnected ? '¡Mando conectado!' : 'Esperando al mando compartido…';
+  document.querySelector('#seedCode').textContent = view.seed ? `Semilla ${view.seed}` : '';
+  padStatus.textContent = view.padConnected ? 'Mando conectado' : 'Esperando al mando';
+  connectionIndicator.classList.toggle('connected', view.padConnected);
   director?.update(view);
   if (!director) showFlatFallback(view);
 });

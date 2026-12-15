@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server as SocketServer } from 'socket.io';
-import QRCode from 'qrcode';
 import { port, getLocalIp } from './config.js';
 import { loadContent } from './game/content.js';
 import { createInitialState } from './game/state.js';
@@ -28,15 +27,6 @@ app.use('/vendor', express.static(path.join(root, 'public/vendor')));
 
 app.get('/screen', (_req, res) => res.sendFile(path.join(root, 'public/screen/index.html')));
 app.get('/pad', (_req, res) => res.sendFile(path.join(root, 'public/pad/index.html')));
-
-let padUrl = `http://${getLocalIp()}:${port}/pad`;
-app.get('/api/qr', async (_req, res) => {
-  try {
-    res.json({ url: padUrl, dataUrl: await QRCode.toDataURL(padUrl, { width: 320, margin: 1 }) });
-  } catch (error) {
-    res.status(500).json({ error: 'No se pudo crear el código QR' });
-  }
-});
 
 let padSocket = null;
 
