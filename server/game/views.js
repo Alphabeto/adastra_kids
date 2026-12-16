@@ -38,7 +38,7 @@ export function buildPadView(state, content) {
   if (state.inventoryOpen) {
     const items = (state.inventory || []).map(itemId => content.items.find(item => item.id === itemId)).filter(Boolean);
     return {
-      turn: '🎒 Mochila',
+      turn: 'Mochila',
       prompt: 'Elige un objeto para tirar.',
       character: padCharacter,
       controls: [
@@ -57,7 +57,7 @@ export function buildPadView(state, content) {
 
   if (state.interaction?.type === 'drop_item') {
     return {
-      turn: '🎒 Mochila',
+      turn: 'Mochila',
       prompt: state.interaction.prompt,
       character: padCharacter,
       controls: [
@@ -79,9 +79,9 @@ export function buildPadView(state, content) {
     CHARACTER_SELECT: 'Elige personaje',
     MISSION_SELECT: '¿Qué misión vais a realizar?',
     BRIEFING: 'BIP tiene algo que contaros.',
-    GALAXY_MAP: 'Explora los sistemas con las flechas y selecciona uno.',
-    PLANET_MAP: 'Explora los planetas con las flechas y selecciona uno.',
-    LOCATION_MAP: 'Explora las ubicaciones con las flechas y selecciona una.',
+    GALAXY_MAP: '',
+    PLANET_MAP: '',
+    LOCATION_MAP: '',
     ROOM_SCENE: 'Preparados para explorar.',
     ROOM_TURN: 'Elige qué hacer en esta sala.',
     ROOM_RESULT: '¡Buen trabajo, equipo!',
@@ -127,6 +127,9 @@ export function buildPadView(state, content) {
     }];
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton('continue', '➡️ Continuar')];
+    if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
+      controls.unshift(controlButton('leave_location', '🚪 Salir al mapa', 'secondary'));
+    }
   } else if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
     const system = state.galaxy?.systems.find(entry => entry.id === state.selectedSystemId);
     const planet = state.galaxy?.planets.find(entry => entry.id === state.selectedPlanetId);
@@ -153,7 +156,8 @@ export function buildPadView(state, content) {
       controlButton('skill_ingenio', '🔧 Ingenio', 'secondary'),
       controlButton('skill_labia', '💬 Labia', 'secondary'),
       controlButton('skill_agilidad', '⚡ Agilidad', 'secondary'),
-      controlButton('pass', '📱 Pasa el móvil', 'secondary')
+      controlButton('pass', '📱 Pasa el móvil', 'secondary'),
+      controlButton('leave_location', '🚪 Salir al mapa', 'secondary')
     ];
     return {
       turn: character ? character.name : seatNames[activeSeat],
@@ -269,7 +273,11 @@ export function buildScreenView(state, content, padConnected = false) {
       cargo: (state.inventory || []).length
     },
     location: (inRoom || state.stage === 'LOCATION_MAP') && planet
-      ? { planet: planet.name, name: selectedLocation?.name || 'Elige ubicación' }
+      ? {
+          planet: planet.name,
+          name: selectedLocation?.name || 'Elige ubicación',
+          id: selectedLocation?.id ?? null
+        }
       : null,
     seed: state.galaxy ? state.seed : '',
     padConnected,

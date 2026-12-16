@@ -40,7 +40,7 @@ export function createLabels(container, galaxy) {
       if (level !== 'system' || id !== selectedSystemId) label.hidden = true;
     }
     for (const [id, label] of planetLabels) {
-      const selected = level !== 'system' && id === selectedPlanetId;
+      const selected = level === 'planet' && id === selectedPlanetId;
       label.classList.toggle('selected', selected);
       if (!selected) label.hidden = true;
     }

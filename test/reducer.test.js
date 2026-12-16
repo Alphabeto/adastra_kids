@@ -107,6 +107,34 @@ test('pad navigates systems, planets, and source locations without showing their
   assert.equal(buildScreenView(state, content).location.name, selectedLocation.name);
 });
 
+test('leave location returns to its selected planet on the location map', () => {
+  let state = startMap('leave-location-seed');
+  state = selectMapTarget(state);
+  state = selectMapTarget(state);
+  state = selectMapTarget(state);
+  assert.equal(state.stage, 'ROOM_SCENE');
+
+  const leaveButton = buildPadView(state, content).controls.find(control => control.id === 'leave_location');
+  assert.equal(leaveButton.label, '🚪 Salir al mapa');
+  const leaveAction = resolvePadAction(state, content, {
+    type: 'control',
+    payload: { controlId: leaveButton.id, value: true }
+  });
+  assert.equal(leaveAction.type, 'LEAVE_LOCATION');
+  const selectedPlanetId = state.currentPlanetId;
+  const selectedLocationId = state.currentLocationId;
+  const fuel = state.fuel;
+  state = reduce(state, leaveAction, content);
+
+  assert.equal(state.stage, 'LOCATION_MAP');
+  assert.equal(state.selectedPlanetId, selectedPlanetId);
+  assert.equal(state.selectedLocationId, selectedLocationId);
+  assert.equal(state.fuel, fuel);
+  assert.equal(buildScreenView(state, content).scene.name, 'space_nav');
+  assert.equal(buildScreenView(state, content).scene.params.navigationLevel, 'location');
+  assert.ok(buildPadView(state, content).controls.some(control => control.type === 'dpad'));
+});
+
 test('pad plus and minus navigate map levels without selecting a destination', () => {
   let state = startMap('map-level-controls');
   const initialSystemId = state.selectedSystemId;

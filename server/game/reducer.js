@@ -93,6 +93,20 @@ export function reduce(state, action, content) {
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
 
+    case 'LEAVE_LOCATION':
+      if (!['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage)
+        || !state.currentPlanetId
+        || !state.currentLocationId) return state;
+      return {
+        ...state,
+        stage: 'LOCATION_MAP',
+        selectedSystemId: state.currentSystemId || state.selectedSystemId,
+        selectedPlanetId: state.currentPlanetId,
+        selectedLocationId: state.currentLocationId,
+        travel: null,
+        mapNavigation: null
+      };
+
     case 'NAVIGATE_MAP': {
       if (!state.galaxy || !['left', 'right', 'up', 'down'].includes(action.direction)) return state;
       if (state.stage === 'GALAXY_MAP') {

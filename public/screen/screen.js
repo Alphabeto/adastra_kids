@@ -11,9 +11,46 @@ const qualitySelect = document.querySelector('#debugQuality');
 const renderStats = document.querySelector('#renderStats');
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
 let threeEnabled = new URLSearchParams(window.location.search).get('no3d') !== '1';
+const location3dRequested = new URLSearchParams(window.location.search).get('location3d') === '1';
+const locationImages = [
+  '/img/locations/aurora.jpg',
+  '/img/locations/city001.jpg',
+  '/img/locations/city002.jpg',
+  '/img/locations/pegasus.jpeg'
+];
 let director = null;
 let currentView = null;
 debugPanel.hidden = !debugEnabled;
+
+function showLocationHtml(view) {
+  const isLocationView = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(view?.stage)
+    && Boolean(view.location);
+  return isLocationView && (!location3dRequested || !threeEnabled);
+}
+
+function updateDirector(view) {
+  director?.update(showLocationHtml(view)
+    ? { ...view, scene: { name: 'none' } }
+    : view);
+}
+
+function updateLocationScreen(view) {
+  const visible = showLocationHtml(view);
+  const locationScreen = document.querySelector('#locationScreen');
+  document.body.classList.toggle('location-active', visible);
+  locationScreen.hidden = !visible;
+  if (!visible) return;
+
+  const locationImage = locationImages[
+    Number.isFinite(Number(view.location.id))
+      ? Math.abs(Math.trunc(Number(view.location.id))) % locationImages.length
+      : 0
+  ];
+  const imageElement = document.querySelector('#locationImage');
+  if (imageElement.getAttribute('src') !== locationImage) imageElement.src = locationImage;
+  document.querySelector('#locationName').textContent = view.location.name;
+  document.querySelector('#locationPlanet').textContent = view.location.planet;
+}
 
 document.querySelector('#startButton').addEventListener('click', () => overlay.classList.add('hidden'));
 document.querySelector('#debugClose').addEventListener('click', () => setDebugEnabled(false));
@@ -39,6 +76,10 @@ function set3dEnabled(enabled) {
   if (enabled && director && !director.getStats().available) return;
   threeEnabled = enabled;
   director?.setEnabled(enabled);
+  if (currentView) {
+    updateLocationScreen(currentView);
+    updateDirector(currentView);
+  }
 }
 
 document.addEventListener('keydown', event => {
@@ -51,16 +92,23 @@ import('./space/director.js').then(spaceDirector => {
   director = spaceDirector;
   director.mount(
     document.querySelector('#spaceContainer'),
-    () => { threeEnabled = false; },
+    () => {
+      threeEnabled = false;
+      if (currentView) {
+        updateLocationScreen(currentView);
+        updateDirector(currentView);
+      }
+    },
     stats => {
       renderStats.textContent = `FPS ${stats.fps} · Llamadas ${stats.calls} · Triángulos ${stats.triangles}`;
     }
   );
   director.setEnabled(threeEnabled);
-  if (currentView) director.update(currentView);
+  if (currentView) updateDirector(currentView);
 }).catch(error => {
   console.error('Could not load the local Three.js scene.', error);
   threeEnabled = false;
+  if (currentView) updateLocationScreen(currentView);
 });
 
 socket.on('connect', () => {
@@ -70,6 +118,7 @@ socket.on('connect', () => {
 socket.on('screen:view', view => {
   currentView = view;
   document.body.classList.toggle('space-active', ['space_nav', 'planet_location'].includes(view.scene?.name));
+  updateLocationScreen(view);
   document.querySelector('#gameTitle').textContent = view.title;
   document.querySelector('#narration').textContent = view.narration;
   document.querySelector('#sceneEmoji').textContent = view.emoji;
@@ -87,7 +136,7 @@ socket.on('screen:view', view => {
   document.querySelector('#seedCode').textContent = view.seed ? `Semilla ${view.seed}` : '';
   padStatus.textContent = view.padConnected ? 'Mando conectado' : 'Esperando al mando';
   connectionIndicator.classList.toggle('connected', view.padConnected);
-  director?.update(view);
+  updateDirector(view);
 });
 socket.on('debug:view', ({ state, padView }) => {
   document.querySelector('#debugState').textContent = JSON.stringify(state, null, 2);
