@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createRng } from '/shared/rng.js';
-import { createPlanet, loadPlanetTexture } from './planet-factory.js';
+import { createPlanet, getPlanetRenderData, loadPlanetTexture } from './planet-factory.js';
 import { createStarfield } from './starfield.js';
 import { createLabels } from './labels.js';
 import { createLocationScene } from './location-scene.js';
 import { getPixelRatio, getStarCount } from './quality.js';
 
 const SYSTEM_SCALE = 0.18;
-const BODY_POSITION_SCALE = 0.075;
-const BODY_RADIUS_SCALE = 0.000022;
+const STAR_VISUAL_RADIUS = 0.2;
+const LOCATION_CAMERA_HEIGHT = 1.8;
 
 function scaledPosition(position, scale) {
   return new THREE.Vector3(position.x * scale, position.y * scale, position.z * scale);
@@ -24,6 +24,7 @@ export class SpaceScene {
     this.scene.background = new THREE.Color('#070b20');
     this.scene.fog = new THREE.FogExp2('#070b20', 0.002);
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.05, 500);
+    this.defaultCameraNear = this.camera.near;
     this.camera.position.set(0, 10, 52);
     this.lookTarget = new THREE.Vector3();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -43,6 +44,7 @@ export class SpaceScene {
     this.scene.add(this.locationRoot);
     this.mode = 'space_nav';
     this.navigationLevel = 'system';
+    this.locationMapRotation = null;
     this.systemPlanetGroups = new Map();
     this.locationKey = null;
     this.starObjects = new Map();
@@ -61,19 +63,25 @@ export class SpaceScene {
     this.swooshDuration = 2500;
     this.travelDuration = 2500;
     this.cameraTransition = null;
+    this.locationRotationTransition = null;
     this.cameraFocusDuration = 700;
     this.lastStatsAt = performance.now();
     this.frameCount = 0;
     this.stats = { fps: 0, calls: 0, triangles: 0 };
     this.disposed = false;
     this.labels = null;
-    this.marker = new THREE.Mesh(
-      new THREE.TorusGeometry(1.25, 0.045, 8, 48),
-      new THREE.MeshBasicMaterial({ color: 0xffec8b })
+    this.selectionHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 24, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0xf6d67e,
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
     );
-    this.marker.rotation.x = Math.PI / 2;
-    this.marker.visible = false;
-    this.scene.add(this.marker);
+    this.selectionHalo.visible = false;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
   }
@@ -107,6 +115,12 @@ export class SpaceScene {
     this.selectedSystemId = params.selectedSystemId;
     this.selectedPlanetId = params.selectedPlanetId;
     this.selectedLocationId = params.selectedLocationId;
+    if (this.navigationLevel === 'location'
+      && (previousLevel !== 'location' || previousPlanetId !== this.selectedPlanetId)) {
+      this.locationMapRotation = this.planetRoot.rotation.y;
+    } else if (this.navigationLevel !== 'location') {
+      this.locationMapRotation = null;
+    }
     this.selectedLocation = params.selectedLocation || null;
     this.visitedIds = params.visitedIds || [];
     const travelKey = params.travel
@@ -118,7 +132,12 @@ export class SpaceScene {
       || previousPlanetId !== this.selectedPlanetId
       || previousLocationId !== this.selectedLocationId;
     if (returningToMap || galaxyChanged || previousLevel !== this.navigationLevel || selectionChanged || travelStarted) {
-      this.updateSelection();
+      this.updateSelection({
+        focusLocation: returningToMap
+          || galaxyChanged
+          || previousLevel !== this.navigationLevel
+          || previousPlanetId !== this.selectedPlanetId
+      });
     }
 
     if (travelStarted) {
@@ -136,7 +155,7 @@ export class SpaceScene {
     this.mode = 'planet_location';
     this.starRoot.visible = false;
     this.planetRoot.visible = false;
-    this.marker.visible = false;
+    this.selectionHalo.visible = false;
     this.labelsContainer.hidden = true;
     this.locationRoot.visible = true;
     const key = `${params.seed}:${params.type}:${params.interiorType || ''}`;
@@ -184,9 +203,8 @@ export class SpaceScene {
 
     for (const system of galaxy.systems) {
       const systemPosition = scaledPosition(system.position, SYSTEM_SCALE);
-      const starRadius = 0.12 + system.starRadius * 0.075;
       const star = new THREE.Mesh(
-        new THREE.SphereGeometry(starRadius, 24, 18),
+        new THREE.SphereGeometry(STAR_VISUAL_RADIUS, 24, 18),
         new THREE.MeshBasicMaterial({ color: system.starColor })
       );
       star.position.copy(systemPosition);
@@ -194,7 +212,7 @@ export class SpaceScene {
       this.starRoot.add(star);
       this.starObjects.set(system.id, star);
       const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(starRadius * 1.8, 16, 12),
+        new THREE.SphereGeometry(STAR_VISUAL_RADIUS * 1.8, 16, 12),
         new THREE.MeshBasicMaterial({
           color: system.starColor,
           side: THREE.BackSide,
@@ -209,15 +227,8 @@ export class SpaceScene {
       this.planetRoot.add(systemGroup);
       this.systemPlanetGroups.set(system.id, systemGroup);
       for (const planet of system.planets) {
-        const visualRadius = Math.max(0.055, planet.radius * BODY_RADIUS_SCALE);
         const renderData = {
-          ...planet,
-          visualRadius,
-          renderPosition: {
-            x: planet.position.x * BODY_POSITION_SCALE,
-            y: planet.position.y * BODY_POSITION_SCALE,
-            z: planet.position.z * BODY_POSITION_SCALE
-          },
+          ...getPlanetRenderData(planet),
           rotation: (planet.id % 17) * 0.21
         };
         const object = createPlanet(THREE, renderData, this.textureCache);
@@ -230,30 +241,85 @@ export class SpaceScene {
     this.labels = createLabels(this.labelsContainer, galaxy);
   }
 
-  updateSelection() {
+  updateSelection({ focusLocation = false } = {}) {
     const selectedSystem = this.starObjects.get(this.selectedSystemId);
     const selected = this.planetObjects.get(this.selectedPlanetId);
+    if (this.navigationLevel !== 'location') this.locationRotationTransition = null;
+    if (this.navigationLevel !== 'location' && this.camera.near !== this.defaultCameraNear) {
+      this.camera.near = this.defaultCameraNear;
+      this.camera.updateProjectionMatrix();
+    }
     this.planetRoot.visible = this.navigationLevel !== 'system';
-    for (const [systemId, group] of this.systemPlanetGroups) {
-      group.visible = this.navigationLevel !== 'system' && systemId === this.selectedSystemId;
+    for (const group of this.systemPlanetGroups.values()) group.visible = false;
+    if (this.navigationLevel !== 'system') {
+      const visibleSystemGroup = selected?.parent || this.systemPlanetGroups.get(this.selectedSystemId);
+      if (visibleSystemGroup) visibleSystemGroup.visible = true;
     }
     const focusedObject = this.navigationLevel === 'system' ? selectedSystem : selected;
     this.updateLocationMarkers(this.navigationLevel === 'location' ? selected : null);
-    const focusedMarker = this.locationMarkers.get(this.selectedLocationId);
-    this.marker.visible = Boolean(selected) && this.navigationLevel !== 'system';
+    const showSelectionHalo = Boolean(selected) && this.navigationLevel === 'planet';
+    this.selectionHalo.visible = showSelectionHalo;
+    if (showSelectionHalo) {
+      if (this.selectionHalo.parent !== selected) selected.add(this.selectionHalo);
+      this.selectionHalo.position.set(0, 0, 0);
+      this.selectionHalo.scale.setScalar(selected.geometry.parameters.radius * 1.18);
+    } else {
+      this.selectionHalo.removeFromParent();
+    }
+    if (this.navigationLevel === 'planet' && selectedSystem) {
+      const systemGroup = this.systemPlanetGroups.get(this.selectedSystemId);
+      const systemPosition = selectedSystem.getWorldPosition(new THREE.Vector3());
+      const starRadius = selectedSystem.geometry.parameters.radius * 1.8;
+      const systemRadius = Math.max(
+        starRadius,
+        ...(systemGroup?.children || []).map(planet => (
+          planet.position.length() + planet.geometry.parameters.radius * 1.08
+        ))
+      );
+      const verticalHalfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+      const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * this.camera.aspect);
+      const halfFov = Math.min(verticalHalfFov, horizontalHalfFov);
+      const cameraDistance = systemRadius / Math.sin(halfFov) * 1.15;
+      this.beginCameraTransition(
+        systemPosition.clone().add(new THREE.Vector3(0, 0, cameraDistance)),
+        systemPosition,
+        this.cameraFocusDuration
+      );
+    }
     if (selected) {
       const radius = selected.geometry.parameters.radius;
       const planetPosition = selected.getWorldPosition(new THREE.Vector3());
-      this.marker.position.copy(planetPosition);
-      this.marker.scale.setScalar(radius / 1.2);
-      if (this.navigationLevel === 'location' && focusedMarker) {
-        const markerPosition = focusedMarker.getWorldPosition(new THREE.Vector3());
-        const surfaceDirection = markerPosition.clone().sub(planetPosition).normalize();
-        const cameraPosition = markerPosition.clone().addScaledVector(surfaceDirection, radius * 2.8);
-        this.beginCameraTransition(cameraPosition, markerPosition, this.cameraFocusDuration);
-      } else if (this.navigationLevel === 'planet') {
-        const position = planetPosition.clone().add(new THREE.Vector3(0, radius * 0.45, radius * 6.2));
-        this.beginCameraTransition(position, planetPosition, this.cameraFocusDuration);
+      if (this.navigationLevel === 'location') {
+        const cameraDistance = radius * (1 + LOCATION_CAMERA_HEIGHT);
+        const cameraPosition = planetPosition.clone().add(new THREE.Vector3(0, 0, cameraDistance));
+        const location = selected.userData.locations.find(entry => entry.id === this.selectedLocationId);
+        if (location) {
+          const cameraWorldDirection = focusLocation
+            ? cameraPosition.clone().sub(planetPosition).normalize()
+            : this.camera.position.clone().sub(planetPosition).normalize();
+          const parentRotation = selected.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+          const cameraDirection = cameraWorldDirection.applyQuaternion(parentRotation);
+          const localSurface = new THREE.Vector3(
+            location.position.x,
+            location.position.y,
+            location.position.z
+          ).normalize();
+          const targetRotation = new THREE.Quaternion().setFromUnitVectors(localSurface, cameraDirection);
+          this.locationRotationTransition = {
+            planet: selected,
+            from: selected.quaternion.clone(),
+            to: targetRotation,
+            startedAt: performance.now(),
+            duration: this.cameraFocusDuration
+          };
+        } else {
+          this.locationRotationTransition = null;
+        }
+        if (focusLocation) {
+          this.camera.near = Math.min(this.defaultCameraNear, radius * 0.1);
+          this.camera.updateProjectionMatrix();
+          this.beginCameraTransition(cameraPosition, planetPosition, this.cameraFocusDuration);
+        }
       } else if (this.navigationLevel === 'system' && selectedSystem) {
         const position = selectedSystem.position.clone().add(new THREE.Vector3(0, 4.5, 30));
         this.beginCameraTransition(position, selectedSystem.position, this.cameraFocusDuration);
@@ -297,33 +363,40 @@ export class SpaceScene {
       const marker = new THREE.Group();
       const orbiting = location.type === 'Orbit';
       marker.position.copy(surface).multiplyScalar(radius * (orbiting ? 1.25 : 1.025));
-      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), surface);
-      const size = radius * (selected ? 0.14 : 0.09);
-      const diamond = new THREE.Mesh(
-        new THREE.OctahedronGeometry(size, 0),
+      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), surface);
+      const size = radius * 0.035;
+      const markerColor = 0xf6d67e;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(size * 0.72, size * 0.09, 6, 24),
         new THREE.MeshBasicMaterial({
-          color: location.color,
+          color: markerColor,
+          transparent: true,
+          opacity: selected ? 1 : 0.72,
           depthTest: false,
           depthWrite: false
         })
       );
-      diamond.position.y = size * 0.65;
-      diamond.renderOrder = 5;
-      marker.add(diamond);
-      const halo = new THREE.Mesh(
-        new THREE.RingGeometry(size * 1.2, size * (selected ? 2.1 : 1.7), 24),
-        new THREE.MeshBasicMaterial({
-          color: location.color,
-          side: THREE.DoubleSide,
-          depthTest: false,
-          depthWrite: false,
+      ring.renderOrder = 5;
+      marker.add(ring);
+      const crosshairGeometry = new THREE.BufferGeometry();
+      crosshairGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
+        -size * 0.55, 0, 0, -size * 0.12, 0, 0,
+        size * 0.12, 0, 0, size * 0.55, 0, 0,
+        0, -size * 0.55, 0, 0, -size * 0.12, 0,
+        0, size * 0.12, 0, 0, size * 0.55, 0
+      ], 3));
+      const crosshairs = new THREE.LineSegments(
+        crosshairGeometry,
+        new THREE.LineBasicMaterial({
+          color: markerColor,
           transparent: true,
-          opacity: selected ? 0.95 : 0.55
+          opacity: selected ? 1 : 0.72,
+          depthTest: false,
+          depthWrite: false
         })
       );
-      halo.rotation.x = -Math.PI / 2;
-      halo.renderOrder = 5;
-      marker.add(halo);
+      crosshairs.renderOrder = 5;
+      marker.add(crosshairs);
       planet.add(marker);
       this.locationMarkers.set(location.id, marker);
     }
@@ -351,15 +424,18 @@ export class SpaceScene {
     if (this.disposed) return;
     const elapsed = now * 0.001;
     if (this.mode === 'space_nav') {
-      if (this.navigationLevel !== 'system') {
+      if (this.navigationLevel === 'planet') {
         const selectedSystemGroup = this.systemPlanetGroups.get(this.selectedSystemId);
         for (const planet of selectedSystemGroup?.children || []) {
           planet.rotation.y = planet.userData.baseRotation + elapsed * 0.04;
         }
       }
-      this.marker.rotation.z += 0.004;
-      for (const [locationId, locationMarker] of this.locationMarkers) {
-        if (locationId === this.selectedLocationId) locationMarker.children[0].rotation.y += 0.018;
+      if (this.locationRotationTransition) {
+        const transition = this.locationRotationTransition;
+        const progress = Math.min(1, (now - transition.startedAt) / transition.duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        transition.planet.quaternion.slerpQuaternions(transition.from, transition.to, eased);
+        if (progress === 1) this.locationRotationTransition = null;
       }
     }
     if (this.mode === 'space_nav' && this.cameraTransition) {
@@ -383,7 +459,9 @@ export class SpaceScene {
     if (this.mode === 'space_nav') {
       const mapRotation = Math.sin(elapsed * 0.025) * 0.02;
       this.starRoot.rotation.y = mapRotation;
-      this.planetRoot.rotation.y = mapRotation;
+      this.planetRoot.rotation.y = this.navigationLevel === 'location'
+        ? this.locationMapRotation ?? this.planetRoot.rotation.y
+        : mapRotation;
     }
     const swooshProgress = this.swooshStartedAt
       ? Math.min(1, (now - this.swooshStartedAt) / this.swooshDuration)
@@ -464,8 +542,8 @@ export class SpaceScene {
     this.clearGroup(this.locationRoot);
     for (const texture of this.textureCache.values()) texture.dispose();
     this.textureCache.clear();
-    this.marker.geometry.dispose();
-    this.marker.material.dispose();
+    this.selectionHalo.geometry.dispose();
+    this.selectionHalo.material.dispose();
     this.renderer.dispose();
   }
 }

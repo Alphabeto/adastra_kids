@@ -17,7 +17,6 @@ test('loads the character catalogue and freezes it', () => {
   assert.ok(content.characters.every(character => !Object.hasOwn(character, 'emoji')));
   assert.equal(content.classes.length, 5);
   assert.equal(content.planets.length, 6);
-  assert.equal(content.galaxyNames.planetNames.length, 24);
   assert.ok(Object.isFrozen(content));
   assert.ok(Object.isFrozen(content.characters[0]));
 });
@@ -32,16 +31,6 @@ test('rejects unknown cross-file references', () => {
   const content = copyContent(loadContent());
   content.characters[0].class = 'clase_inexistente';
   assert.throws(() => validateContent(content), /clase desconocida/);
-});
-
-test('rejects duplicate or invalid galaxy names', () => {
-  const content = copyContent(loadContent());
-  content.galaxyNames.planetNames[1] = 'Zorbia';
-  assert.throws(() => validateContent(content), /planeta duplicado/);
-
-  const invalidBiome = copyContent(loadContent());
-  invalidBiome.galaxyNames.planetNames[0].biome = 'bioma_inexistente';
-  assert.throws(() => validateContent(invalidBiome), /bioma desconocido/);
 });
 
 test('validates source map references and coordinates', () => {

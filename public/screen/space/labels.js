@@ -21,7 +21,7 @@ export function createLabels(container, galaxy) {
         container,
         'map-label planet-label',
         planet.id,
-        `${planet.emoji} ${planet.name}`
+        planet.name
       ));
       for (const location of planet.locations) {
         locationLabels.set(location.id, createLabel(
@@ -52,7 +52,7 @@ export function createLabels(container, galaxy) {
   }
 
   function update(camera, stars, planets, locations, visitedIds, width, height) {
-    function place(label, object, verticalOffset) {
+    function place(label, object, verticalOffset, horizontalOffset = 0) {
       if (!object || !label.classList.contains('selected')) {
         label.hidden = true;
         return;
@@ -63,7 +63,10 @@ export function createLabels(container, galaxy) {
       const visible = position.z > -1 && position.z < 1;
       label.hidden = !visible;
       if (visible) {
-        label.style.transform = `translate(-50%, -50%) translate(${(position.x * 0.5 + 0.5) * width}px, ${(-position.y * 0.5 + 0.5) * height}px)`;
+        const x = (position.x * 0.5 + 0.52) * width + horizontalOffset;
+        const y = (-position.y * 0.5 + 0.5) * height;
+        const horizontalAnchor = horizontalOffset ? '0' : '-50%';
+        label.style.transform = `translate(${horizontalAnchor}, -50%) translate(${x}px, ${y}px)`;
       }
     }
 
@@ -71,9 +74,9 @@ export function createLabels(container, galaxy) {
     for (const [id, label] of planetLabels) {
       const object = planets.get(id);
       label.classList.toggle('visited', visitedIds.includes(id));
-      place(label, object, (object?.geometry?.parameters?.radius || 0.15) + 0.35);
+      place(label, object, (object?.geometry?.parameters?.radius || 0.15) + 0.1);
     }
-    for (const [id, label] of locationLabels) place(label, locations.get(id), 0.3);
+    for (const [id, label] of locationLabels) place(label, locations.get(id), 0, 8);
   }
 
   function dispose() {

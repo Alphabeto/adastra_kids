@@ -10,6 +10,8 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .map-label { position: absolute; left: 0; top: 0; padding: 4px 8px; border: 1px solid #0c67a1; border-radius: 3px; background: #020e1bd9; color: #daf8ff; font-family: Electrolize, "Trebuchet MS", sans-serif; font-size: clamp(12px, 1.1vw, 17px); white-space: nowrap; text-shadow: 0 0 12px #006cff, 0 1px 3px #000; box-shadow: 0 0 12px 1px #0070ca66; pointer-events: none; }
 .map-label.selected { border-color: #f6d67e; color: #fff1bd; text-shadow: 0 0 13px #dcae4b, 0 1px 3px #000; box-shadow: 0 0 12px 1px #f6d67e99; }
 .planet-label.visited { border-color: #7fe6a3; }
+.planet-label, .planet-label.selected { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.location-label, .location-label.selected { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .location-label { font-size: clamp(11px, .95vw, 15px); }
 #spaceContainer.hyperspace::after { content: ""; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: jump-flash 2.5s ease-out forwards; }
 @keyframes jump-flash { 0%, 62% { opacity: 0; } 68% { opacity: .8; } 100% { opacity: 0; } }

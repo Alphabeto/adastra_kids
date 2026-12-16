@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
 import { generateGalaxy, moveSelection, SYSTEM_NEIGHBORHOOD_SIZE } from '../server/game/galaxy.js';
+import { getPlanetRenderData } from '../public/screen/space/planet-factory.js';
 
 const content = loadContent();
 
@@ -43,6 +44,17 @@ test('map bodies retain their source locations and receive usable biome and text
     const sourceLocations = content.adastra_locations.filter(location => location.body === planet.id);
     assert.deepEqual(planet.locations.map(location => location.id), sourceLocations.map(location => location.id));
   }
+});
+
+test('planet rendering preserves source offsets and radius proportionally', () => {
+  const planet = galaxy().planets.find(entry => entry.radius < 2500);
+  const renderData = getPlanetRenderData(planet);
+  assert.deepEqual(renderData.renderPosition, {
+    x: planet.position.x * 0.02,
+    y: planet.position.y * 0.02,
+    z: planet.position.z * 0.02
+  });
+  assert.equal(renderData.visualRadius, planet.radius * 0.0000015);
 });
 
 test('directional selection moves to spatial neighbors and wraps at the map edge', () => {

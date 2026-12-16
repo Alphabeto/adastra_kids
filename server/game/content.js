@@ -18,7 +18,6 @@ const contentFiles = [
   'events',
   'puzzles',
   'config',
-  'galaxy-names',
   'adastra_systems',
   'adastra_bodies',
   'adastra_locations'
@@ -59,49 +58,12 @@ function assertStringArray(value, label) {
   for (const [index, item] of value.entries()) assertString(item, `${label}[${index}]`);
 }
 
-function validateNames(names, biomeIds) {
-  assertFields(names, ['starNames', 'planetNames', 'moonNames'], 'galaxy-names.json');
-  for (const field of ['starNames', 'planetNames', 'moonNames']) {
-    assert(Array.isArray(names[field]) && names[field].length > 0, `galaxy-names.json: "${field}" debe ser una lista no vacía.`);
-  }
-
-  const simpleNames = (entries, label) => {
-    const seen = new Set();
-    entries.forEach((value, index) => {
-      assertString(value, `galaxy-names.json: ${label}[${index}]`);
-      const normalized = value.trim().toLocaleLowerCase('es');
-      assert(normalized.length > 0, `galaxy-names.json: ${label}[${index}] no puede estar vacío.`);
-      assert(!seen.has(normalized), `galaxy-names.json: nombre duplicado "${value}" en ${label}.`);
-      seen.add(normalized);
-    });
-  };
-  simpleNames(names.starNames, 'starNames');
-  simpleNames(names.moonNames, 'moonNames');
-
-  const planetNamesSeen = new Set();
-  names.planetNames.forEach((entry, index) => {
-    const label = `galaxy-names.json: planetNames[${index}]`;
-    const name = typeof entry === 'string' ? entry : entry?.name;
-    assertString(name, `${label}.name`);
-    const normalized = name.trim().toLocaleLowerCase('es');
-    assert(normalized.length > 0, `${label}.name no puede estar vacío.`);
-    assert(!planetNamesSeen.has(normalized), `galaxy-names.json: nombre de planeta duplicado "${name}".`);
-    planetNamesSeen.add(normalized);
-    if (typeof entry !== 'string') {
-      assertFields(entry, ['name'], label);
-      if (entry.biome !== undefined) assert(biomeIds.has(entry.biome), `${label} hace referencia al bioma desconocido "${entry.biome}".`);
-      if (entry.emoji !== undefined) assertString(entry.emoji, `${label}.emoji`);
-    }
-  });
-
-}
-
 export function validateContent(content) {
   const collectionFields = [
     'characters', 'classes', 'missions', 'planets', 'rooms', 'items',
     'creatures', 'npcs', 'events', 'puzzles'
   ];
-  assertFields(content, [...collectionFields, 'config', 'galaxyNames', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
+  assertFields(content, [...collectionFields, 'config', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
   }
@@ -256,8 +218,6 @@ export function validateContent(content) {
     assertFields(event.effect, [], `${label}.effect`);
   }
 
-  validateNames(content.galaxyNames, biomeIds);
-
   for (const item of content.items) {
     if (item.effects && Array.isArray(item.effects)) validateEffectList(item.effects, `items.json:${item.id}.effects`);
   }
@@ -292,7 +252,7 @@ export function loadContent(directory = dataDirectory) {
     } catch (error) {
       throw new Error(`No se pudo cargar ${path.basename(directory)}\\${name}.json: ${error.message}`, { cause: error });
     }
-    content[name === 'galaxy-names' ? 'galaxyNames' : name] = parsed;
+    content[name] = parsed;
   }
   validateContent(content);
   return deepFreeze(content);

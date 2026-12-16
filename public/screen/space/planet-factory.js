@@ -1,4 +1,18 @@
 const textureRoot = '/screen/space/images/planets/';
+const BODY_POSITION_SCALE = 0.02;
+const BODY_RADIUS_SCALE = 0.0000015;
+
+export function getPlanetRenderData(planet) {
+  return {
+    ...planet,
+    visualRadius: planet.radius * BODY_RADIUS_SCALE,
+    renderPosition: {
+      x: planet.position.x * BODY_POSITION_SCALE,
+      y: planet.position.y * BODY_POSITION_SCALE,
+      z: planet.position.z * BODY_POSITION_SCALE
+    }
+  };
+}
 
 export function loadPlanetTexture(THREE, textureName, cache) {
   if (cache.has(textureName)) return cache.get(textureName);
