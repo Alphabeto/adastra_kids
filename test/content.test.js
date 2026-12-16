@@ -6,9 +6,15 @@ function copyContent(content) {
   return JSON.parse(JSON.stringify(content));
 }
 
-test('loads the placeholder catalogue and freezes it', () => {
+test('loads the character catalogue and freezes it', () => {
   const content = loadContent();
   assert.equal(content.characters.length, 10);
+  assert.deepEqual(content.characters.map(character => character.name), [
+    'Aldebaran', 'Cassiopea', 'Leia', 'Andromeda', 'Jupiter',
+    'Nick', 'Phoenix', 'Sheng', 'Vertex', 'Vyper'
+  ]);
+  assert.ok(content.characters.every(character => character.image.startsWith('/img/character/')));
+  assert.ok(content.characters.every(character => !Object.hasOwn(character, 'emoji')));
   assert.equal(content.classes.length, 5);
   assert.equal(content.planets.length, 6);
   assert.equal(content.galaxyNames.planetNames.length, 24);

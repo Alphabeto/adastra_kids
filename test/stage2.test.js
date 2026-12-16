@@ -8,6 +8,7 @@ import { applyEffects } from '../server/game/effects.js';
 import { evaluateCondition } from '../server/game/conditions.js';
 import { createInitialState } from '../server/game/state.js';
 import { reduce } from '../server/game/reducer.js';
+import { buildPadView } from '../server/game/views.js';
 import { loadSave, writeSave, SAVE_SCHEMA_VERSION } from '../server/game/save.js';
 
 const content = loadContent();
@@ -85,6 +86,22 @@ test('character selection stores senior, junior and adult age tiers', () => {
   state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'chispa_soler' }, content);
   state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'andromeda_rios' }, content);
   assert.deepEqual(state.characters.map(player => player.ageTier), ['senior', 'junior', 'adult']);
+});
+
+test('pad view includes details for the active character', () => {
+  const state = {
+    ...createInitialState(content),
+    stage: 'ROOM_TURN',
+    characters: [{ seat: 'kid1', characterId: 'lyra_vega' }],
+    roomIndex: 0,
+    turnIndex: 0
+  };
+  const view = buildPadView(state, content);
+
+  assert.equal(view.character.name, 'Aldebaran');
+  assert.equal(view.character.image, '/img/character/aldebaran.jpg');
+  assert.equal(view.character.className, 'Piloto');
+  assert.equal(view.character.ability, 'Vuelo preciso');
 });
 
 test('items include tags uses consumable and the two key items', () => {

@@ -8,12 +8,39 @@ function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
 
+function getPadCharacter(state, content) {
+  const seat = state.stage === 'ROOM_TURN'
+    ? ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]
+    : state.characters.some(player => player.seat === 'kid1')
+      ? 'kid1'
+      : state.characters[state.characters.length - 1]?.seat;
+  const selectedCharacter = state.characters.find(player => player.seat === seat);
+  const character = content.characters.find(entry => entry.id === selectedCharacter?.characterId);
+  if (!character) return null;
+
+  const classInfo = content.classes.find(entry => entry.id === character.class);
+  return {
+    name: character.name,
+    image: character.image,
+    color: character.color,
+    className: classInfo?.name || character.class,
+    ability: character.ability.name,
+    abilityDescription: character.ability.description,
+    bio: character.bio,
+    trait: character.trait,
+    catchphrase: character.catchphrase,
+    bipLine: character.bipLine
+  };
+}
+
 export function buildPadView(state, content) {
+  const padCharacter = getPadCharacter(state, content);
   if (state.inventoryOpen) {
     const items = (state.inventory || []).map(itemId => content.items.find(item => item.id === itemId)).filter(Boolean);
     return {
       turn: '🎒 Mochila',
       prompt: 'Elige un objeto para tirar.',
+      character: padCharacter,
       controls: [
         {
           type: 'choice',
@@ -32,6 +59,7 @@ export function buildPadView(state, content) {
     return {
       turn: '🎒 Mochila',
       prompt: state.interaction.prompt,
+      character: padCharacter,
       controls: [
         {
           type: 'choice',
@@ -84,7 +112,8 @@ export function buildPadView(state, content) {
       id: 'character',
       options: allowed.map(character => ({
         id: character.id,
-        label: `${character.emoji} ${character.name}`
+        label: character.name,
+        image: character.image
       }))
     }];
   } else if (state.stage === 'MISSION_SELECT') {
@@ -127,8 +156,9 @@ export function buildPadView(state, content) {
       controlButton('pass', '📱 Pasa el móvil', 'secondary')
     ];
     return {
-      turn: character ? `${character.emoji} ${character.name}` : seatNames[activeSeat],
+      turn: character ? character.name : seatNames[activeSeat],
       prompt,
+      character: padCharacter,
       controls
     };
   } else if (state.stage === 'ENDING') {
@@ -139,13 +169,10 @@ export function buildPadView(state, content) {
     controls = [...controls, controlButton('inventory', '🎒 Mochila', 'secondary')];
   }
 
-  const activeCharacter = state.characters.find(player => player.seat === (state.stage === 'ROOM_TURN'
-    ? ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]
-    : 'kid1'));
-  const character = content.characters.find(entry => entry.id === activeCharacter?.characterId);
   return {
-    turn: character ? `${character.emoji} ${character.name}` : seatNames[state.characters[state.characters.length - 1]?.seat] || 'Equipo',
+    turn: padCharacter ? padCharacter.name : seatNames[state.characters[state.characters.length - 1]?.seat] || 'Equipo',
     prompt,
+    character: padCharacter,
     controls
   };
 }

@@ -25,6 +25,7 @@ app.use('/screen', express.static(path.join(root, 'public/screen')));
 app.use('/pad', express.static(path.join(root, 'public/pad')));
 app.use('/shared', express.static(path.join(root, 'public/shared')));
 app.use('/shared', express.static(path.join(root, 'shared')));
+app.use('/img', express.static(path.join(root, 'public/img')));
 app.use('/vendor', express.static(path.join(root, 'public/vendor')));
 
 app.get('/screen', (_req, res) => res.sendFile(path.join(root, 'public/screen/index.html')));

@@ -54,7 +54,17 @@ function renderControl(control, submit) {
     wrapper.append(button);
   } else if (control.type === 'choice') {
     for (const option of control.options || []) {
-      const button = makeButton(option.label || String(option.id));
+      const button = makeButton('');
+      if (option.image) {
+        const image = document.createElement('img');
+        image.src = option.image;
+        image.alt = '';
+        image.className = 'choice-image';
+        button.append(image);
+      }
+      const label = document.createElement('span');
+      label.textContent = option.label || String(option.id);
+      button.append(label);
       button.classList.toggle('selected', Boolean(option.selected));
       if (option.color) {
         button.style.setProperty('--choice-color', option.color);

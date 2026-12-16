@@ -3,9 +3,69 @@ import { renderControls } from '/shared/controls.js';
 
 const status = document.querySelector('#status');
 const playerName = document.querySelector('#playerName');
+const characterSummary = document.querySelector('#characterSummary');
+const headerCharacterImage = document.querySelector('#headerCharacterImage');
+const characterClose = document.querySelector('#characterClose');
+const characterPage = document.querySelector('#characterPage');
+const detailCharacterImage = document.querySelector('#detailCharacterImage');
+const detailCharacterName = document.querySelector('#detailCharacterName');
+const detailCharacterClass = document.querySelector('#detailCharacterClass');
+const characterFacts = document.querySelector('#characterFacts');
 const controlsContainer = document.querySelector('#controls');
+let showingCharacter = false;
 status.setAttribute('role', 'status');
 status.setAttribute('aria-live', 'polite');
+
+function showCharacterDetails(show) {
+  showingCharacter = show;
+  characterPage.hidden = !show;
+  status.hidden = show;
+  controlsContainer.hidden = show;
+  characterSummary.hidden = show;
+  characterClose.hidden = !show;
+  characterSummary.setAttribute('aria-expanded', String(show));
+}
+
+function renderCharacter(character) {
+  characterSummary.disabled = !character;
+  playerName.textContent = character?.name || 'Equipo';
+  headerCharacterImage.hidden = !character?.image;
+  if (!character) {
+    characterFacts.replaceChildren();
+    detailCharacterImage.removeAttribute('src');
+    detailCharacterName.textContent = '';
+    detailCharacterClass.textContent = '';
+    if (showingCharacter) showCharacterDetails(false);
+    return;
+  }
+
+  headerCharacterImage.src = character.image;
+  detailCharacterImage.src = character.image;
+  detailCharacterImage.alt = character.name;
+  detailCharacterName.textContent = character.name;
+  detailCharacterClass.textContent = character.className;
+  characterSummary.style.setProperty('--character-color', character.color || '#54c8e8');
+  characterFacts.replaceChildren();
+
+  const facts = [
+    ['Habilidad', character.ability],
+    ['Descripción', character.abilityDescription],
+    ['Biografía', character.bio],
+    ['Rasgo', character.trait],
+    ['Frase', character.catchphrase],
+    ['Línea de BIP', character.bipLine]
+  ].filter(([, value]) => value);
+  for (const [label, value] of facts) {
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const description = document.createElement('dd');
+    description.textContent = value;
+    characterFacts.append(term, description);
+  }
+}
+
+characterSummary.addEventListener('click', () => showCharacterDetails(true));
+characterClose.addEventListener('click', () => showCharacterDetails(false));
 
 if (typeof window.io !== 'function') {
   status.textContent = 'No se ha podido cargar la conexión. Abre /pad desde el servidor del juego.';
@@ -48,7 +108,7 @@ if (typeof window.io !== 'function') {
   socket.on('pad:view', view => {
     clearTimeout(joinTimer);
     status.textContent = view.prompt;
-    playerName.textContent = view.turn || 'Equipo';
+    renderCharacter(view.character);
     renderControls(controlsContainer, view.controls || [], (controlId, value) => {
       socket.emit('pad:action', {
         type: 'control',

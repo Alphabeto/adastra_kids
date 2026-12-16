@@ -189,12 +189,14 @@ export function validateContent(content) {
 
   for (const [index, character] of content.characters.entries()) {
     const label = `characters.json[${index}]`;
-    assertFields(character, ['name', 'class', 'gender', 'color', 'emoji', 'bonusSkill', 'tool', 'ability', 'trait', 'bio', 'catchphrase', 'bipLine'], label);
+    assertFields(character, ['name', 'image', 'class', 'gender', 'color', 'bonusSkill', 'tool', 'ability', 'trait', 'bio', 'catchphrase', 'bipLine'], label);
     assertString(character.name, `${label}.name`);
+    assertString(character.image, `${label}.image`);
+    assert(character.image.startsWith('/img/character/'), `${label}.image debe apuntar a /img/character/.`);
     assert(classById.has(character.class), `${label} hace referencia a la clase desconocida "${character.class}".`);
     assert(character.bonusSkill === null || skills.has(character.bonusSkill), `${label}.bonusSkill no es válido.`);
     assertString(character.gender, `${label}.gender`);
-    for (const field of ['color', 'emoji', 'tool', 'trait', 'bio', 'catchphrase', 'bipLine']) assertString(character[field], `${label}.${field}`);
+    for (const field of ['color', 'tool', 'trait', 'bio', 'catchphrase', 'bipLine']) assertString(character[field], `${label}.${field}`);
     assertFields(character.ability, ['id', 'name', 'description'], `${label}.ability`);
   }
 
