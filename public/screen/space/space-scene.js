@@ -15,6 +15,20 @@ const STAR_VISUAL_RADIUS = 0.2;
 const STAR_CAMERA_DISTANCE = 10;
 const SYSTEM_FOCUS_DURATION = 1250;
 const LOCATION_CAMERA_HEIGHT = 1.8;
+const STAR_SURFACE_TEXTURE = '/screen/space/images/stars/sun_surface.png';
+
+function loadStarSurfaceTexture(THREE, cache) {
+  if (cache.has(STAR_SURFACE_TEXTURE)) return cache.get(STAR_SURFACE_TEXTURE);
+  const texture = new THREE.TextureLoader().load(
+    STAR_SURFACE_TEXTURE,
+    undefined,
+    undefined,
+    error => console.error('Could not load the star surface texture.', error)
+  );
+  texture.colorSpace = THREE.SRGBColorSpace;
+  cache.set(STAR_SURFACE_TEXTURE, texture);
+  return texture;
+}
 
 function scaledPosition(position, scale) {
   return new THREE.Vector3(position.x * scale, position.y * scale, position.z * scale);
@@ -230,8 +244,14 @@ export class SpaceScene {
     for (const system of galaxy.systems) {
       const systemPosition = scaledPosition(system.position, SYSTEM_SCALE);
       const star = new THREE.Mesh(
-        new THREE.SphereGeometry(STAR_VISUAL_RADIUS, 24, 18),
-        new THREE.MeshBasicMaterial({ color: system.starColor })
+        new THREE.SphereGeometry(STAR_VISUAL_RADIUS, 64, 48),
+        new THREE.MeshBasicMaterial({
+          map: loadStarSurfaceTexture(THREE, this.textureCache),
+          color: system.starColor,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false
+        })
       );
       star.position.copy(systemPosition);
       star.userData.systemId = system.id;
