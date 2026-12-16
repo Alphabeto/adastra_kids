@@ -1,6 +1,6 @@
 [
   {
-    "id": "lyra_vega",
+    "id": 1,
     "name": "Aldebaran",
     "image": "/img/character/aldebaran.jpg",
     "class": "piloto",
@@ -15,7 +15,7 @@
     "bipLine": ""
   },
   {
-    "id": "kai_ortega",
+    "id": 2,
     "name": "Cassiopea",
     "image": "/img/character/cassiopea.jpg",
     "class": "piloto",
@@ -30,7 +30,7 @@
     "bipLine": ""
   },
   {
-    "id": "chispa_soler",
+    "id": 3,
     "name": "Leia",
     "image": "/img/character/leia.jpg",
     "class": "ingeniero",
@@ -45,7 +45,7 @@
     "bipLine": ""
   },
   {
-    "id": "leo_tuerca",
+    "id": 4,
     "name": "Andromeda",
     "image": "/img/character/andromeda.jpg",
     "class": "ingeniero",
@@ -60,7 +60,7 @@
     "bipLine": ""
   },
   {
-    "id": "aura_campos",
+    "id": 5,
     "name": "Jupiter",
     "image": "/img/character/jupiter.jpg",
     "class": "xenobiologo",
@@ -75,7 +75,7 @@
     "bipLine": ""
   },
   {
-    "id": "nico_bosque",
+    "id": 6,
     "name": "Nick",
     "image": "/img/character/nick.jpg",
     "class": "xenobiologo",
@@ -90,7 +90,7 @@
     "bipLine": ""
   },
   {
-    "id": "estela_rivas",
+    "id": 7,
     "name": "Phoenix",
     "image": "/img/character/phoenix.jpg",
     "class": "explorador",
@@ -105,7 +105,7 @@
     "bipLine": ""
   },
   {
-    "id": "dani_lince",
+    "id": 8,
     "name": "Sheng",
     "image": "/img/character/sheng.jpg",
     "class": "explorador",
@@ -120,7 +120,7 @@
     "bipLine": ""
   },
   {
-    "id": "andromeda_rios",
+    "id": 9,
     "name": "Vertex",
     "image": "/img/character/vertex.jpg",
     "class": "capitan",
@@ -135,7 +135,7 @@
     "bipLine": ""
   },
   {
-    "id": "orion_cabrera",
+    "id": 10,
     "name": "Vyper",
     "image": "/img/character/vyper.jpg",
     "class": "capitan",

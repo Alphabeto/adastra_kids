@@ -82,9 +82,9 @@ test('character selection stores senior, junior and adult age tiers', () => {
   let state = createInitialState(content);
   state = reduce(state, { type: 'START_GAME' }, content);
   state = reduce(state, { type: 'SET_LENGTH', length: 'corta' }, content);
-  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'lyra_vega' }, content);
-  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'chispa_soler' }, content);
-  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 'andromeda_rios' }, content);
+  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 1 }, content);
+  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 3 }, content);
+  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 9 }, content);
   assert.deepEqual(state.characters.map(player => player.ageTier), ['senior', 'junior', 'adult']);
 });
 
@@ -92,7 +92,7 @@ test('pad view includes details for the active character', () => {
   const state = {
     ...createInitialState(content),
     stage: 'ROOM_TURN',
-    characters: [{ seat: 'kid1', characterId: 'lyra_vega' }],
+        characters: [{ seat: 'kid1', characterId: 1 }],
     roomIndex: 0,
     turnIndex: 0
   };
@@ -141,8 +141,8 @@ test('version 3 saves migrate the shared travel and ship state to each player', 
     visitedPlanets: [4],
     inventory: ['lampara_brillante'],
     characters: [
-      { seat: 'kid1', characterId: 'lyra_vega' },
-      { seat: 'kid2', characterId: 'chispa_soler' }
+      { seat: 'kid1', characterId: 1 },
+      { seat: 'kid2', characterId: 2 }
     ]
   };
   writeSave(file, state);

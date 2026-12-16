@@ -47,7 +47,7 @@ body.space-active .stage > .planet { display: none; }
 .resource > span:last-child { font-size: 15px; font-weight: 600; }
 .overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(4, 8, 24, .92); }
 .overlay.hidden { display: none; }
-button.primary { min-height: 112px; min-width: 360px; border: 0; border-radius: 8px; background: #ffb52e; color: #171100; font-size: 42px; font-weight: 800; }
+button.primary { min-height: 112px; min-width: 360px; border: 0; border-radius: 4px; background: #080d24; color: #171100; font-size: 42px; font-weight: 500; }
 #turnBanner { margin: 0; font-weight: 700; }
 #progress { margin: 0; font-size: 13px; }
 #seedCode { margin: 0; font-size: 13px; color: #8391ab; }

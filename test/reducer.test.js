@@ -14,9 +14,9 @@ function startMap(seed = 'test-map-seed') {
   for (const action of [
     { type: 'START_GAME' },
     { type: 'SET_LENGTH', length: 'corta' },
-    { type: 'SELECT_CHARACTER', characterId: 'lyra_vega' },
-    { type: 'SELECT_CHARACTER', characterId: 'chispa_soler' },
-    { type: 'SELECT_CHARACTER', characterId: 'andromeda_rios' },
+    { type: 'SELECT_CHARACTER', characterId: 1 },
+    { type: 'SELECT_CHARACTER', characterId: 3 },
+    { type: 'SELECT_CHARACTER', characterId: 9 },
     { type: 'SELECT_MISSION', missionId: 'rescue' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);

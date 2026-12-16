@@ -27,6 +27,12 @@ test('rejects duplicate identifiers', () => {
   assert.throws(() => validateContent(content), /id duplicado/);
 });
 
+test('requires integer character identifiers while retaining string class identifiers', () => {
+  const content = copyContent(loadContent());
+  content.characters[0].id = '1';
+  assert.throws(() => validateContent(content), /characters\.json\[0\]\.id debe ser un entero/);
+});
+
 test('rejects unknown cross-file references', () => {
   const content = copyContent(loadContent());
   content.characters[0].class = 'clase_inexistente';

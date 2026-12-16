@@ -41,12 +41,20 @@ function assertString(value, label) {
   assert(typeof value === 'string', `${label} debe ser texto.`);
 }
 
-function assertUniqueIds(entries, label) {
+function assertInteger(value, label) {
+  assert(Number.isInteger(value), `${label} debe ser un entero.`);
+}
+
+function assertPositiveInteger(value, label) {
+  assertInteger(value, label);
+  assert(value > 0, `${label} debe ser positivo.`);
+}
+
+function assertUniqueIds(entries, label, validateId = assertString) {
   const ids = new Set();
   for (const [index, entry] of entries.entries()) {
     assertFields(entry, ['id'], `${label}[${index}]`);
-    assertString(entry.id, `${label}[${index}].id`);
-    assert(entry.id.trim().length > 0, `${label}[${index}].id no puede estar vacío.`);
+    validateId(entry.id, `${label}[${index}].id`);
     assert(!ids.has(entry.id), `${label} contiene el id duplicado "${entry.id}".`);
     ids.add(entry.id);
   }
@@ -72,7 +80,10 @@ export function validateContent(content) {
   }
 
   const idsByCollection = {};
-  for (const field of collectionFields) idsByCollection[field] = assertUniqueIds(content[field], `${field}.json`);
+  for (const field of collectionFields) {
+    const validateId = field === 'characters' ? assertPositiveInteger : assertString;
+    idsByCollection[field] = assertUniqueIds(content[field], `${field}.json`, validateId);
+  }
 
   const { config } = content;
   assertFields(config, ['lengths', 'ship', 'skillBonus', 'dice'], 'config.json');

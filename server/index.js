@@ -143,7 +143,6 @@ io.on('connection', socket => {
 
 server.listen(port, '0.0.0.0', () => {
   const ip = getLocalIp();
-  console.log(`Exploradores Estelares: http://localhost:${port}`);
   console.log(`Pantalla: http://${ip}:${port}/screen`);
   console.log(`Mando:    http://${ip}:${port}/pad`);
 });

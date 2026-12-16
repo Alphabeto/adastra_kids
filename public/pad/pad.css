@@ -10,27 +10,29 @@ header { display: flex; align-items: center; justify-content: space-between; min
 .player-resources strong { color: #7dddf4; font-weight: 700; }
 #controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-content: center; gap: 12px; padding: 12px; overflow-y: auto; }
 .control { display: contents; }
-button { min-height: 76px; margin: 0; border: 0; border-radius: 16px; padding: 12px; background: #ffb52e; color: #171100; font-size: clamp(22px, 4vw, 30px); font-weight: 800; touch-action: manipulation; }
-button.secondary { background: #4a70bd; color: #fff; }
-button.color-coded { border: 2px solid color-mix(in srgb, var(--choice-color), white 35%); background: color-mix(in srgb, var(--choice-color), #10172e 74%); color: #fff; }
+button { min-height: 76px; margin: 0; border: 0; border-radius: 6px; padding: 12px; background: #ffb52ee6; color: #171100; font-size: clamp(22px, 4vw, 30px); font-weight: 800; touch-action: manipulation; }
+button.secondary { background: #030E25FF; color: #fff; }
+.control button { cursor: pointer; border: 1px solid #4587b7; color: #daf8ff; font-family: "Electrolize", "Trebuchet MS", sans-serif; text-shadow: 0 0 46px rgba(13, 71, 203, .57), 0 0 13px rgba(0, 112, 202, .75); transition: color .15s ease, box-shadow .15s ease, filter .15s ease; }
+.control button:hover:not(:disabled) { color: #daf8ff; box-shadow: 0 0 12px 1px rgba(0, 112, 202, .6), 0 0 20px 2px rgba(0, 112, 202, .35); }
+button.color-coded { border: 2px solid color-mix(in srgb, var(--choice-color), white 35%); background: color-mix(in srgb, color-mix(in srgb, var(--choice-color), #10172e 74%), transparent 15%); color: #fff; }
 button.color-coded.selected { box-shadow: inset 0 0 0 2px var(--choice-color), 0 0 14px color-mix(in srgb, var(--choice-color), transparent 55%); }
 button .choice-image { width: 56px; height: 56px; margin-right: 10px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
 .character-summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0; background: none; color: #fff; font-size: 20px; text-align: left; }
 .character-summary:disabled { opacity: 1; }
 .character-summary:not(:disabled) { cursor: pointer; }
 .character-summary img { width: 46px; height: 46px; border: 2px solid var(--character-color, #54c8e8); border-radius: 50%; object-fit: cover; }
-.character-close { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid #54c8e8; border-radius: 50%; background: #10243a; color: #fff; font-size: 30px; line-height: 1; }
+.character-close { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid #54c8e8; border-radius: 3px; background: #10243acc; color: #fff; font-size: 30px; line-height: 1; }
 .control.direction-pad { display: grid; width: min(100%, 390px); justify-self: center; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(76px, 1fr)); gap: 10px; }
-.direction-pad button { min-width: 0; min-height: 76px; padding: 8px; background: #122044; border: 1px solid #4587b7; color: #daf8ff; box-shadow: inset 0 0 18px #0066a333, 0 0 12px #006cff40; }
-.direction-pad button.nav-select { border-color: #f6d67e; background: #3a321b; color: #f6d67e; font-size: clamp(14px, 2.8vw, 20px); }
+.direction-pad button { min-width: 0; min-height: 76px; padding: 8px; background: #122044cc; border: 1px solid #4587b7; color: #daf8ff; box-shadow: inset 0 0 18px #0066a333, 0 0 12px #006cff40; }
+.direction-pad button.nav-select { border-color: #f6d67e; background: #3a321bcc; color: #f6d67e; font-size: clamp(14px, 2.8vw, 20px); }
 .direction-pad button:disabled { opacity: .4; }
-.direction-pad button:active { background: #1b4d70; }
+.direction-pad button:active { background: #1b4d70cc; }
 .nav-level-controls { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .direction-pad button.nav-zoomIn,
 .direction-pad button.nav-zoomOut { min-height: 56px; border-color: #76c9e8; font-size: 30px; }
 .control.action-row { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
-.control.action-row button { width: 100%; background: #ffb52e; color: #171100; }
-.control.action-row button:disabled { background: #6b7282; color: #d3d7df; opacity: .7; }
+.control.action-row button { width: 100%; background: #ffb52ee6; color: #171100; }
+.control.action-row button:disabled { background: #6b7282b3; color: #d3d7df; opacity: .7; }
 button:active { transform: scale(.98); filter: brightness(1.12); }
 .control p { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 24px; }
 .control .unsupported { color: #ffd166; }
