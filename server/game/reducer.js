@@ -53,7 +53,8 @@ export function reduce(state, action, content) {
           selectedLocationId: null,
           currentPlanetId: null,
           currentLocationId: null,
-          visitedPlanets: []
+          visitedPlanets: [],
+          mapNavigation: null
         };
       }
       if (state.stage === 'ROOM_SCENE') return { ...state, stage: 'ROOM_TURN', turnIndex: 0, travel: null };
@@ -85,7 +86,8 @@ export function reduce(state, action, content) {
           selectedLocationId: null,
           currentPlanetId: null,
           currentLocationId: null,
-          travel: null
+          travel: null,
+          mapNavigation: null
         };
       }
       if (state.stage === 'ENDING') return createInitialState(content);
@@ -94,21 +96,50 @@ export function reduce(state, action, content) {
     case 'NAVIGATE_MAP': {
       if (!state.galaxy || !['left', 'right', 'up', 'down'].includes(action.direction)) return state;
       if (state.stage === 'GALAXY_MAP') {
-        const selectedSystemId = moveSelection(state.galaxy.systems, state.selectedSystemId, action.direction);
-        return { ...state, selectedSystemId };
+        const scopeId = 'galaxy';
+        const cycle = state.mapNavigation?.stage === state.stage
+          && state.mapNavigation.scopeId === scopeId
+          && state.mapNavigation.direction === action.direction;
+        const selectedSystemId = moveSelection(
+          state.galaxy.systems,
+          state.selectedSystemId,
+          action.direction,
+          'system',
+          cycle
+        );
+        return {
+          ...state,
+          selectedSystemId,
+          mapNavigation: { stage: state.stage, scopeId, direction: action.direction }
+        };
       }
       if (state.stage === 'PLANET_MAP') {
         const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
         if (!system) return state;
-        const selectedPlanetId = moveSelection(system.planets, state.selectedPlanetId, action.direction, 'planet');
-        return { ...state, selectedPlanetId, selectedLocationId: null };
+        const scopeId = system.id;
+        const cycle = state.mapNavigation?.stage === state.stage
+          && state.mapNavigation.scopeId === scopeId
+          && state.mapNavigation.direction === action.direction;
+        const selectedPlanetId = moveSelection(
+          system.planets,
+          state.selectedPlanetId,
+          action.direction,
+          'planet',
+          cycle
+        );
+        return {
+          ...state,
+          selectedPlanetId,
+          selectedLocationId: null,
+          mapNavigation: { stage: state.stage, scopeId, direction: action.direction }
+        };
       }
       if (state.stage === 'LOCATION_MAP') {
         const planet = state.galaxy.planets.find(entry => entry.id === state.selectedPlanetId);
         if (!planet) return state;
         const locations = getPlanetLocations(planet);
         const selectedLocationId = moveSelection(locations, state.selectedLocationId, action.direction, 'location');
-        return { ...state, selectedLocationId };
+        return { ...state, selectedLocationId, mapNavigation: null };
       }
       return state;
     }
@@ -117,7 +148,7 @@ export function reduce(state, action, content) {
       if (!state.galaxy || !['in', 'out'].includes(action.direction)) return state;
       if (action.direction === 'out') {
         if (state.stage === 'LOCATION_MAP') {
-          return { ...state, stage: 'PLANET_MAP', selectedLocationId: null };
+          return { ...state, stage: 'PLANET_MAP', selectedLocationId: null, mapNavigation: null };
         }
         if (state.stage === 'PLANET_MAP') {
           return {
@@ -126,7 +157,8 @@ export function reduce(state, action, content) {
             selectedSystemId: state.currentSystemId || state.selectedSystemId,
             currentSystemId: null,
             selectedPlanetId: null,
-            selectedLocationId: null
+            selectedLocationId: null,
+            mapNavigation: null
           };
         }
         return state;
@@ -139,7 +171,8 @@ export function reduce(state, action, content) {
           stage: 'PLANET_MAP',
           currentSystemId: system.id,
           selectedPlanetId: system.planets[0].id,
-          selectedLocationId: null
+          selectedLocationId: null,
+          mapNavigation: null
         };
       }
       if (state.stage === 'PLANET_MAP') {
@@ -150,7 +183,8 @@ export function reduce(state, action, content) {
         return {
           ...state,
           stage: 'LOCATION_MAP',
-          selectedLocationId: locations[0]?.id || null
+          selectedLocationId: locations[0]?.id || null,
+          mapNavigation: null
         };
       }
       return state;
@@ -166,7 +200,8 @@ export function reduce(state, action, content) {
           stage: 'PLANET_MAP',
           currentSystemId: system.id,
           selectedPlanetId: system.planets[0].id,
-          selectedLocationId: null
+          selectedLocationId: null,
+          mapNavigation: null
         };
       }
       if (state.stage === 'PLANET_MAP') {
@@ -177,7 +212,8 @@ export function reduce(state, action, content) {
         return {
           ...state,
           stage: 'LOCATION_MAP',
-          selectedLocationId: locations[0].id
+          selectedLocationId: locations[0].id,
+          mapNavigation: null
         };
       }
       if (state.stage === 'LOCATION_MAP') {

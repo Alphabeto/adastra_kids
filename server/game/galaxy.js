@@ -128,7 +128,7 @@ export function generateGalaxy(seed, content) {
   };
 }
 
-export function moveSelection(items, currentId, direction, level = 'system') {
+export function moveSelection(items, currentId, direction, level = 'system', cycle = false) {
   const directionData = {
     left: { axis: 'x', sign: -1 },
     right: { axis: 'x', sign: 1 },
@@ -142,6 +142,16 @@ export function moveSelection(items, currentId, direction, level = 'system') {
   const currentPosition = current.position;
   const candidates = items.filter(item => item.id !== current.id);
   if (!candidates.length) return current.id;
+  if (cycle) {
+    const ordered = items
+      .slice()
+      .sort((first, second) => (
+        (first.position[axis] - second.position[axis]) * directionData.sign
+        || first.id - second.id
+      ));
+    const currentIndex = ordered.findIndex(item => item.id === current.id);
+    return ordered[(currentIndex + 1) % ordered.length].id;
+  }
   const forward = candidates
     .map(item => {
       const position = item.position;

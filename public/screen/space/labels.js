@@ -52,13 +52,19 @@ export function createLabels(container, galaxy) {
   }
 
   function update(camera, stars, planets, locations, visitedIds, width, height) {
-    function place(label, object, verticalOffset, horizontalOffset = 0) {
+    function place(label, object, verticalOffset, horizontalOffset = 0, localOffset = false) {
       if (!object || !label.classList.contains('selected')) {
         label.hidden = true;
         return;
       }
       const position = object.getWorldPosition(new THREE.Vector3());
-      position.y += verticalOffset;
+      if (verticalOffset !== null) {
+        if (localOffset) {
+          position.copy(object.localToWorld(new THREE.Vector3(0, verticalOffset, 0)));
+        } else {
+          position.y += verticalOffset;
+        }
+      }
       position.project(camera);
       const visible = position.z > -1 && position.z < 1;
       label.hidden = !visible;
@@ -74,7 +80,13 @@ export function createLabels(container, galaxy) {
     for (const [id, label] of planetLabels) {
       const object = planets.get(id);
       label.classList.toggle('visited', visitedIds.includes(id));
-      place(label, object, (object?.geometry?.parameters?.radius || 0.15) + 0.1);
+      place(
+        label,
+        object,
+        (object?.geometry?.parameters?.radius || 0.15) + 0.025,
+        0,
+        true
+      );
     }
     for (const [id, label] of locationLabels) place(label, locations.get(id), 0, 8);
   }

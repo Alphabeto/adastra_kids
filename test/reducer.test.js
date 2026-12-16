@@ -134,6 +134,31 @@ test('pad plus and minus navigate map levels without selecting a destination', (
   assert.deepEqual(state.visitedPlanets, []);
 });
 
+test('repeating the same arrow cycles through every system and planet', () => {
+  let state = startMap('direction-cycle-seed');
+  const systemIds = new Set([state.selectedSystemId]);
+  for (let index = 0; index < state.galaxy.systems.length + 1; index += 1) {
+    state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'right' }, content);
+    systemIds.add(state.selectedSystemId);
+  }
+  assert.equal(systemIds.size, state.galaxy.systems.length);
+
+  const system = state.galaxy.systems.find(entry => entry.planets.length > 1);
+  state = {
+    ...state,
+    stage: 'PLANET_MAP',
+    currentSystemId: system.id,
+    selectedPlanetId: system.planets[0].id,
+    mapNavigation: null
+  };
+  const planetIds = new Set([state.selectedPlanetId]);
+  for (let index = 0; index < system.planets.length + 1; index += 1) {
+    state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'right' }, content);
+    planetIds.add(state.selectedPlanetId);
+  }
+  assert.equal(planetIds.size, system.planets.length);
+});
+
 test('adventure length controls rooms, not a planet visit quota', () => {
   const firstSystemMap = startMap('repeatable-seed');
   const secondSystemMap = startMap('repeatable-seed');

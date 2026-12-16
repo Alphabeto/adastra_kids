@@ -14,6 +14,7 @@ export function createInitialState(content, seed = randomUUID()) {
     currentSystemId: null,
     selectedPlanetId: null,
     selectedLocationId: null,
+    mapNavigation: null,
     travel: null,
     fuel: content?.config.ship.fuel ?? 6,
     visitedPlanets: [],

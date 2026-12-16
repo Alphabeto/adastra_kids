@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { createRng } from '/shared/rng.js';
-import { createPlanet, getPlanetRenderData, loadPlanetTexture } from './planet-factory.js';
+import {
+  createPlanet,
+  getSystemPlanetRenderData,
+  loadPlanetTexture
+} from './planet-factory.js';
 import { createStarfield } from './starfield.js';
 import { createLabels } from './labels.js';
 import { createLocationScene } from './location-scene.js';
@@ -8,6 +12,8 @@ import { getPixelRatio, getStarCount } from './quality.js';
 
 const SYSTEM_SCALE = 0.18;
 const STAR_VISUAL_RADIUS = 0.2;
+const STAR_CAMERA_DISTANCE = 10;
+const SYSTEM_FOCUS_DURATION = 1250;
 const LOCATION_CAMERA_HEIGHT = 1.8;
 
 function scaledPosition(position, scale) {
@@ -63,6 +69,10 @@ export class SpaceScene {
     this.swooshDuration = 2500;
     this.travelDuration = 2500;
     this.cameraTransition = null;
+    this.systemFocus = null;
+    this.systemFocusTarget = null;
+    this.systemFocusTransition = null;
+    this.systemRotationTransition = null;
     this.locationRotationTransition = null;
     this.cameraFocusDuration = 700;
     this.lastStatsAt = performance.now();
@@ -110,6 +120,8 @@ export class SpaceScene {
     const previousSystemId = this.selectedSystemId;
     const previousPlanetId = this.selectedPlanetId;
     const previousLocationId = this.selectedLocationId;
+    const systemSelectionChanged = previousSystemId !== params.selectedSystemId;
+    const planetSelectionChanged = previousPlanetId !== params.selectedPlanetId;
     const previousTravelKey = this.travelKey;
     this.navigationLevel = params.navigationLevel || 'system';
     this.selectedSystemId = params.selectedSystemId;
@@ -136,7 +148,17 @@ export class SpaceScene {
         focusLocation: returningToMap
           || galaxyChanged
           || previousLevel !== this.navigationLevel
-          || previousPlanetId !== this.selectedPlanetId
+          || planetSelectionChanged,
+        animateSystemChange: !returningToMap
+          && !galaxyChanged
+          && previousLevel === 'system'
+          && this.navigationLevel === 'system'
+          && systemSelectionChanged,
+        animatePlanetChange: !returningToMap
+          && !galaxyChanged
+          && this.navigationLevel === 'planet'
+          && !systemSelectionChanged
+          && (previousLevel !== 'planet' || planetSelectionChanged)
       });
     }
 
@@ -178,6 +200,10 @@ export class SpaceScene {
     this.landingKey = params.landingKey || null;
     this.travelKey = null;
     this.cameraTransition = null;
+    this.systemFocus = null;
+    this.systemFocusTarget = null;
+    this.systemFocusTransition = null;
+    this.systemRotationTransition = null;
     this.camera.position.set(0, params.type === 'interior' ? 6.4 : 7, params.type === 'interior' ? 17 : 18);
     this.lookTarget.set(0, params.type === 'interior' ? 2.5 : 1.4, params.type === 'interior' ? -5 : -8);
     this.camera.lookAt(this.lookTarget);
@@ -226,9 +252,13 @@ export class SpaceScene {
       systemGroup.position.copy(systemPosition);
       this.planetRoot.add(systemGroup);
       this.systemPlanetGroups.set(system.id, systemGroup);
-      for (const planet of system.planets) {
+      const planets = getSystemPlanetRenderData(
+        system.planets,
+        STAR_VISUAL_RADIUS * 1.8
+      );
+      for (const planet of planets) {
         const renderData = {
-          ...getPlanetRenderData(planet),
+          ...planet,
           rotation: (planet.id % 17) * 0.21
         };
         const object = createPlanet(THREE, renderData, this.textureCache);
@@ -241,11 +271,22 @@ export class SpaceScene {
     this.labels = createLabels(this.labelsContainer, galaxy);
   }
 
-  updateSelection({ focusLocation = false } = {}) {
+  updateSelection({
+    focusLocation = false,
+    animateSystemChange = false,
+    animatePlanetChange = false
+  } = {}) {
     const selectedSystem = this.starObjects.get(this.selectedSystemId);
     const selected = this.planetObjects.get(this.selectedPlanetId);
     if (this.navigationLevel !== 'location') this.locationRotationTransition = null;
-    if (this.navigationLevel !== 'location' && this.camera.near !== this.defaultCameraNear) {
+    if (this.navigationLevel !== 'planet') {
+      this.systemRotationTransition = null;
+      this.systemFocus = null;
+      this.systemFocusTransition = null;
+    }
+    if (this.navigationLevel !== 'location'
+      && this.navigationLevel !== 'planet'
+      && this.camera.near !== this.defaultCameraNear) {
       this.camera.near = this.defaultCameraNear;
       this.camera.updateProjectionMatrix();
     }
@@ -268,23 +309,52 @@ export class SpaceScene {
     }
     if (this.navigationLevel === 'planet' && selectedSystem) {
       const systemGroup = this.systemPlanetGroups.get(this.selectedSystemId);
-      const systemPosition = selectedSystem.getWorldPosition(new THREE.Vector3());
-      const starRadius = selectedSystem.geometry.parameters.radius * 1.8;
-      const systemRadius = Math.max(
-        starRadius,
-        ...(systemGroup?.children || []).map(planet => (
-          planet.position.length() + planet.geometry.parameters.radius * 1.08
-        ))
-      );
-      const verticalHalfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-      const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * this.camera.aspect);
-      const halfFov = Math.min(verticalHalfFov, horizontalHalfFov);
-      const cameraDistance = systemRadius / Math.sin(halfFov) * 1.15;
-      this.beginCameraTransition(
-        systemPosition.clone().add(new THREE.Vector3(0, 0, cameraDistance)),
-        systemPosition,
-        this.cameraFocusDuration
-      );
+      if (animatePlanetChange && selected && systemGroup) {
+        const orbitDistance = selected.position.length();
+        const radius = selected.geometry.parameters.radius;
+        const lateralOffset = orbitDistance * 0.25;
+        const targetDirection = new THREE.Vector3(
+          lateralOffset,
+          0,
+          Math.sqrt(Math.max(0, orbitDistance ** 2 - lateralOffset ** 2))
+        ).normalize();
+        const currentDirection = selected.position
+          .clone()
+          .applyQuaternion(systemGroup.quaternion)
+          .normalize();
+        const rotationDelta = new THREE.Quaternion()
+          .setFromUnitVectors(currentDirection, targetDirection);
+        const targetRotation = rotationDelta
+          .multiply(systemGroup.quaternion.clone())
+          .normalize();
+        this.systemRotationTransition = {
+          group: systemGroup,
+          from: systemGroup.quaternion.clone(),
+          to: targetRotation,
+          startedAt: performance.now(),
+          duration: SYSTEM_FOCUS_DURATION
+        };
+      }
+      if (selected) {
+        const radius = selected.geometry.parameters.radius;
+        const fromTarget = this.systemFocusTarget?.clone()
+          || selectedSystem.getWorldPosition(new THREE.Vector3());
+        this.camera.near = Math.min(this.defaultCameraNear, radius * 0.1);
+        this.camera.updateProjectionMatrix();
+        this.systemFocus = {
+          planet: selected,
+          distance: radius * 8
+        };
+        this.cameraTransition = null;
+        this.systemFocusTransition = {
+          fromPosition: this.camera.position.clone(),
+          fromTarget,
+          planet: selected,
+          distance: radius * 8,
+          startedAt: performance.now(),
+          duration: SYSTEM_FOCUS_DURATION
+        };
+      }
     }
     if (selected) {
       const radius = selected.geometry.parameters.radius;
@@ -310,7 +380,7 @@ export class SpaceScene {
             from: selected.quaternion.clone(),
             to: targetRotation,
             startedAt: performance.now(),
-            duration: this.cameraFocusDuration
+            duration: SYSTEM_FOCUS_DURATION
           };
         } else {
           this.locationRotationTransition = null;
@@ -321,12 +391,19 @@ export class SpaceScene {
           this.beginCameraTransition(cameraPosition, planetPosition, this.cameraFocusDuration);
         }
       } else if (this.navigationLevel === 'system' && selectedSystem) {
-        const position = selectedSystem.position.clone().add(new THREE.Vector3(0, 4.5, 30));
-        this.beginCameraTransition(position, selectedSystem.position, this.cameraFocusDuration);
+        const target = selectedSystem.getWorldPosition(new THREE.Vector3());
+        const position = target.clone().add(new THREE.Vector3(0, 3, STAR_CAMERA_DISTANCE));
+        this.beginCameraTransition(
+          position,
+          target,
+          this.cameraFocusDuration,
+          animateSystemChange ? 3 : 0
+        );
       }
     } else if (focusedObject) {
-      const position = focusedObject.position.clone().add(new THREE.Vector3(0, 4.5, 30));
-      this.beginCameraTransition(position, focusedObject.position, this.cameraFocusDuration);
+      const target = focusedObject.getWorldPosition(new THREE.Vector3());
+      const position = target.clone().add(new THREE.Vector3(0, 3, STAR_CAMERA_DISTANCE));
+      this.beginCameraTransition(position, target, this.cameraFocusDuration);
     }
     this.labels?.setSelection(
       this.navigationLevel,
@@ -402,7 +479,7 @@ export class SpaceScene {
     }
   }
 
-  beginCameraTransition(position, target, duration) {
+  beginCameraTransition(position, target, duration, arcMagnitude = 0) {
     const fromPosition = this.camera.position.clone();
     const fromQuaternion = this.camera.quaternion.clone();
     this.camera.position.copy(position);
@@ -416,7 +493,14 @@ export class SpaceScene {
       fromQuaternion,
       toQuaternion,
       startedAt: performance.now(),
-      duration
+      duration,
+      arc: arcMagnitude
+        ? new THREE.Vector3(
+          -(position.z - fromPosition.z),
+          0,
+          position.x - fromPosition.x
+        ).normalize().multiplyScalar(arcMagnitude)
+        : null
     };
   }
 
@@ -437,18 +521,56 @@ export class SpaceScene {
         transition.planet.quaternion.slerpQuaternions(transition.from, transition.to, eased);
         if (progress === 1) this.locationRotationTransition = null;
       }
+      if (this.systemRotationTransition) {
+        const transition = this.systemRotationTransition;
+        const progress = Math.min(1, (now - transition.startedAt) / transition.duration);
+        const eased = 0.5 - Math.cos(Math.PI * progress) * 0.5;
+        transition.group.quaternion.slerpQuaternions(transition.from, transition.to, eased);
+        if (progress === 1) this.systemRotationTransition = null;
+      }
     }
     if (this.mode === 'space_nav' && this.cameraTransition) {
       const transition = this.cameraTransition;
       const progress = Math.min(1, (now - transition.startedAt) / transition.duration);
       const eased = progress * progress * (3 - 2 * progress);
       this.camera.position.lerpVectors(transition.fromPosition, transition.toPosition, eased);
+      if (transition.arc) {
+        this.camera.position.addScaledVector(transition.arc, Math.sin(Math.PI * eased));
+      }
       this.camera.quaternion.slerpQuaternions(
         transition.fromQuaternion,
         transition.toQuaternion,
         eased
       );
       if (progress === 1) this.cameraTransition = null;
+    } else if (
+      this.mode === 'space_nav'
+      && this.navigationLevel === 'planet'
+      && this.systemFocusTransition
+    ) {
+      const transition = this.systemFocusTransition;
+      const progress = Math.min(1, (now - transition.startedAt) / transition.duration);
+      const eased = 0.5 - Math.cos(Math.PI * progress) * 0.5;
+      const planetPosition = transition.planet.getWorldPosition(new THREE.Vector3());
+      const focusTarget = new THREE.Vector3().lerpVectors(
+        transition.fromTarget,
+        planetPosition,
+        eased
+      );
+      const targetPosition = planetPosition.clone().add(
+        new THREE.Vector3(0, 0, transition.distance)
+      );
+      this.camera.position.lerpVectors(transition.fromPosition, targetPosition, eased);
+      this.camera.lookAt(focusTarget);
+      this.systemFocusTarget = focusTarget.clone();
+      if (progress === 1) this.systemFocusTransition = null;
+    } else if (this.mode === 'space_nav' && this.navigationLevel === 'planet' && this.systemFocus) {
+      const planetPosition = this.systemFocus.planet.getWorldPosition(new THREE.Vector3());
+      this.camera.position.copy(planetPosition).add(
+        new THREE.Vector3(0, 0, this.systemFocus.distance)
+      );
+      this.camera.lookAt(planetPosition);
+      this.systemFocusTarget = planetPosition.clone();
     } else if (this.mode === 'space_nav' && this.navigationLevel === 'system') {
       const home = this.starObjects.get(this.selectedSystemId);
       if (home) {

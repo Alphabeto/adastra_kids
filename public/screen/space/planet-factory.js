@@ -1,17 +1,36 @@
 const textureRoot = '/screen/space/images/planets/';
-const BODY_POSITION_SCALE = 0.02;
+const BODY_POSITION_SCALE = 0.1;
+const BODY_DEPTH_SCALE = 0.8;
 const BODY_RADIUS_SCALE = 0.0000015;
+const PLANET_STAR_GAP = 0.03;
 
-export function getPlanetRenderData(planet) {
+export function getPlanetRenderData(planet, systemScale = 1) {
   return {
     ...planet,
     visualRadius: planet.radius * BODY_RADIUS_SCALE,
     renderPosition: {
-      x: planet.position.x * BODY_POSITION_SCALE,
-      y: planet.position.y * BODY_POSITION_SCALE,
-      z: planet.position.z * BODY_POSITION_SCALE
+      x: planet.position.x * BODY_POSITION_SCALE * systemScale,
+      y: planet.position.y * BODY_POSITION_SCALE * systemScale,
+      z: planet.position.z * BODY_DEPTH_SCALE * systemScale
     }
   };
+}
+
+export function getSystemPlanetRenderData(planets, starRadius) {
+  const basePlanets = planets.map(planet => getPlanetRenderData(planet));
+  const systemScale = basePlanets.reduce((scale, planet) => {
+    const distance = Math.hypot(
+      planet.renderPosition.x,
+      planet.renderPosition.y,
+      planet.renderPosition.z
+    );
+    if (distance === 0) {
+      throw new RangeError(`Planet "${planet.name}" cannot be positioned at its system's star.`);
+    }
+    const minimumDistance = starRadius + planet.visualRadius + PLANET_STAR_GAP;
+    return Math.max(scale, minimumDistance / distance);
+  }, 1);
+  return planets.map(planet => getPlanetRenderData(planet, systemScale));
 }
 
 export function loadPlanetTexture(THREE, textureName, cache) {

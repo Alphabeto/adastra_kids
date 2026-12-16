@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
 import { generateGalaxy, moveSelection, SYSTEM_NEIGHBORHOOD_SIZE } from '../server/game/galaxy.js';
-import { getPlanetRenderData } from '../public/screen/space/planet-factory.js';
+import {
+  getPlanetRenderData,
+  getSystemPlanetRenderData
+} from '../public/screen/space/planet-factory.js';
 
 const content = loadContent();
 
@@ -50,11 +53,42 @@ test('planet rendering preserves source offsets and radius proportionally', () =
   const planet = galaxy().planets.find(entry => entry.radius < 2500);
   const renderData = getPlanetRenderData(planet);
   assert.deepEqual(renderData.renderPosition, {
-    x: planet.position.x * 0.02,
-    y: planet.position.y * 0.02,
-    z: planet.position.z * 0.02
+    x: planet.position.x * 0.1,
+    y: planet.position.y * 0.1,
+    z: planet.position.z * 0.8
   });
   assert.equal(renderData.visualRadius, planet.radius * 0.0000015);
+});
+
+test('system planet layouts retain depth and keep every planet outside the star glow', () => {
+  const minimumStarRadius = 0.36;
+  for (const system of galaxy().systems) {
+    const planets = getSystemPlanetRenderData(system.planets, minimumStarRadius);
+    for (const planet of planets) {
+      const distance = Math.hypot(
+        planet.renderPosition.x,
+        planet.renderPosition.y,
+        planet.renderPosition.z
+      );
+      assert.ok(distance >= minimumStarRadius + planet.visualRadius + 0.03);
+    }
+  }
+
+  const betaPlanets = content.adastra_bodies
+    .filter(body => body.system === 2)
+    .map(body => ({
+      ...body,
+      position: { x: body.x, y: body.y, z: body.z }
+    }));
+  const betaLayout = getSystemPlanetRenderData(betaPlanets, minimumStarRadius);
+  const betaPlanet = betaLayout.find(planet => planet.name === 'Beta Draconis II');
+  assert.notEqual(betaPlanet.renderPosition.z, 0);
+  assert.ok(Math.hypot(
+    betaPlanet.renderPosition.x,
+    betaPlanet.renderPosition.y,
+    betaPlanet.renderPosition.z
+  ) > minimumStarRadius + betaPlanet.visualRadius);
+  assert.ok(Math.max(...betaLayout.map(planet => Math.abs(planet.renderPosition.z))) >= 0.3);
 });
 
 test('directional selection moves to spatial neighbors and wraps at the map edge', () => {
@@ -68,4 +102,22 @@ test('directional selection moves to spatial neighbors and wraps at the map edge
   assert.equal(moveSelection(items, 'center', 'up'), 'upper');
   assert.equal(moveSelection(items, 'right', 'right'), 'left');
   assert.equal(moveSelection(items, 'center', 'invalid'), 'center');
+});
+
+test('repeating a direction cycles every item in spatial order', () => {
+  const items = [
+    { id: 'center', position: { x: 0, y: 0, z: 0 } },
+    { id: 'right', position: { x: 2, y: 0, z: 0 } },
+    { id: 'upper', position: { x: 0, y: 3, z: 0 } },
+    { id: 'left', position: { x: -1, y: 0, z: 0 } }
+  ];
+  let selectedId = 'center';
+  const visited = new Set([selectedId]);
+  selectedId = moveSelection(items, selectedId, 'right');
+  visited.add(selectedId);
+  for (let index = 0; index < items.length; index += 1) {
+    selectedId = moveSelection(items, selectedId, 'right', 'system', true);
+    visited.add(selectedId);
+  }
+  assert.deepEqual(visited, new Set(items.map(item => item.id)));
 });
