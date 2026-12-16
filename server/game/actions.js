@@ -3,11 +3,12 @@ import { buildPadView } from './views.js';
 const buttonActions = {
   start: { type: 'START_GAME' },
   continue: { type: 'CONTINUE' },
+  pass_turn: { type: 'PASS_TURN' },
   leave_location: { type: 'LEAVE_LOCATION' },
   skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },
   skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
   skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },
-  pass: { type: 'ROOM_ACTION', skill: 'pass' },
+  pass: { type: 'PASS_TURN' },
 };
 
 const choiceActions = {

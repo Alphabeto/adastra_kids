@@ -17,18 +17,17 @@
   <main>
     <div id="spaceContainer" aria-hidden="true" hidden></div>
     <div id="startOverlay" class="overlay">
-      <button id="startButton" class="primary">¡Despegar! 🚀</button>
+      <button id="startButton" class="primary">Empezar</button>
     </div>
     <header class="status">
       <div class="screen-context">
         <h1 id="gameTitle">Exploradores Estelares</h1>
         <p id="narration">El móvil controla la aventura.</p>
       </div>
-      <section class="ship-resources" aria-label="Recursos de la nave">
-        <div class="resource" aria-label="Casco"><span aria-hidden="true">❤️</span><span id="hull">6</span></div>
-        <div class="resource" aria-label="Combustible"><span aria-hidden="true">⛽</span><span id="fuel">6</span></div>
-        <div class="resource" aria-label="Estrellas"><span aria-hidden="true">⭐</span><span id="stars">0</span></div>
-        <div class="resource" aria-label="Carga"><span aria-hidden="true">🎒</span><span id="cargo">0</span></div>
+      <section class="ship-resources" aria-label="Días y casco">
+        <div class="resource" aria-label="Día absoluto"><span class="resource-label">Día absoluto</span><span id="absoluteDay">3546</span></div>
+        <div class="resource" aria-label="Día de la aventura"><span class="resource-label">Día de juego</span><span id="gameDay">1</span></div>
+        <div class="resource" aria-label="Casco"><span class="resource-label">Casco</span><span id="hull">6</span></div>
       </section>
     </header>
     <section id="stageArea" class="stage">
@@ -41,7 +40,6 @@
           <span class="location-coordinate" aria-hidden="true">⌖</span>
         </div>
       </section>
-      <div id="sceneEmoji" class="planet" aria-hidden="true">🪐</div>
     </section>
     <footer class="bottom" aria-label="Estado de la aventura">
       <div class="status-connection">

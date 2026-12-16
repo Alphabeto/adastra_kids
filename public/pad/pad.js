@@ -2,6 +2,7 @@ import { connectSocket } from '/shared/socket.js';
 import { renderControls } from '/shared/controls.js';
 
 const status = document.querySelector('#status');
+const playerResources = document.querySelector('#playerResources');
 const playerName = document.querySelector('#playerName');
 const characterSummary = document.querySelector('#characterSummary');
 const headerCharacterImage = document.querySelector('#headerCharacterImage');
@@ -64,6 +65,22 @@ function renderCharacter(character) {
   }
 }
 
+function renderPlayerResources(resources = {}) {
+  const values = [
+    ['TU', resources.timeUnits ?? 0],
+    ['Combustible', resources.fuel ?? 0],
+    ['Estrellas', resources.stars ?? 0],
+    ['Objetos', resources.items ?? 0]
+  ];
+  playerResources.replaceChildren(...values.map(([label, value]) => {
+    const entry = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = `${label}: `;
+    entry.append(name, document.createTextNode(String(value)));
+    return entry;
+  }));
+}
+
 characterSummary.addEventListener('click', () => showCharacterDetails(true));
 characterClose.addEventListener('click', () => showCharacterDetails(false));
 
@@ -108,6 +125,7 @@ if (typeof window.io !== 'function') {
   socket.on('pad:view', view => {
     clearTimeout(joinTimer);
     status.textContent = view.prompt;
+    renderPlayerResources(view.resources);
     renderCharacter(view.character);
     renderControls(controlsContainer, view.controls || [], (controlId, value) => {
       socket.emit('pad:action', {

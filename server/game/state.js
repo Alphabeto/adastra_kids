@@ -1,5 +1,112 @@
 import { randomUUID } from 'node:crypto';
-import { SAVE_SCHEMA_VERSION } from './save.js';
+
+export const SAVE_SCHEMA_VERSION = 4;
+
+const playerStateFields = [
+  'stage',
+  'selectedSystemId',
+  'currentSystemId',
+  'selectedPlanetId',
+  'selectedLocationId',
+  'mapNavigation',
+  'travel',
+  'fuel',
+  'visitedPlanets',
+  'currentPlanetId',
+  'inventory',
+  'cargoSlots',
+  'hull',
+  'maxHull',
+  'stars',
+  'flags',
+  'statuses',
+  'unlockedHotspots',
+  'revealedHotspots',
+  'completedLocations',
+  'clearedPlanets',
+  'focusId',
+  'interaction',
+  'inventoryOpen',
+  'currentLocationId',
+  'lockedPlanetId',
+  'fx',
+  'storyNarration',
+  'roomIndex',
+  'turnIndex',
+  'lastResult',
+  'timeUnits'
+];
+
+export function capturePlayerState(state) {
+  return Object.fromEntries(playerStateFields.map(key => [key, state[key]]));
+}
+
+export function initializePlayers(state) {
+  if (!state.characters.length) return state;
+  const gameState = capturePlayerState(state);
+  const characters = state.characters.map(player => ({
+    ...player,
+    gameState: { ...gameState }
+  }));
+  return {
+    ...state,
+    characters,
+    activePlayerSeat: characters[0].seat
+  };
+}
+
+export function saveActivePlayer(state) {
+  const seat = state.activePlayerSeat;
+  if (!seat || !state.characters?.some(player => player.seat === seat)) return state;
+  const gameState = capturePlayerState(state);
+  return {
+    ...state,
+    characters: state.characters.map(player => player.seat === seat
+      ? { ...player, gameState }
+      : player)
+  };
+}
+
+export function activatePlayer(state, seat) {
+  const player = state.characters.find(entry => entry.seat === seat);
+  if (!player?.gameState) return state;
+  return {
+    ...state,
+    ...player.gameState,
+    activePlayerSeat: seat
+  };
+}
+
+export function passPlayerTurn(state) {
+  if (!state.characters?.length) return state;
+  const savedState = saveActivePlayer(state);
+  const currentIndex = savedState.characters.findIndex(player => player.seat === savedState.activePlayerSeat);
+  const characters = savedState.characters.map(player => player.seat === savedState.activePlayerSeat
+    && player.gameState?.stage === 'ROOM_RESULT'
+    ? { ...player, gameState: { ...player.gameState, stage: 'ROOM_TURN' } }
+    : player);
+  const nextState = {
+    ...savedState,
+    characters,
+    absoluteDay: (savedState.absoluteDay ?? 3546) + 5,
+    gameDay: (savedState.gameDay ?? 1) + 5,
+    timeUnits: 500
+  };
+  for (let offset = 1; offset <= characters.length; offset += 1) {
+    const nextIndex = ((currentIndex < 0 ? -1 : currentIndex) + offset) % characters.length;
+    const nextPlayer = characters[nextIndex];
+    if (nextPlayer.gameState?.stage !== 'ENDING') {
+      const refreshedState = {
+        ...nextState,
+        characters: characters.map(player => player.seat === nextPlayer.seat
+          ? { ...player, gameState: { ...player.gameState, timeUnits: 500 } }
+          : player)
+      };
+      return activatePlayer(refreshedState, nextPlayer.seat);
+    }
+  }
+  return { ...nextState, stage: 'ENDING' };
+}
 
 export function createInitialState(content, seed = randomUUID()) {
   return {
@@ -7,6 +114,7 @@ export function createInitialState(content, seed = randomUUID()) {
     stage: 'TITLE',
     length: null,
     characters: [],
+    activePlayerSeat: null,
     selectedMissionId: null,
     seed,
     galaxy: null,
@@ -17,6 +125,9 @@ export function createInitialState(content, seed = randomUUID()) {
     mapNavigation: null,
     travel: null,
     fuel: content?.config.ship.fuel ?? 6,
+    timeUnits: 500,
+    absoluteDay: 3546,
+    gameDay: 1,
     visitedPlanets: [],
     currentPlanetId: null,
     inventory: [],

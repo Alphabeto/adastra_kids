@@ -117,9 +117,44 @@ test('save with another schema version starts a new game with Spanish notice', (
   const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-'));
   const file = path.join(directory, 'game.json');
   const state = createInitialState(content);
-  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 1 });
+  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 2 });
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.match(loaded.saveMessage, /versión anterior/);
+  rmSync(directory, { recursive: true, force: true });
+});
+
+test('version 3 saves migrate the shared travel and ship state to each player', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-migration-'));
+  const file = path.join(directory, 'game.json');
+  const state = {
+    ...createInitialState(content),
+    schemaVersion: 3,
+    stage: 'LOCATION_MAP',
+    selectedSystemId: 12,
+    currentSystemId: 12,
+    selectedPlanetId: 4,
+    selectedLocationId: 9,
+    currentPlanetId: 4,
+    currentLocationId: 9,
+    fuel: 3,
+    visitedPlanets: [4],
+    inventory: ['lampara_brillante'],
+    characters: [
+      { seat: 'kid1', characterId: 'lyra_vega' },
+      { seat: 'kid2', characterId: 'chispa_soler' }
+    ]
+  };
+  writeSave(file, state);
+  const loaded = loadSave(file, createInitialState, content);
+  assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
+  assert.equal(loaded.activePlayerSeat, 'kid1');
+  assert.equal(loaded.characters[0].gameState.stage, 'LOCATION_MAP');
+  assert.equal(loaded.characters[0].gameState.currentLocationId, 9);
+  assert.equal(loaded.characters[1].gameState.currentLocationId, 9);
+  assert.equal(loaded.characters[0].gameState.fuel, 3);
+  assert.deepEqual(loaded.characters[1].gameState.inventory, ['lampara_brillante']);
+  assert.equal(loaded.absoluteDay, 3546);
+  assert.equal(loaded.gameDay, 1);
   rmSync(directory, { recursive: true, force: true });
 });

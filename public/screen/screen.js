@@ -121,11 +121,9 @@ socket.on('screen:view', view => {
   updateLocationScreen(view);
   document.querySelector('#gameTitle').textContent = view.title;
   document.querySelector('#narration').textContent = view.narration;
-  document.querySelector('#sceneEmoji').textContent = view.emoji;
   document.querySelector('#hull').textContent = view.status.hull;
-  document.querySelector('#fuel').textContent = view.status.fuel;
-  document.querySelector('#stars').textContent = view.status.stars;
-  document.querySelector('#cargo').textContent = view.status.cargo;
+  document.querySelector('#absoluteDay').textContent = view.time.absoluteDay;
+  document.querySelector('#gameDay').textContent = view.time.gameDay;
   document.querySelector('#turnBanner').textContent = view.activePlayer
     ? view.activePlayer.name
     : '';

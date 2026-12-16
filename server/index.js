@@ -89,7 +89,7 @@ io.on('connection', socket => {
     if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof seed !== 'string' || !seed.trim()) return;
     const length = gameState.length || 'normal';
     const galaxy = generateGalaxy(seed.trim(), content);
-    gameState = {
+    const regenerated = {
       ...gameState,
       stage: 'GALAXY_MAP',
       length,
@@ -105,8 +105,15 @@ io.on('connection', socket => {
       fuel: content.config.ship.fuel,
       visitedPlanets: [],
       roomIndex: 0,
-      turnIndex: 0
+      turnIndex: 0,
+      absoluteDay: 3546,
+      gameDay: 1,
+      timeUnits: 500
     };
+    gameState = activatePlayer(
+      initializePlayers(regenerated),
+      regenerated.characters[0]?.seat
+    );
     publishViews();
   });
 

@@ -38,17 +38,31 @@ function changeMapLevel(state, value) {
   return action ? reduce(state, action, content) : state;
 }
 
+function passTurn(state) {
+  const control = buildPadView(state, content).controls.find(entry => ['pass', 'pass_turn'].includes(entry.id));
+  if (!control) throw new Error(`No pass-turn control for ${state.activePlayerSeat} in ${state.stage}.`);
+  const action = resolvePadAction(state, content, {
+    type: 'control',
+    payload: { controlId: control.id, value: true }
+  });
+  return action ? reduce(state, action, content) : state;
+}
+
 function completeCurrentPlanet(state) {
-  let safety = 0;
-  while (['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT', 'LOCATION_MAP'].includes(state.stage)) {
-    if (safety++ > 40) throw new Error('Room flow did not return to map navigation.');
-    if (state.stage === 'LOCATION_MAP') {
-      state = selectMapTarget(state);
-    } else if (state.stage === 'ROOM_SCENE') {
+  const playerSeat = state.activePlayerSeat;
+  const rooms = content.config.lengths[state.length].rooms;
+  for (let index = 0; index < rooms; index += 1) {
+    while (state.activePlayerSeat !== playerSeat) {
+      state = passTurn(state);
+    }
+    if (state.stage === 'LOCATION_MAP') state = selectMapTarget(state);
+    if (state.stage === 'ROOM_SCENE') {
       state = reduce(state, { type: 'CONTINUE' }, content);
-    } else if (state.stage === 'ROOM_TURN') {
+    }
+    if (state.stage === 'ROOM_TURN') {
       state = reduce(state, { type: 'ROOM_ACTION', skill: 'ingenio' }, content);
-    } else {
+    }
+    if (state.stage === 'ROOM_RESULT') {
       state = reduce(state, { type: 'CONTINUE' }, content);
     }
   }
@@ -115,7 +129,7 @@ test('leave location returns to its selected planet on the location map', () => 
   assert.equal(state.stage, 'ROOM_SCENE');
 
   const leaveButton = buildPadView(state, content).controls.find(control => control.id === 'leave_location');
-  assert.equal(leaveButton.label, '🚪 Salir al mapa');
+  assert.equal(leaveButton.label, 'Salir al mapa');
   const leaveAction = resolvePadAction(state, content, {
     type: 'control',
     payload: { controlId: leaveButton.id, value: true }
@@ -133,6 +147,46 @@ test('leave location returns to its selected planet on the location map', () => 
   assert.equal(buildScreenView(state, content).scene.name, 'space_nav');
   assert.equal(buildScreenView(state, content).scene.params.navigationLevel, 'location');
   assert.ok(buildPadView(state, content).controls.some(control => control.type === 'dpad'));
+});
+
+test('players can navigate to and revisit a previously visited planet', () => {
+  let state = startMap('planet-revisit');
+  const system = state.galaxy.systems.find(entry => entry.planets.length > 0);
+  const planet = system.planets[0];
+  state = {
+    ...state,
+    stage: 'PLANET_MAP',
+    selectedSystemId: system.id,
+    currentSystemId: system.id,
+    selectedPlanetId: planet.id,
+    visitedPlanets: [planet.id],
+    selectedLocationId: planet.locations[0].id,
+    fuel: 0,
+    completedLocations: [planet.locations[0].id],
+    currentPlanetId: null,
+    currentLocationId: null
+  };
+
+  const dpad = buildPadView(state, content).controls.find(control => control.type === 'dpad');
+  assert.equal(dpad.disabled.zoomIn, false);
+  assert.equal(dpad.disabled.select, false);
+  assert.deepEqual(buildPadView(state, content).resources, {
+    timeUnits: 500,
+    fuel: 0,
+    stars: 0,
+    items: 0
+  });
+
+  state = changeMapLevel(state, 'zoomIn');
+  assert.equal(state.stage, 'LOCATION_MAP');
+  assert.equal(state.selectedPlanetId, planet.id);
+  state = selectMapTarget(state);
+
+  assert.equal(state.stage, 'ROOM_SCENE');
+  assert.equal(state.currentPlanetId, planet.id);
+  assert.equal(state.fuel, 0);
+  assert.deepEqual(state.visitedPlanets, [planet.id]);
+  assert.deepEqual(state.completedLocations, [planet.locations[0].id]);
 });
 
 test('pad plus and minus navigate map levels without selecting a destination', () => {
@@ -187,7 +241,7 @@ test('repeating the same arrow cycles through every system and planet', () => {
   assert.equal(planetIds.size, system.planets.length);
 });
 
-test('adventure length controls rooms, not a planet visit quota', () => {
+test('adventure length tracks each player location progress independently', () => {
   const firstSystemMap = startMap('repeatable-seed');
   const secondSystemMap = startMap('repeatable-seed');
   assert.deepEqual(firstSystemMap.galaxy, secondSystemMap.galaxy);
@@ -198,15 +252,17 @@ test('adventure length controls rooms, not a planet visit quota', () => {
   assert.equal(state.stage, 'ROOM_SCENE');
 
   state = completeCurrentPlanet(state);
-  assert.equal(state.stage, 'GALAXY_MAP');
-  assert.equal(state.visitedPlanets.length, 1);
-  assert.equal(state.fuel, content.config.ship.fuel - 1);
-  assert.equal(state.currentPlanetId, null);
-  assert.equal(state.selectedSystemId, firstSystem.id);
+  const firstPlayer = state.characters.find(player => player.seat === 'kid1').gameState;
+  assert.equal(firstPlayer.stage, 'GALAXY_MAP');
+  assert.equal(firstPlayer.visitedPlanets.length, 1);
+  assert.equal(firstPlayer.fuel, content.config.ship.fuel - 1);
+  assert.equal(firstPlayer.currentPlanetId, null);
+  assert.equal(firstPlayer.selectedSystemId, firstSystem.id);
+  assert.equal(state.activePlayerSeat, 'kid2');
   assert.equal(content.config.lengths.corta.rooms, 4);
 });
 
-test('run ends after the final room when fuel is exhausted', () => {
+test('a player ends their own exploration after the final location when fuel is exhausted', () => {
   let state = startMap('fuel-seed');
   state = { ...state, fuel: 1 };
   state = selectMapTarget(state);
@@ -214,8 +270,93 @@ test('run ends after the final room when fuel is exhausted', () => {
   state = selectMapTarget(state);
   assert.equal(state.fuel, 0);
   state = completeCurrentPlanet(state);
-  assert.equal(state.stage, 'ENDING');
-  assert.equal(buildPadView(state, content).controls[0].id, 'continue');
+  assert.equal(state.characters[0].gameState.stage, 'ENDING');
+  assert.equal(state.characters[0].gameState.fuel, 0);
+  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.stage, 'GALAXY_MAP');
+});
+
+test('players keep independent map, ship, and inventory state while mission progress is shared', () => {
+  let state = startMap('independent-player-seed');
+  const firstSystemId = state.selectedSystemId;
+  state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'right' }, content);
+  const firstPlayerSystemId = state.selectedSystemId;
+  assert.notEqual(firstPlayerSystemId, firstSystemId);
+  state = reduce(state, { type: 'DEBUG_ADD_ITEM', itemId: 'lampara_brillante' }, content);
+  state = reduce(state, {
+    type: 'EFFECTS',
+    effects: [
+      { do: 'fuel', delta: -2 },
+      { do: 'stars', delta: 8 },
+      { do: 'missionProgress', key: 'fragmentos', value: 1 }
+    ]
+  }, content);
+  state = { ...state, timeUnits: 237 };
+  assert.equal(buildPadView(state, content).resources.timeUnits, 237);
+  state = passTurn(state);
+
+  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.stage, 'GALAXY_MAP');
+  assert.equal(state.selectedSystemId, firstSystemId);
+  assert.equal(state.fuel, content.config.ship.fuel);
+  assert.deepEqual(state.inventory, []);
+  assert.equal(state.missionProgress.fragmentos, 1);
+  assert.equal(buildPadView(state, content).character.name, 'Leia');
+  assert.equal(buildPadView(state, content).controls.some(control => control.id === 'pass_turn'), true);
+  assert.deepEqual(buildPadView(state, content).resources, {
+    timeUnits: 500,
+    fuel: content.config.ship.fuel,
+    stars: 0,
+    items: 0
+  });
+  const secondPlayerScreen = buildScreenView(state, content);
+  assert.equal(Object.hasOwn(secondPlayerScreen.status, 'fuel'), false);
+  assert.equal(Object.hasOwn(secondPlayerScreen.status, 'stars'), false);
+  assert.equal(Object.hasOwn(secondPlayerScreen.status, 'cargo'), false);
+  assert.equal(Object.hasOwn(secondPlayerScreen.time, 'timeUnits'), false);
+
+  state = passTurn(state);
+  state = passTurn(state);
+  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.selectedSystemId, firstPlayerSystemId);
+  assert.equal(state.fuel, content.config.ship.fuel - 2);
+  assert.equal(state.stars, 8);
+  assert.deepEqual(state.inventory, ['lampara_brillante']);
+  assert.deepEqual(buildPadView(state, content).resources, {
+    timeUnits: 500,
+    fuel: content.config.ship.fuel - 2,
+    stars: 8,
+    items: 1
+  });
+  assert.equal(state.absoluteDay, 3561);
+  assert.equal(state.gameDay, 16);
+  assert.equal(buildScreenView(state, content).scene.params.selectedSystemId, firstPlayerSystemId);
+});
+
+test('turn changes restore a player location scene and refresh shared pad controls', () => {
+  let state = startMap('location-turn-restore');
+  state = selectMapTarget(state);
+  state = selectMapTarget(state);
+  state = selectMapTarget(state);
+  const playerPlanetId = state.currentPlanetId;
+  const playerLocationId = state.currentLocationId;
+  assert.equal(state.stage, 'ROOM_SCENE');
+
+  state = passTurn(state);
+  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.stage, 'GALAXY_MAP');
+  assert.equal(buildScreenView(state, content).scene.params.navigationLevel, 'system');
+  assert.equal(buildPadView(state, content).controls.some(control => control.id === 'mapNavigation'), true);
+
+  state = passTurn(state);
+  state = passTurn(state);
+  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.stage, 'ROOM_SCENE');
+  assert.equal(state.currentPlanetId, playerPlanetId);
+  assert.equal(state.currentLocationId, playerLocationId);
+  assert.equal(buildScreenView(state, content).scene.name, 'planet_location');
+  assert.equal(buildScreenView(state, content).location.id, playerLocationId);
+  assert.equal(buildPadView(state, content).controls.some(control => control.id === 'leave_location'), true);
 });
 
 test('rejects invalid map controls and out-of-stage actions', () => {

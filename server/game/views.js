@@ -2,18 +2,28 @@ import { getPlanetLocations } from './locations.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
-// DEPRECATED: the room scene is kept only until stage 5 removes the old flow.
+// DEPRECATED: the location scene is kept only until stage 5 replaces the legacy flow.
 
 function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
 
+function getPlayerResources(state) {
+  return {
+    timeUnits: state.timeUnits ?? 500,
+    fuel: state.fuel ?? 0,
+    stars: state.stars ?? 0,
+    items: (state.inventory || []).length
+  };
+}
+
 function getPadCharacter(state, content) {
-  const seat = state.stage === 'ROOM_TURN'
-    ? ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]
+  const seat = state.activePlayerSeat
+    || (state.stage === 'ROOM_TURN'
+      ? ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]
     : state.characters.some(player => player.seat === 'kid1')
       ? 'kid1'
-      : state.characters[state.characters.length - 1]?.seat;
+      : state.characters[state.characters.length - 1]?.seat);
   const selectedCharacter = state.characters.find(player => player.seat === seat);
   const character = content.characters.find(entry => entry.id === selectedCharacter?.characterId);
   if (!character) return null;
@@ -47,11 +57,13 @@ export function buildPadView(state, content) {
           id: 'drop_item',
           options: items.map(item => ({
             id: item.id,
-            label: `${item.emoji} ${item.name}`
+            label: item.name
           }))
         },
-        controlButton('close_inventory', '⬅️ Atrás')
-      ]
+        controlButton('close_inventory', 'Atrás'),
+        controlButton('pass_turn', 'Pasar turno', 'secondary')
+      ],
+      resources: getPlayerResources(state)
     };
   }
 
@@ -66,10 +78,12 @@ export function buildPadView(state, content) {
           id: 'drop_item',
           options: (state.inventory || []).map(itemId => {
             const item = content.items.find(entry => entry.id === itemId);
-            return item ? { id: item.id, label: `${item.emoji} ${item.name}` } : null;
+            return item ? { id: item.id, label: item.name } : null;
           }).filter(Boolean)
-        }
-      ]
+        },
+        controlButton('pass_turn', 'Pasar turno', 'secondary')
+      ],
+      resources: getPlayerResources(state)
     };
   }
 
@@ -82,22 +96,22 @@ export function buildPadView(state, content) {
     GALAXY_MAP: '',
     PLANET_MAP: '',
     LOCATION_MAP: '',
-    ROOM_SCENE: 'Preparados para explorar.',
-    ROOM_TURN: 'Elige qué hacer en esta sala.',
-    ROOM_RESULT: '¡Buen trabajo, equipo!',
+    ROOM_SCENE: 'Preparados para explorar esta ubicación.',
+    ROOM_TURN: 'Elige qué hacer en esta ubicación.',
+    ROOM_RESULT: '¡Buen trabajo!',
     ENDING: '¡Aventura completada!'
   }[state.stage];
 
   let controls = [];
   if (state.stage === 'TITLE') {
-    controls = [controlButton('start', '🚀 ¡Despegar!')];
+    controls = [controlButton('start', 'Empezar')];
   } else if (state.stage === 'LOBBY') {
     controls = [{
       type: 'choice',
       id: 'length',
       options: Object.keys(content.config.lengths).map(id => ({
         id,
-        label: { corta: '⏱️ Corta', normal: '🕒 Normal', larga: '🌟 Larga' }[id]
+        label: { corta: 'Corta', normal: 'Normal', larga: 'Larga' }[id]
       }))
     }];
   } else if (state.stage === 'CHARACTER_SELECT') {
@@ -121,23 +135,30 @@ export function buildPadView(state, content) {
       type: 'choice',
       id: 'mission',
       options: [
-        ...content.missions.map(mission => ({ id: mission.id, label: `${mission.emoji} ${mission.name}` })),
-        { id: 'surprise', label: '🎲 Sorpréndeme' }
+        ...content.missions.map(mission => ({ id: mission.id, label: mission.name })),
+        { id: 'surprise', label: 'Sorpréndeme' }
       ]
     }];
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
-    controls = [controlButton('continue', '➡️ Continuar')];
+    controls = [controlButton(
+      'continue',
+      state.stage === 'ROOM_RESULT' ? 'Siguiente jugador' : 'Continuar'
+    )];
     if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
-      controls.unshift(controlButton('leave_location', '🚪 Salir al mapa', 'secondary'));
+      controls.unshift(controlButton('leave_location', 'Salir al mapa', 'secondary'));
+    }
+    if (state.stage === 'ROOM_SCENE') {
+      controls.push(controlButton('pass_turn', 'Pasar turno', 'secondary'));
     }
   } else if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
     const system = state.galaxy?.systems.find(entry => entry.id === state.selectedSystemId);
     const planet = state.galaxy?.planets.find(entry => entry.id === state.selectedPlanetId);
     const selectDisabled = state.stage === 'GALAXY_MAP'
-      ? !system || system.planets.every(entry => state.visitedPlanets.includes(entry.id))
+      ? !system || !system.planets.length
       : state.stage === 'PLANET_MAP'
-        ? !planet || (state.visitedPlanets.includes(planet.id) && planet.id !== state.currentPlanetId)
-        : !planet || !state.selectedLocationId || (!state.currentPlanetId && state.fuel < 1);
+        ? !planet
+        : !planet || !state.selectedLocationId
+          || (!state.currentPlanetId && !state.visitedPlanets.includes(planet.id) && state.fuel < 1);
     const zoomInDisabled = state.stage === 'LOCATION_MAP' || selectDisabled;
     controls = [{
       type: 'dpad',
@@ -147,37 +168,40 @@ export function buildPadView(state, content) {
         zoomIn: zoomInDisabled,
         zoomOut: state.stage === 'GALAXY_MAP'
       }
-    }];
+    }, controlButton('pass_turn', 'Pasar turno', 'secondary')];
   } else if (state.stage === 'ROOM_TURN') {
-    const activeSeat = ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3];
+    const activeSeat = state.activePlayerSeat
+      || ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3];
     const activeCharacter = state.characters.find(player => player.seat === activeSeat);
     const character = content.characters.find(entry => entry.id === activeCharacter?.characterId);
     controls = [
-      controlButton('skill_ingenio', '🔧 Ingenio', 'secondary'),
-      controlButton('skill_labia', '💬 Labia', 'secondary'),
-      controlButton('skill_agilidad', '⚡ Agilidad', 'secondary'),
-      controlButton('pass', '📱 Pasa el móvil', 'secondary'),
-      controlButton('leave_location', '🚪 Salir al mapa', 'secondary')
+      controlButton('skill_ingenio', 'Ingenio', 'secondary'),
+      controlButton('skill_labia', 'Labia', 'secondary'),
+      controlButton('skill_agilidad', 'Agilidad', 'secondary'),
+      controlButton('pass', 'Pasar turno', 'secondary'),
+      controlButton('leave_location', 'Salir al mapa', 'secondary')
     ];
     return {
       turn: character ? character.name : seatNames[activeSeat],
       prompt,
       character: padCharacter,
-      controls
+      controls,
+      resources: getPlayerResources(state)
     };
   } else if (state.stage === 'ENDING') {
-    controls = [controlButton('continue', '🔄 Jugar otra vez')];
+    controls = [controlButton('continue', 'Jugar otra vez')];
   }
 
   if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
-    controls = [...controls, controlButton('inventory', '🎒 Mochila', 'secondary')];
+    controls = [...controls, controlButton('inventory', 'Mochila', 'secondary')];
   }
 
   return {
     turn: padCharacter ? padCharacter.name : seatNames[state.characters[state.characters.length - 1]?.seat] || 'Equipo',
     prompt,
     character: padCharacter,
-    controls
+    controls,
+    resources: getPlayerResources(state)
   };
 }
 
@@ -209,7 +233,7 @@ export function buildScreenView(state, content, padConnected = false) {
           selectedLocationId: state.selectedLocationId,
           locations: state.stage === 'LOCATION_MAP' ? planetLocations : [],
           selectedLocation,
-          focusKey: `${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
+          focusKey: `${state.activePlayerSeat || ''}:${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
           visitedIds: state.visitedPlanets,
           travel: state.travel
         }
@@ -234,10 +258,11 @@ export function buildScreenView(state, content, padConnected = false) {
           }
         }
       : { name: 'none' };
-  const activeCharacterEntry = state.characters.find(player => player.seat === ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]);
+  const activeCharacterEntry = state.characters.find(player => player.seat === state.activePlayerSeat)
+    || state.characters.find(player => player.seat === ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]);
   const activeCharacter = content.characters.find(entry => entry.id === activeCharacterEntry?.characterId);
   const roomLabel = state.stage === 'ROOM_TURN' || state.stage === 'ROOM_RESULT' || state.stage === 'ROOM_SCENE'
-    ? `Sala ${state.roomIndex + 1}`
+    ? `Ubicación ${state.roomIndex + 1}`
     : '';
   const stageText = state.saveMessage ? state.saveMessage : {
     TITLE: 'Preparad el móvil y poneos cómodos.',
@@ -250,7 +275,7 @@ export function buildScreenView(state, content, padConnected = false) {
     LOCATION_MAP: selectedLocation
       ? `Ubicación seleccionada: ${selectedLocation.name}.`
       : 'Elegid una ubicación en el mando.',
-    ROOM_SCENE: `${planet?.emoji || '🪐'} ${planet?.name || 'Planeta'} · ${roomLabel}`,
+    ROOM_SCENE: `${planet?.name || 'Planeta'} · ${roomLabel}`,
     ROOM_TURN: `${roomLabel} · turno de ${activeCharacter?.name || 'la tripulación'}.`,
     ROOM_RESULT: state.lastResult,
     ENDING: '¡Fin de la aventura de prueba!'
@@ -260,17 +285,16 @@ export function buildScreenView(state, content, padConnected = false) {
     stage: state.stage,
     title: 'Exploradores Estelares',
     narration: stageText,
-    emoji: planet?.emoji || '🪐',
     activePlayer: activeCharacter ? {
       name: activeCharacter.name,
-      emoji: activeCharacter.emoji,
       color: activeCharacter.color
     } : null,
     status: {
-      hull: state.hull ?? content.config.ship.hull,
-      fuel: state.fuel,
-      stars: state.stars ?? 0,
-      cargo: (state.inventory || []).length
+      hull: state.hull ?? content.config.ship.hull
+    },
+    time: {
+      absoluteDay: state.absoluteDay ?? 3546,
+      gameDay: state.gameDay ?? 1
     },
     location: (inRoom || state.stage === 'LOCATION_MAP') && planet
       ? {

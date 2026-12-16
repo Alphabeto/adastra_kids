@@ -16,11 +16,11 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .location-label { font-size: clamp(11px, .95vw, 15px); }
 #spaceContainer.hyperspace::after { content: ""; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: jump-flash var(--hyperspace-duration, 2.5s) ease-out forwards; }
 @keyframes jump-flash { 0%, 62% { opacity: 0; } 68% { opacity: .8; } 100% { opacity: 0; } }
-.status { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; padding: 10px clamp(16px, 3vw, 40px); background: linear-gradient(180deg, #090f27e8, #090f2780); }
+.status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 68px; padding: 10px clamp(16px, 3vw, 40px); background: linear-gradient(180deg, #090f27e8, #090f2780); }
 .screen-context { min-width: 0; }
 .screen-context h1 { margin: 0; color: #f0f3fb; font-size: clamp(16px, 1.7vw, 22px); font-weight: 650; letter-spacing: .01em; }
 .screen-context p { margin: 3px 0 0; color: #aab8d0; font-size: clamp(12px, 1.2vw, 15px); line-height: 1.35; }
-.ship-resources { display: flex; flex: 0 0 auto; align-items: center; gap: 20px; }
+.ship-resources { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 20px; }
 .stage { display: grid; place-content: center; min-height: 0; overflow: hidden; text-align: center; }
 .location-screen { position: absolute; inset: 0; display: flex; align-items: flex-end; overflow: hidden; padding: clamp(24px, 6vw, 84px); background: #101725; text-align: left; }
 .location-screen[hidden] { display: none; }

@@ -1,11 +1,50 @@
 import { generateGalaxy, moveSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
+import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer } from './state.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
 const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
 
+function finishPlayerLocation(state, content) {
+  const roomIndex = state.roomIndex + 1;
+  const roomsPerPlanet = content.config.lengths[state.length]?.rooms ?? 1;
+  const currentPlanet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
+  if (roomIndex < roomsPerPlanet && currentPlanet) {
+    const nextLocation = getPlanetLocations(currentPlanet)[0];
+    return {
+      ...state,
+      stage: 'LOCATION_MAP',
+      roomIndex,
+      selectedLocationId: nextLocation?.id || null,
+      travel: null
+    };
+  }
+  if (state.fuel < 1) return { ...state, stage: 'ENDING', roomIndex };
+  return {
+    ...state,
+    stage: 'GALAXY_MAP',
+    roomIndex,
+    selectedSystemId: state.currentSystemId || state.selectedSystemId,
+    currentSystemId: null,
+    selectedPlanetId: null,
+    selectedLocationId: null,
+    currentPlanetId: null,
+    currentLocationId: null,
+    travel: null,
+    mapNavigation: null
+  };
+}
+
 export function reduce(state, action, content) {
+  const nextState = reduceAction(state, action, content);
+  if (nextState === state) return state;
+  return nextState.activePlayerSeat === state.activePlayerSeat
+    ? saveActivePlayer(nextState)
+    : nextState;
+}
+
+function reduceAction(state, action, content) {
   switch (action.type) {
     case 'START_GAME':
       if (state.stage !== 'TITLE') return state;
@@ -43,7 +82,7 @@ export function reduce(state, action, content) {
     case 'CONTINUE':
       if (state.stage === 'BRIEFING') {
         const galaxy = generateGalaxy(state.seed, content);
-        return {
+        const initialized = {
           ...state,
           stage: 'GALAXY_MAP',
           galaxy,
@@ -56,42 +95,15 @@ export function reduce(state, action, content) {
           visitedPlanets: [],
           mapNavigation: null
         };
+        return activatePlayer(initializePlayers(initialized), initialized.characters[0]?.seat);
       }
       if (state.stage === 'ROOM_SCENE') return { ...state, stage: 'ROOM_TURN', turnIndex: 0, travel: null };
-      if (state.stage === 'ROOM_RESULT') {
-        if (state.turnIndex < seats.length - 1) return { ...state, stage: 'ROOM_TURN', turnIndex: state.turnIndex + 1 };
-        const roomIndex = state.roomIndex + 1;
-        const roomsPerPlanet = content.config.lengths[state.length].rooms;
-        if (roomIndex < roomsPerPlanet) {
-          const currentPlanet = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId);
-          const nextLocation = currentPlanet ? getPlanetLocations(currentPlanet)[0] : null;
-          return {
-            ...state,
-            stage: 'LOCATION_MAP',
-            roomIndex,
-            selectedLocationId: nextLocation?.id || null,
-            travel: null
-          };
-        }
-        if (state.fuel < 1) {
-          return { ...state, stage: 'ENDING', roomIndex };
-        }
-        return {
-          ...state,
-          stage: 'GALAXY_MAP',
-          roomIndex,
-          selectedSystemId: state.currentSystemId || state.selectedSystemId,
-          currentSystemId: null,
-          selectedPlanetId: null,
-          selectedLocationId: null,
-          currentPlanetId: null,
-          currentLocationId: null,
-          travel: null,
-          mapNavigation: null
-        };
-      }
+      if (state.stage === 'ROOM_RESULT') return passPlayerTurn(finishPlayerLocation(state, content));
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
+
+    case 'PASS_TURN':
+      return passPlayerTurn(state);
 
     case 'LEAVE_LOCATION':
       if (!['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage)
@@ -179,7 +191,7 @@ export function reduce(state, action, content) {
       }
       if (state.stage === 'GALAXY_MAP') {
         const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
-        if (!system?.planets.length || system.planets.every(entry => state.visitedPlanets.includes(entry.id))) return state;
+        if (!system?.planets.length) return state;
         return {
           ...state,
           stage: 'PLANET_MAP',
@@ -192,7 +204,7 @@ export function reduce(state, action, content) {
       if (state.stage === 'PLANET_MAP') {
         const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
         const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
-        if (!planet || (state.visitedPlanets.includes(planet.id) && planet.id !== state.currentPlanetId)) return state;
+        if (!planet) return state;
         const locations = getPlanetLocations(planet);
         return {
           ...state,
@@ -208,7 +220,7 @@ export function reduce(state, action, content) {
       if (!state.galaxy) return state;
       if (state.stage === 'GALAXY_MAP') {
         const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
-        if (!system?.planets.length || system.planets.every(entry => state.visitedPlanets.includes(entry.id))) return state;
+        if (!system?.planets.length) return state;
         return {
           ...state,
           stage: 'PLANET_MAP',
@@ -221,7 +233,7 @@ export function reduce(state, action, content) {
       if (state.stage === 'PLANET_MAP') {
         const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
         const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
-        if (!planet || (state.visitedPlanets.includes(planet.id) && planet.id !== state.currentPlanetId)) return state;
+        if (!planet) return state;
         const locations = getPlanetLocations(planet);
         return {
           ...state,
@@ -236,7 +248,8 @@ export function reduce(state, action, content) {
         const location = getPlanetLocations(planet).find(entry => entry.id === state.selectedLocationId);
         if (!location) return state;
         const continuingPlanet = planet.id === state.currentPlanetId;
-        if (!continuingPlanet && (state.fuel < 1 || state.visitedPlanets.includes(planet.id))) return state;
+        const previouslyVisited = state.visitedPlanets.includes(planet.id);
+        if (!continuingPlanet && !previouslyVisited && state.fuel < 1) return state;
         return {
           ...state,
           stage: 'ROOM_SCENE',
@@ -245,10 +258,12 @@ export function reduce(state, action, content) {
           currentLocationId: location.id,
           selectedSystemId: planet.systemId,
           selectedLocationId: location.id,
-          fuel: continuingPlanet ? state.fuel : state.fuel - 1,
+          fuel: continuingPlanet || previouslyVisited ? state.fuel : state.fuel - 1,
           visitedPlanets: continuingPlanet
             ? state.visitedPlanets
-            : [...state.visitedPlanets, planet.id],
+            : state.visitedPlanets.includes(planet.id)
+              ? state.visitedPlanets
+              : [...state.visitedPlanets, planet.id],
           travel: { type: 'landing', planetId: planet.id, locationId: location.id },
           roomIndex: continuingPlanet ? state.roomIndex : 0,
           turnIndex: 0
@@ -273,7 +288,10 @@ export function reduce(state, action, content) {
       const result = applyEffects(state, action.effects, {
         cargoSlots: state.cargoSlots,
         maxHull: state.maxHull,
-        narrate: text => text.replaceAll('{player}', state.characters.find(player => player.seat === (['kid1', 'kid2', 'captain'][state.turnIndex] || 'kid1'))?.characterId || '')
+        narrate: text => text.replaceAll(
+          '{player}',
+          state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId || ''
+        )
       });
       return { ...result.state, fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx })) };
     }
