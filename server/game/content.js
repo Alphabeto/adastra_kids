@@ -18,7 +18,10 @@ const contentFiles = [
   'events',
   'puzzles',
   'config',
-  'galaxy-names'
+  'galaxy-names',
+  'adastra_systems',
+  'adastra_bodies',
+  'adastra_locations'
 ];
 
 const skills = new Set(['agilidad', 'ingenio', 'labia', 'treasure']);
@@ -56,7 +59,7 @@ function assertStringArray(value, label) {
   for (const [index, item] of value.entries()) assertString(item, `${label}[${index}]`);
 }
 
-function validateNames(names, biomeIds, config) {
+function validateNames(names, biomeIds) {
   assertFields(names, ['starNames', 'planetNames', 'moonNames'], 'galaxy-names.json');
   for (const field of ['starNames', 'planetNames', 'moonNames']) {
     assert(Array.isArray(names[field]) && names[field].length > 0, `galaxy-names.json: "${field}" debe ser una lista no vacía.`);
@@ -91,11 +94,6 @@ function validateNames(names, biomeIds, config) {
     }
   });
 
-  const longestAdventure = Math.max(...Object.values(config.lengths).map(length => length.planets));
-  assert(
-    names.planetNames.length >= longestAdventure + 3,
-    `galaxy-names.json necesita al menos ${longestAdventure + 3} nombres de planeta.`
-  );
 }
 
 export function validateContent(content) {
@@ -103,8 +101,11 @@ export function validateContent(content) {
     'characters', 'classes', 'missions', 'planets', 'rooms', 'items',
     'creatures', 'npcs', 'events', 'puzzles'
   ];
-  assertFields(content, [...collectionFields, 'config', 'galaxyNames'], 'content');
+  assertFields(content, [...collectionFields, 'config', 'galaxyNames', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
+    assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
+  }
+  for (const field of ['adastra_systems', 'adastra_bodies', 'adastra_locations']) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
   }
 
@@ -115,8 +116,7 @@ export function validateContent(content) {
   assertFields(config, ['lengths', 'ship', 'skillBonus', 'dice'], 'config.json');
   assertFields(config.lengths, ['corta', 'normal', 'larga'], 'config.json.lengths');
   for (const [lengthId, length] of Object.entries(config.lengths)) {
-    assertFields(length, ['planets', 'rooms'], `config.json.lengths.${lengthId}`);
-    assert(Number.isInteger(length.planets) && length.planets > 0, `config.json.lengths.${lengthId}.planets debe ser un entero positivo.`);
+    assertFields(length, ['rooms'], `config.json.lengths.${lengthId}`);
     assert(Number.isInteger(length.rooms) && length.rooms > 0, `config.json.lengths.${lengthId}.rooms debe ser un entero positivo.`);
   }
   assertFields(config.ship, ['hull', 'fuel', 'cargoSlots'], 'config.json.ship');
@@ -125,6 +125,57 @@ export function validateContent(content) {
   }
   assert(Number.isInteger(config.skillBonus), 'config.json.skillBonus debe ser un entero.');
   assertString(config.dice, 'config.json.dice');
+
+  const systemIds = new Set();
+  for (const [index, system] of content.adastra_systems.entries()) {
+    const label = `adastra_systems.json[${index}]`;
+    assertFields(system, ['id', 'x', 'y', 'z', 'star_radius'], label);
+    assert(Number.isInteger(system.id), `${label}.id debe ser un entero.`);
+    assert(!systemIds.has(system.id), `adastra_systems.json contiene el id duplicado "${system.id}".`);
+    systemIds.add(system.id);
+    for (const coordinate of ['x', 'y', 'z']) {
+      assert(Number.isFinite(system[coordinate]), `${label}.${coordinate} debe ser numérico.`);
+    }
+    assert(Number.isFinite(system.star_radius) && system.star_radius > 0, `${label}.star_radius debe ser positivo.`);
+    if (system.name !== undefined) assertString(system.name, `${label}.name`);
+  }
+
+  const bodyIds = new Set();
+  for (const [index, body] of content.adastra_bodies.entries()) {
+    const label = `adastra_bodies.json[${index}]`;
+    assertFields(body, ['id', 'system', 'x', 'y', 'z', 'radius', 'name'], label);
+    assert(Number.isInteger(body.id), `${label}.id debe ser un entero.`);
+    assert(!bodyIds.has(body.id), `adastra_bodies.json contiene el id duplicado "${body.id}".`);
+    bodyIds.add(body.id);
+    assert(systemIds.has(body.system), `${label} hace referencia al sistema desconocido "${body.system}".`);
+    for (const coordinate of ['x', 'y', 'z']) {
+      assert(Number.isFinite(body[coordinate]), `${label}.${coordinate} debe ser numérico.`);
+    }
+    assert(Number.isFinite(body.radius) && body.radius > 0, `${label}.radius debe ser positivo.`);
+    assertString(body.name, `${label}.name`);
+    if (body.type !== undefined) assertString(body.type, `${label}.type`);
+  }
+
+  const locationIds = new Set();
+  const locationsByBody = new Map();
+  for (const [index, location] of content.adastra_locations.entries()) {
+    const label = `adastra_locations.json[${index}]`;
+    assertFields(location, ['id', 'body', 'x', 'y', 'z', 'type', 'name'], label);
+    assert(Number.isInteger(location.id), `${label}.id debe ser un entero.`);
+    assert(!locationIds.has(location.id), `adastra_locations.json contiene el id duplicado "${location.id}".`);
+    locationIds.add(location.id);
+    assert(bodyIds.has(location.body), `${label} hace referencia al cuerpo desconocido "${location.body}".`);
+    for (const coordinate of ['x', 'y', 'z']) {
+      assert(Number.isFinite(location[coordinate]), `${label}.${coordinate} debe ser numérico.`);
+    }
+    assertString(location.type, `${label}.type`);
+    assertString(location.name, `${label}.name`);
+    assert(Math.hypot(location.x, location.y, location.z) > 0, `${label} debe tener coordenadas no nulas.`);
+    locationsByBody.set(location.body, (locationsByBody.get(location.body) || 0) + 1);
+  }
+  for (const bodyId of bodyIds) {
+    assert((locationsByBody.get(bodyId) || 0) > 0, `adastra_bodies.json contiene el cuerpo "${bodyId}" sin ubicaciones.`);
+  }
 
   const classById = new Map(content.classes.map(entry => [entry.id, entry]));
   for (const [index, entry] of content.classes.entries()) {
@@ -203,7 +254,7 @@ export function validateContent(content) {
     assertFields(event.effect, [], `${label}.effect`);
   }
 
-  validateNames(content.galaxyNames, biomeIds, config);
+  validateNames(content.galaxyNames, biomeIds);
 
   for (const item of content.items) {
     if (item.effects && Array.isArray(item.effects)) validateEffectList(item.effects, `items.json:${item.id}.effects`);

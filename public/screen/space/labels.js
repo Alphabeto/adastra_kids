@@ -1,22 +1,64 @@
+import * as THREE from 'three';
+
+function createLabel(container, className, id, text) {
+  const label = document.createElement('div');
+  label.className = className;
+  label.textContent = text;
+  label.dataset.mapId = String(id);
+  label.hidden = true;
+  container.append(label);
+  return label;
+}
+
 export function createLabels(container, galaxy) {
-  const labels = new Map();
-  for (const planet of galaxy.planets) {
-    const label = document.createElement('div');
-    label.className = `planet-label${planet.decorative ? ' decorative' : ''}`;
-    label.textContent = `${planet.visited ? '✔ ' : ''}${planet.emoji} ${planet.name}`;
-    label.dataset.planetId = planet.id;
-    container.append(label);
-    labels.set(planet.id, label);
+  const starLabels = new Map();
+  const planetLabels = new Map();
+  const locationLabels = new Map();
+  for (const system of galaxy.systems) {
+    starLabels.set(system.id, createLabel(container, 'map-label system-label', system.id, system.name));
+    for (const planet of system.planets) {
+      planetLabels.set(planet.id, createLabel(
+        container,
+        'map-label planet-label',
+        planet.id,
+        `${planet.emoji} ${planet.name}`
+      ));
+      for (const location of planet.locations) {
+        locationLabels.set(location.id, createLabel(
+          container,
+          'map-label location-label',
+          location.id,
+          location.name
+        ));
+      }
+    }
   }
 
-  function update(camera, objects, visitedIds, selectedPlanetId, width, height) {
-    for (const [id, label] of labels) {
-      const object = objects.get(id);
-      if (!object) continue;
-      label.classList.toggle('visited', visitedIds.includes(id));
-      label.classList.toggle('selected', selectedPlanetId === id);
-      const position = object.position.clone();
-      position.y += object.geometry.parameters.radius + 0.65;
+  function setSelection(level, selectedSystemId, selectedPlanetId, selectedLocationId) {
+    for (const [id, label] of starLabels) {
+      label.classList.toggle('selected', level === 'system' && id === selectedSystemId);
+      if (level !== 'system' || id !== selectedSystemId) label.hidden = true;
+    }
+    for (const [id, label] of planetLabels) {
+      const selected = level !== 'system' && id === selectedPlanetId;
+      label.classList.toggle('selected', selected);
+      if (!selected) label.hidden = true;
+    }
+    for (const [id, label] of locationLabels) {
+      const selected = level === 'location' && id === selectedLocationId;
+      label.classList.toggle('selected', selected);
+      if (!selected) label.hidden = true;
+    }
+  }
+
+  function update(camera, stars, planets, locations, visitedIds, width, height) {
+    function place(label, object, verticalOffset) {
+      if (!object || !label.classList.contains('selected')) {
+        label.hidden = true;
+        return;
+      }
+      const position = object.getWorldPosition(new THREE.Vector3());
+      position.y += verticalOffset;
       position.project(camera);
       const visible = position.z > -1 && position.z < 1;
       label.hidden = !visible;
@@ -24,12 +66,22 @@ export function createLabels(container, galaxy) {
         label.style.transform = `translate(-50%, -50%) translate(${(position.x * 0.5 + 0.5) * width}px, ${(-position.y * 0.5 + 0.5) * height}px)`;
       }
     }
+
+    for (const [id, label] of starLabels) place(label, stars.get(id), 0.55);
+    for (const [id, label] of planetLabels) {
+      const object = planets.get(id);
+      label.classList.toggle('visited', visitedIds.includes(id));
+      place(label, object, (object?.geometry?.parameters?.radius || 0.15) + 0.35);
+    }
+    for (const [id, label] of locationLabels) place(label, locations.get(id), 0.3);
   }
 
   function dispose() {
-    for (const label of labels.values()) label.remove();
-    labels.clear();
+    for (const labels of [starLabels, planetLabels, locationLabels]) {
+      for (const label of labels.values()) label.remove();
+      labels.clear();
+    }
   }
 
-  return { update, dispose };
+  return { setSelection, update, dispose };
 }

@@ -1,58 +1,59 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
-import { generateGalaxy, MIN_PLANET_DISTANCE } from '../server/game/galaxy.js';
+import { generateGalaxy, moveSelection, SYSTEM_NEIGHBORHOOD_SIZE } from '../server/game/galaxy.js';
 
 const content = loadContent();
 
 function galaxy(seed = 'AZUL-ZORRO-42') {
-  return generateGalaxy(seed, content.galaxyNames, {
-    planetCount: 5,
-    biomes: content.planets
-  });
+  return generateGalaxy(seed, content);
 }
 
-test('galaxy generation is deterministic and different seeds change it', () => {
+test('system neighborhood generation is deterministic and changes with the seed', () => {
   assert.deepEqual(galaxy(), galaxy());
   assert.notDeepEqual(galaxy('AZUL-ZORRO-42'), galaxy('ROJO-LOBO-17'));
 });
 
-test('galaxy playable planets use unique valid biomes and unique names', () => {
+test('map contains the seeded home system and its 19 nearest systems with bodies', () => {
   const result = galaxy();
-  const playable = result.planets.filter(planet => !planet.decorative);
-  assert.equal(playable.length, 5);
-  assert.equal(new Set(playable.map(planet => planet.biomeId)).size, playable.length);
-  assert.ok(playable.every(planet => content.planets.some(biome => biome.id === planet.biomeId)));
-  assert.equal(new Set(result.planets.map(planet => planet.name)).size, result.planets.length);
-  assert.ok(result.planets.some(planet => planet.decorative));
-  assert.ok(result.stars.length >= 1 && result.stars.length <= 3);
+  const systemsWithBodies = new Set(content.adastra_bodies.map(body => body.system));
+  assert.equal(result.systems.length, SYSTEM_NEIGHBORHOOD_SIZE);
+  assert.equal(result.systems[0].id, result.homeSystemId);
+  assert.equal(new Set(result.systems.map(system => system.id)).size, SYSTEM_NEIGHBORHOOD_SIZE);
+
+  const home = content.adastra_systems.find(system => system.id === result.homeSystemId);
+  const expectedNeighbors = content.adastra_systems
+    .filter(system => system.id !== home.id && systemsWithBodies.has(system.id))
+    .sort((first, second) => {
+      const firstDistance = Math.hypot(first.x - home.x, first.y - home.y, first.z - home.z);
+      const secondDistance = Math.hypot(second.x - home.x, second.y - home.y, second.z - home.z);
+      return firstDistance - secondDistance || first.id - second.id;
+    })
+    .slice(0, SYSTEM_NEIGHBORHOOD_SIZE - 1);
+  assert.deepEqual(result.systems.slice(1).map(system => system.id), expectedNeighbors.map(system => system.id));
+});
+
+test('map bodies retain their source locations and receive usable biome and texture data', () => {
+  const result = galaxy();
+  const sourceBodyIds = new Set(result.systems.flatMap(system => system.planets.map(planet => planet.id)));
+  assert.equal(result.planets.length, sourceBodyIds.size);
   for (const planet of result.planets) {
-    const source = content.galaxyNames.planetNames.find(entry => (typeof entry === 'string' ? entry : entry.name) === planet.name);
-    if (source && typeof source === 'object' && source.biome) assert.equal(planet.biomeId, source.biome);
+    assert.ok(planet.texture.endsWith('.jpg'));
+    assert.ok(content.planets.some(biome => biome.id === planet.biomeId));
+    const sourceLocations = content.adastra_locations.filter(location => location.body === planet.id);
+    assert.deepEqual(planet.locations.map(location => location.id), sourceLocations.map(location => location.id));
   }
 });
 
-test('galaxy planets are separated by the minimum distance', () => {
-  const { planets } = galaxy();
-  for (let first = 0; first < planets.length; first += 1) {
-    for (let second = first + 1; second < planets.length; second += 1) {
-      const a = planets[first].position;
-      const b = planets[second].position;
-      const distance = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-      assert.ok(distance >= MIN_PLANET_DISTANCE, `${planets[first].id} and ${planets[second].id} overlap.`);
-    }
-  }
-});
-
-test('reuses names with Roman numerals when a name list is exhausted', () => {
-  const result = generateGalaxy('repeat-name', {
-    starNames: ['Sol'],
-    planetNames: ['Nube'],
-    moonNames: ['Luna']
-  }, {
-    planetCount: 2,
-    biomes: content.planets
-  });
-  assert.equal(new Set(result.planets.map(planet => planet.name)).size, result.planets.length);
-  assert.ok(result.planets.some(planet => / II$/.test(planet.name)));
+test('directional selection moves to spatial neighbors and wraps at the map edge', () => {
+  const items = [
+    { id: 'center', position: { x: 0, y: 0, z: 0 } },
+    { id: 'right', position: { x: 2, y: 0, z: 0 } },
+    { id: 'upper', position: { x: 0, y: 3, z: 0 } },
+    { id: 'left', position: { x: -1, y: 0, z: 0 } }
+  ];
+  assert.equal(moveSelection(items, 'center', 'right'), 'right');
+  assert.equal(moveSelection(items, 'center', 'up'), 'upper');
+  assert.equal(moveSelection(items, 'right', 'right'), 'left');
+  assert.equal(moveSelection(items, 'center', 'invalid'), 'center');
 });

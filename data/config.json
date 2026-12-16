@@ -1,8 +1,8 @@
 {
   "lengths": {
-    "corta": { "planets": 3, "rooms": 4 },
-    "normal": { "planets": 4, "rooms": 5 },
-    "larga": { "planets": 5, "rooms": 5 }
+    "corta": { "rooms": 4 },
+    "normal": { "rooms": 5 },
+    "larga": { "rooms": 5 }
   },
   "ship": { "hull": 6, "fuel": 6, "cargoSlots": 6 },
   "skillBonus": 2,

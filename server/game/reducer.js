@@ -1,4 +1,4 @@
-import { generateGalaxy } from './galaxy.js';
+import { generateGalaxy, moveSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
 
@@ -40,15 +40,21 @@ export function reduce(state, action, content) {
         stage: 'BRIEFING'
       };
 
-    // DEPRECATED: remove at end of stage 5
     case 'CONTINUE':
       if (state.stage === 'BRIEFING') {
-        const planetCount = content.config.lengths[state.length].planets;
-        const galaxy = generateGalaxy(state.seed, content.galaxyNames, {
-          planetCount,
-          biomes: content.planets
-        });
-        return { ...state, stage: 'GALAXY_MAP', galaxy };
+        const galaxy = generateGalaxy(state.seed, content);
+        return {
+          ...state,
+          stage: 'GALAXY_MAP',
+          galaxy,
+          selectedSystemId: galaxy.homeSystemId,
+          currentSystemId: null,
+          selectedPlanetId: null,
+          selectedLocationId: null,
+          currentPlanetId: null,
+          currentLocationId: null,
+          visitedPlanets: []
+        };
       }
       if (state.stage === 'ROOM_SCENE') return { ...state, stage: 'ROOM_TURN', turnIndex: 0, travel: null };
       if (state.stage === 'ROOM_RESULT') {
@@ -56,79 +62,149 @@ export function reduce(state, action, content) {
         const roomIndex = state.roomIndex + 1;
         const roomsPerPlanet = content.config.lengths[state.length].rooms;
         if (roomIndex < roomsPerPlanet) {
-          return { ...state, stage: 'PLANET_MAP', roomIndex, selectedLocationId: null, travel: null };
+          const currentPlanet = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId);
+          const nextLocation = currentPlanet ? getPlanetLocations(currentPlanet)[0] : null;
+          return {
+            ...state,
+            stage: 'LOCATION_MAP',
+            roomIndex,
+            selectedLocationId: nextLocation?.id || null,
+            travel: null
+          };
         }
-        if (state.visitedPlanets.length >= content.config.lengths[state.length].planets) {
+        if (state.fuel < 1) {
           return { ...state, stage: 'ENDING', roomIndex };
         }
         return {
           ...state,
           stage: 'GALAXY_MAP',
           roomIndex,
+          selectedSystemId: state.currentSystemId || state.selectedSystemId,
+          currentSystemId: null,
           selectedPlanetId: null,
           selectedLocationId: null,
+          currentPlanetId: null,
+          currentLocationId: null,
           travel: null
         };
       }
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
 
-    case 'SELECT_PLANET': {
-      if (state.stage !== 'GALAXY_MAP' || !state.galaxy) return state;
-      const planet = state.galaxy.planets.find(entry => entry.id === action.planetId && !entry.decorative);
-      if (!planet) return state;
-      return { ...state, selectedPlanetId: planet.id, selectedLocationId: null };
+    case 'NAVIGATE_MAP': {
+      if (!state.galaxy || !['left', 'right', 'up', 'down'].includes(action.direction)) return state;
+      if (state.stage === 'GALAXY_MAP') {
+        const selectedSystemId = moveSelection(state.galaxy.systems, state.selectedSystemId, action.direction);
+        return { ...state, selectedSystemId };
+      }
+      if (state.stage === 'PLANET_MAP') {
+        const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
+        if (!system) return state;
+        const selectedPlanetId = moveSelection(system.planets, state.selectedPlanetId, action.direction, 'planet');
+        return { ...state, selectedPlanetId, selectedLocationId: null };
+      }
+      if (state.stage === 'LOCATION_MAP') {
+        const planet = state.galaxy.planets.find(entry => entry.id === state.selectedPlanetId);
+        if (!planet) return state;
+        const locations = getPlanetLocations(planet);
+        const selectedLocationId = moveSelection(locations, state.selectedLocationId, action.direction, 'location');
+        return { ...state, selectedLocationId };
+      }
+      return state;
     }
 
-    case 'TRAVEL': {
-      if (state.stage !== 'GALAXY_MAP' || !state.galaxy || !state.selectedPlanetId) return state;
-      if (state.fuel < 1) return state;
-      const destination = state.galaxy.planets.find(planet => planet.id === state.selectedPlanetId && !planet.decorative);
-      if (!destination) return state;
-      if (destination.id === state.currentPlanetId) return state;
-      const fromId = state.currentPlanetId;
-      const visitedPlanets = state.visitedPlanets.includes(destination.id)
-        ? state.visitedPlanets
-        : [...state.visitedPlanets, destination.id];
-      const galaxy = {
-        ...state.galaxy,
-        planets: state.galaxy.planets.map(planet => (
-          planet.id === destination.id ? { ...planet, visited: true } : planet
-        ))
-      };
-      return {
-        ...state,
-        stage: 'PLANET_MAP',
-        galaxy,
-        currentPlanetId: destination.id,
-        selectedPlanetId: destination.id,
-        selectedLocationId: null,
-        travel: { fromId, toId: destination.id },
-        fuel: state.fuel - 1,
-        visitedPlanets,
-        roomIndex: 0,
-        turnIndex: 0
-      };
+    case 'NAVIGATE_MAP_LEVEL': {
+      if (!state.galaxy || !['in', 'out'].includes(action.direction)) return state;
+      if (action.direction === 'out') {
+        if (state.stage === 'LOCATION_MAP') {
+          return { ...state, stage: 'PLANET_MAP', selectedLocationId: null };
+        }
+        if (state.stage === 'PLANET_MAP') {
+          return {
+            ...state,
+            stage: 'GALAXY_MAP',
+            selectedSystemId: state.currentSystemId || state.selectedSystemId,
+            currentSystemId: null,
+            selectedPlanetId: null,
+            selectedLocationId: null
+          };
+        }
+        return state;
+      }
+      if (state.stage === 'GALAXY_MAP') {
+        const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
+        if (!system?.planets.length || system.planets.every(entry => state.visitedPlanets.includes(entry.id))) return state;
+        return {
+          ...state,
+          stage: 'PLANET_MAP',
+          currentSystemId: system.id,
+          selectedPlanetId: system.planets[0].id,
+          selectedLocationId: null
+        };
+      }
+      if (state.stage === 'PLANET_MAP') {
+        const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
+        const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
+        if (!planet || (state.visitedPlanets.includes(planet.id) && planet.id !== state.currentPlanetId)) return state;
+        const locations = getPlanetLocations(planet);
+        return {
+          ...state,
+          stage: 'LOCATION_MAP',
+          selectedLocationId: locations[0]?.id || null
+        };
+      }
+      return state;
     }
 
-    case 'SELECT_LOCATION': {
-      if (state.stage !== 'PLANET_MAP' || !state.galaxy || !state.currentPlanetId) return state;
-      const planet = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId);
-      if (!planet) return state;
-      if (!getPlanetLocations(state.seed, planet).some(location => location.id === action.locationId)) return state;
-      return { ...state, selectedLocationId: action.locationId, travel: null };
-    }
-
-    case 'LAND': {
-      if (state.stage !== 'PLANET_MAP' || !state.galaxy || !state.currentPlanetId || !state.selectedLocationId) return state;
-      const currentPlanet = state.galaxy.planets.find(planet => planet.id === state.currentPlanetId);
-      if (!currentPlanet || !getPlanetLocations(state.seed, currentPlanet)
-        .some(location => location.id === state.selectedLocationId)) return state;
-      return {
-        ...state,
-        stage: 'ROOM_SCENE',
-        travel: { type: 'landing', planetId: state.currentPlanetId, locationId: state.selectedLocationId }
-      };
+    case 'SELECT_MAP_TARGET': {
+      if (!state.galaxy) return state;
+      if (state.stage === 'GALAXY_MAP') {
+        const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
+        if (!system?.planets.length || system.planets.every(entry => state.visitedPlanets.includes(entry.id))) return state;
+        return {
+          ...state,
+          stage: 'PLANET_MAP',
+          currentSystemId: system.id,
+          selectedPlanetId: system.planets[0].id,
+          selectedLocationId: null
+        };
+      }
+      if (state.stage === 'PLANET_MAP') {
+        const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
+        const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
+        if (!planet || (state.visitedPlanets.includes(planet.id) && planet.id !== state.currentPlanetId)) return state;
+        const locations = getPlanetLocations(planet);
+        return {
+          ...state,
+          stage: 'LOCATION_MAP',
+          selectedLocationId: locations[0].id
+        };
+      }
+      if (state.stage === 'LOCATION_MAP') {
+        const planet = state.galaxy.planets.find(entry => entry.id === state.selectedPlanetId);
+        if (!planet) return state;
+        const location = getPlanetLocations(planet).find(entry => entry.id === state.selectedLocationId);
+        if (!location) return state;
+        const continuingPlanet = planet.id === state.currentPlanetId;
+        if (!continuingPlanet && (state.fuel < 1 || state.visitedPlanets.includes(planet.id))) return state;
+        return {
+          ...state,
+          stage: 'ROOM_SCENE',
+          currentSystemId: planet.systemId,
+          currentPlanetId: planet.id,
+          currentLocationId: location.id,
+          selectedSystemId: planet.systemId,
+          selectedLocationId: location.id,
+          fuel: continuingPlanet ? state.fuel : state.fuel - 1,
+          visitedPlanets: continuingPlanet
+            ? state.visitedPlanets
+            : [...state.visitedPlanets, planet.id],
+          travel: { type: 'landing', planetId: planet.id, locationId: location.id },
+          roomIndex: continuingPlanet ? state.roomIndex : 0,
+          turnIndex: 0
+        };
+      }
+      return state;
     }
 
     case 'ROOM_ACTION':

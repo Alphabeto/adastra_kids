@@ -7,16 +7,12 @@ const buttonActions = {
   skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
   skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },
   pass: { type: 'ROOM_ACTION', skill: 'pass' },
-  launch: { type: 'TRAVEL' },
-  land: { type: 'LAND' }
 };
 
 const choiceActions = {
   length: (value) => ({ type: 'SET_LENGTH', length: value }),
   character: (value) => ({ type: 'SELECT_CHARACTER', characterId: value }),
   mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
-  planet: (value) => ({ type: 'SELECT_PLANET', planetId: value }),
-  location: (value) => ({ type: 'SELECT_LOCATION', locationId: value }),
   drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value })
 };
 
@@ -30,6 +26,16 @@ export function resolvePadAction(state, content, message) {
   const { controlId, value } = message.payload;
   const control = buildPadView(state, content).controls.find(entry => entry.id === controlId);
   if (!control) return null;
+
+  if (control.type === 'dpad') {
+    if (!['left', 'right', 'up', 'down', 'select', 'zoomIn', 'zoomOut'].includes(value)) return null;
+    if (control.disabled?.[value]) return null;
+    if (value === 'select') return { type: 'SELECT_MAP_TARGET' };
+    if (value === 'zoomIn' || value === 'zoomOut') {
+      return { type: 'NAVIGATE_MAP_LEVEL', direction: value === 'zoomIn' ? 'in' : 'out' };
+    }
+    return { type: 'NAVIGATE_MAP', direction: value };
+  }
 
   if (control.type === 'choice') {
     if (!control.options.some(option => option.id === value)) return null;

@@ -1,14 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { SAVE_SCHEMA_VERSION } from './save.js';
 
-export function createInitialState(content) {
+export function createInitialState(content, seed = randomUUID()) {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     stage: 'TITLE',
     length: null,
     characters: [],
     selectedMissionId: null,
-    seed: 'AZUL-ZORRO-42',
+    seed,
     galaxy: null,
+    selectedSystemId: null,
+    currentSystemId: null,
     selectedPlanetId: null,
     selectedLocationId: null,
     travel: null,

@@ -28,16 +28,26 @@ test('rejects unknown cross-file references', () => {
   assert.throws(() => validateContent(content), /clase desconocida/);
 });
 
-test('rejects duplicate, invalid, or insufficient galaxy names', () => {
+test('rejects duplicate or invalid galaxy names', () => {
   const content = copyContent(loadContent());
   content.galaxyNames.planetNames[1] = 'Zorbia';
   assert.throws(() => validateContent(content), /planeta duplicado/);
 
-  const tooFew = copyContent(loadContent());
-  tooFew.galaxyNames.planetNames = tooFew.galaxyNames.planetNames.slice(0, 7);
-  assert.throws(() => validateContent(tooFew), /al menos 8 nombres/);
-
   const invalidBiome = copyContent(loadContent());
   invalidBiome.galaxyNames.planetNames[0].biome = 'bioma_inexistente';
   assert.throws(() => validateContent(invalidBiome), /bioma desconocido/);
+});
+
+test('validates source map references and coordinates', () => {
+  const missingSystem = copyContent(loadContent());
+  missingSystem.adastra_bodies[0].system = -1;
+  assert.throws(() => validateContent(missingSystem), /sistema desconocido/);
+
+  const missingBody = copyContent(loadContent());
+  missingBody.adastra_locations[0].body = -1;
+  assert.throws(() => validateContent(missingBody), /cuerpo desconocido/);
+
+  const invalidCoordinate = copyContent(loadContent());
+  invalidCoordinate.adastra_systems[0].x = Number.NaN;
+  assert.throws(() => validateContent(invalidCoordinate), /x debe ser numérico/);
 });

@@ -1,0 +1,191 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Review git changes",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"status",
+				"--short"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review unstaged diff",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"diff",
+				"--stat"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Diff client",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"diff",
+				"--",
+				"public/shared/controls.js",
+				"public/pad/pad.css",
+				"public/screen/space/labels.js",
+				"public/screen/space/planet-factory.js",
+				"public/screen/space/space-scene.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Diff reducer state",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"diff",
+				"--",
+				"server/game/reducer.js",
+				"server/game/state.js",
+				"server/game/actions.js",
+				"server/game/save.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Reducer diff focused",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"diff",
+				"--unified=35",
+				"--",
+				"server/game/reducer.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Galaxy diff compact",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"diff",
+				"--unified=5",
+				"--",
+				"server/game/galaxy.js",
+				"server/game/locations.js",
+				"server/game/content.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Reducer diff compact",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"diff",
+				"--unified=5",
+				"--",
+				"server/game/reducer.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Read reducer current",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"--no-pager",
+				"show",
+				"HEAD:server/game/reducer.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Read starmap reducer",
+			"type": "shell",
+			"command": "sed",
+			"args": [
+				"-n",
+				"1,240p",
+				"server/game/reducer.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Read starmap reducer 2",
+			"type": "shell",
+			"command": "Get-Content",
+			"args": [
+				"-Path",
+				"C:\\Users\\MarinF\\CodeProjects\\adastra_k\\server\\game\\reducer.js",
+				"-TotalCount",
+				"240"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Reducer lines 1-120",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"Get-Content -Path 'C:\\Users\\MarinF\\CodeProjects\\adastra_k\\server\\game\\reducer.js' | Select-Object -First 120"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Controls current",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"Get-Content -Path 'C:\\Users\\MarinF\\CodeProjects\\adastra_k\\public\\shared\\controls.js'"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Reducer remainder",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"(Get-Content 'C:\\Users\\MarinF\\CodeProjects\\adastra_k\\server\\game\\reducer.js')[120..199]"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Galaxy selected functions",
+			"type": "powershell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"Get-Content 'C:\\Users\\MarinF\\CodeProjects\\adastra_k\\server\\game\\galaxy.js' | Select-String -Pattern 'moveSelection|export function|function' -Context 3,12"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

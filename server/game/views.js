@@ -51,8 +51,9 @@ export function buildPadView(state, content) {
     CHARACTER_SELECT: 'Elige personaje',
     MISSION_SELECT: '¿Qué misión vais a realizar?',
     BRIEFING: 'BIP tiene algo que contaros.',
-    GALAXY_MAP: '¿A qué planeta queréis ir?',
-    PLANET_MAP: 'Elige una ubicación para explorar.',
+    GALAXY_MAP: 'Explora los sistemas con las flechas y selecciona uno.',
+    PLANET_MAP: 'Explora los planetas con las flechas y selecciona uno.',
+    LOCATION_MAP: 'Explora las ubicaciones con las flechas y selecciona una.',
     ROOM_SCENE: 'Preparados para explorar.',
     ROOM_TURN: 'Elige qué hacer en esta sala.',
     ROOM_RESULT: '¡Buen trabajo, equipo!',
@@ -97,41 +98,23 @@ export function buildPadView(state, content) {
     }];
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton('continue', '➡️ Continuar')];
-  } else if (state.stage === 'GALAXY_MAP') {
+  } else if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
+    const system = state.galaxy?.systems.find(entry => entry.id === state.selectedSystemId);
+    const planet = state.galaxy?.planets.find(entry => entry.id === state.selectedPlanetId);
+    const selectDisabled = state.stage === 'GALAXY_MAP'
+      ? !system || system.planets.every(entry => state.visitedPlanets.includes(entry.id))
+      : state.stage === 'PLANET_MAP'
+        ? !planet || (state.visitedPlanets.includes(planet.id) && planet.id !== state.currentPlanetId)
+        : !planet || !state.selectedLocationId || (!state.currentPlanetId && state.fuel < 1);
+    const zoomInDisabled = state.stage === 'LOCATION_MAP' || selectDisabled;
     controls = [{
-      type: 'choice',
-      id: 'planet',
-      options: (state.galaxy?.planets || [])
-        .filter(planet => !planet.decorative)
-        .map(planet => {
-          const biome = content.planets.find(entry => entry.id === planet.biomeId);
-          return {
-            id: planet.id,
-            label: `${planet.emoji} ${planet.name} · ${biome?.name || 'Planeta'}`,
-            selected: planet.id === state.selectedPlanetId
-          };
-        })
-    }, {
-      ...controlButton('launch', '🎯 Seleccionar', 'primary'),
-      position: 'action',
-      disabled: !state.selectedPlanetId || state.fuel < 1 || state.selectedPlanetId === state.currentPlanetId
-    }];
-  } else if (state.stage === 'PLANET_MAP') {
-    const planet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
-    const locations = planet ? getPlanetLocations(state.seed, planet) : [];
-    controls = [{
-      type: 'choice',
-      id: 'location',
-      options: locations.map(location => ({
-        id: location.id,
-        label: location.name,
-        color: location.color,
-        selected: location.id === state.selectedLocationId
-      }))
-    }, {
-      ...controlButton('land', '🛬 Aterrizar'),
-      position: 'action',
-      disabled: !state.selectedLocationId
+      type: 'dpad',
+      id: 'mapNavigation',
+      disabled: {
+        select: selectDisabled,
+        zoomIn: zoomInDisabled,
+        zoomOut: state.stage === 'GALAXY_MAP'
+      }
     }];
   } else if (state.stage === 'ROOM_TURN') {
     const activeSeat = ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3];
@@ -152,7 +135,7 @@ export function buildPadView(state, content) {
     controls = [controlButton('continue', '🔄 Jugar otra vez')];
   }
 
-  if (state.stage !== 'CHARACTER_SELECT' && state.stage !== 'MISSION_SELECT') {
+  if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
     controls = [...controls, controlButton('inventory', '🎒 Mochila', 'secondary')];
   }
 
@@ -169,23 +152,33 @@ export function buildPadView(state, content) {
 
 export function buildScreenView(state, content, padConnected = false) {
   const mission = content.missions.find(entry => entry.id === state.selectedMissionId);
-  const focusedPlanetId = state.stage === 'GALAXY_MAP' ? state.selectedPlanetId : state.currentPlanetId;
+  const mapStages = ['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'];
+  const inRoom = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage);
+  const focusedPlanetId = inRoom ? state.currentPlanetId : state.selectedPlanetId;
   const planet = state.galaxy?.planets.find(entry => entry.id === focusedPlanetId);
-  const inRoom = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage) && planet;
-  const planetLocations = planet ? getPlanetLocations(state.seed, planet) : [];
+  const planetLocations = planet ? getPlanetLocations(planet) : [];
   const selectedLocation = planetLocations.find(location => location.id === state.selectedLocationId) || null;
   const interiorType = ['room', 'hangar', 'building'][Math.floor(state.roomIndex / 2) % 3];
   const locationType = state.roomIndex % 2 === 0 ? 'exterior' : 'interior';
-  const scene = state.stage === 'GALAXY_MAP' || state.stage === 'PLANET_MAP'
+  const scene = mapStages.includes(state.stage)
     ? {
         name: 'space_nav',
         params: {
           galaxy: state.galaxy,
+          navigationLevel: state.stage === 'GALAXY_MAP'
+            ? 'system'
+            : state.stage === 'PLANET_MAP'
+              ? 'planet'
+              : 'location',
+          selectedSystemId: state.stage === 'GALAXY_MAP'
+            ? state.selectedSystemId
+            : state.currentSystemId,
           currentPlanetId: state.currentPlanetId,
           selectedPlanetId: focusedPlanetId,
-          locations: state.stage === 'GALAXY_MAP' || state.stage === 'PLANET_MAP' ? planetLocations : [],
+          selectedLocationId: state.selectedLocationId,
+          locations: state.stage === 'LOCATION_MAP' ? planetLocations : [],
           selectedLocation,
-          focusKey: state.stage === 'GALAXY_MAP' ? state.selectedPlanetId : null,
+          focusKey: `${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
           visitedIds: state.visitedPlanets,
           travel: state.travel
         }
@@ -221,12 +214,11 @@ export function buildScreenView(state, content, padConnected = false) {
     CHARACTER_SELECT: `Elegid vuestros personajes (${state.characters.length}/3).`,
     MISSION_SELECT: 'Escoged una misión para la tripulación.',
     BRIEFING: mission?.briefing || 'La aventura está a punto de comenzar. El texto de introducción se añadirá más adelante.',
-    GALAXY_MAP: state.selectedPlanetId
-      ? 'Planeta seleccionado.'
-      : 'Elegid el próximo planeta en el móvil.',
-    PLANET_MAP: selectedLocation
+    GALAXY_MAP: 'Elegid un sistema en el mando.',
+    PLANET_MAP: 'Elegid un planeta en el mando.',
+    LOCATION_MAP: selectedLocation
       ? `Ubicación seleccionada: ${selectedLocation.name}.`
-      : 'Seleccionad una ubicación en el móvil.',
+      : 'Elegid una ubicación en el mando.',
     ROOM_SCENE: `${planet?.emoji || '🪐'} ${planet?.name || 'Planeta'} · ${roomLabel}`,
     ROOM_TURN: `${roomLabel} · turno de ${activeCharacter?.name || 'la tripulación'}.`,
     ROOM_RESULT: state.lastResult,
@@ -249,7 +241,7 @@ export function buildScreenView(state, content, padConnected = false) {
       stars: state.stars ?? 0,
       cargo: (state.inventory || []).length
     },
-    location: (inRoom || state.stage === 'PLANET_MAP') && planet
+    location: (inRoom || state.stage === 'LOCATION_MAP') && planet
       ? { planet: planet.name, name: selectedLocation?.name || 'Elige ubicación' }
       : null,
     seed: state.galaxy ? state.seed : '',

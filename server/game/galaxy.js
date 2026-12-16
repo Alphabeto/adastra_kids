@@ -1,112 +1,175 @@
-import { createRng, int, pick, shuffle } from '../../shared/rng.js';
+import { createRng } from '../../shared/rng.js';
 
-export const MIN_PLANET_DISTANCE = 7.5;
+export const SYSTEM_NEIGHBORHOOD_SIZE = 20;
 
-function toRoman(value) {
-  const numerals = [
-    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
-    [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
-  ];
-  let remainder = value;
-  let result = '';
-  for (const [amount, numeral] of numerals) {
-    while (remainder >= amount) {
-      result += numeral;
-      remainder -= amount;
-    }
+const BIOME_BY_BODY_TYPE = {
+  planet_frozen: 'hielo',
+  planet_jungle: 'selva',
+  planet_earthlike: 'selva',
+  planet_ocean: 'cuevas_cristal',
+  planet_gas_giant: 'cuevas_cristal',
+  planet_desert: 'desierto_dos_soles',
+  planet_lava: 'desierto_dos_soles',
+  planet_dust: 'desierto_dos_soles',
+  planet_rocky: 'chatarreria',
+  planet_city: 'chatarreria'
+};
+
+const TEXTURE_BY_BODY_TYPE = {
+  planet_frozen: 'Planet_Ice.jpg',
+  planet_jungle: 'Planet_Green512.jpg',
+  planet_earthlike: 'Planet_Earth512.jpg',
+  planet_ocean: 'Planet_Blue512.jpg',
+  planet_gas_giant: 'Planet_Gas.jpg',
+  planet_desert: 'Planet_Mars.jpg',
+  planet_lava: 'Planet_Lava.jpg',
+  planet_dust: 'Planet_Brown.jpg',
+  planet_rocky: 'Planet_Rocky.jpg',
+  planet_city: 'Planet_Chthonian.jpg'
+};
+
+const LOCATION_COLORS = {
+  Orbit: '#8fc7ff',
+  city: '#ffcf73',
+  forest: '#81dfa0',
+  mountain: '#d1b4ff',
+  plain: '#f3e7a1',
+  sea: '#69d9ff'
+};
+
+function sourcePosition(record) {
+  return { x: record.x, y: record.y, z: record.z };
+}
+
+function starColor(value) {
+  const digits = String(value || '').replace(/^(?:0x|ox)/i, '');
+  return /^[\da-f]{1,6}$/i.test(digits) ? `#${digits.padStart(6, '0')}` : '#b9ddff';
+}
+
+export function generateGalaxy(seed, content) {
+  const { adastra_systems: sourceSystems, adastra_bodies: sourceBodies, adastra_locations: sourceLocations, planets: biomes } = content;
+  if (!Array.isArray(sourceSystems) || !Array.isArray(sourceBodies) || !Array.isArray(sourceLocations)) {
+    throw new TypeError('Ad Astra system, body, and location data must be loaded before generating a map.');
   }
-  return result;
-}
+  const locationsByBody = new Map();
+  for (const location of sourceLocations) {
+    const bodyLocations = locationsByBody.get(location.body) || [];
+    bodyLocations.push({
+      id: location.id,
+      bodyId: location.body,
+      name: location.name || `Location ${location.id}`,
+      type: location.type || 'plain',
+      position: sourcePosition(location),
+      color: LOCATION_COLORS[location.type] || '#a8d7ff'
+    });
+    locationsByBody.set(location.body, bodyLocations);
+  }
 
-function uniqueNames(random, entries, count) {
-  if (!entries.length) throw new RangeError('Galaxy name lists must not be empty.');
-  const names = shuffle(random, entries);
-  return Array.from({ length: count }, (_, index) => {
-    const source = names[index % names.length];
-    const entry = typeof source === 'string' ? { name: source } : { ...source };
-    if (index >= names.length) entry.name = `${entry.name} ${toRoman(Math.floor(index / names.length) + 1)}`;
-    return entry;
-  });
-}
+  const bodiesBySystem = new Map();
+  for (const body of sourceBodies) {
+    const biomeId = BIOME_BY_BODY_TYPE[body.type] || 'luna_caramelo';
+    const biome = biomes.find(entry => entry.id === biomeId);
+    if (!biome) throw new RangeError(`No biome palette is available for source body type "${body.type || 'unknown'}".`);
+    const planet = {
+      id: body.id,
+      systemId: body.system,
+      name: body.name || `Body ${body.id}`,
+      type: body.type || null,
+      position: sourcePosition(body),
+      radius: body.radius,
+      biomeId,
+      emoji: biome.emoji,
+      palette: [...biome.palette],
+      texture: TEXTURE_BY_BODY_TYPE[body.type] || 'Planet_Rocky.jpg',
+      locations: locationsByBody.get(body.id) || []
+    };
+    const systemBodies = bodiesBySystem.get(body.system) || [];
+    systemBodies.push(planet);
+    bodiesBySystem.set(body.system, systemBodies);
+  }
 
-function makePosition(index, total, decorative) {
+  const candidates = sourceSystems.filter(system => (bodiesBySystem.get(system.id) || []).length > 0);
+  if (candidates.length < SYSTEM_NEIGHBORHOOD_SIZE) {
+    throw new RangeError(`At least ${SYSTEM_NEIGHBORHOOD_SIZE} systems with bodies are required to build the map.`);
+  }
+  const random = createRng(seed);
+  const homeSystem = candidates[Math.floor(random() * candidates.length)];
+  const neighbors = candidates
+    .filter(system => system.id !== homeSystem.id)
+    .sort((first, second) => {
+      const firstDistance = Math.hypot(
+        first.x - homeSystem.x,
+        first.y - homeSystem.y,
+        first.z - homeSystem.z
+      );
+      const secondDistance = Math.hypot(
+        second.x - homeSystem.x,
+        second.y - homeSystem.y,
+        second.z - homeSystem.z
+      );
+      return firstDistance - secondDistance || first.id - second.id;
+    })
+    .slice(0, SYSTEM_NEIGHBORHOOD_SIZE - 1);
+  const systems = [homeSystem, ...neighbors].map(system => ({
+    id: system.id,
+    name: system.name?.trim() || `System ${system.id}`,
+    position: sourcePosition(system),
+    starColor: starColor(system.star_color),
+    starRadius: system.star_radius,
+    planets: bodiesBySystem.get(system.id)
+  }));
+  const planets = systems.flatMap(system => system.planets);
+
   return {
-    x: (index - (total - 1) / 2) * MIN_PLANET_DISTANCE,
-    y: Math.sin(index * 1.13) * 2.2,
-    z: Math.cos(index * 0.79) * 2.8 - (decorative ? 18 : 0)
+    seed,
+    homeSystemId: homeSystem.id,
+    systems,
+    planets
   };
 }
 
-export function generateGalaxy(seed, names, { planetCount, biomes }) {
-  if (!Number.isInteger(planetCount) || planetCount < 1) {
-    throw new RangeError('planetCount must be a positive integer.');
-  }
-  if (planetCount > biomes.length) {
-    throw new RangeError('planetCount cannot exceed the number of unique biomes.');
-  }
-  const random = createRng(seed);
-  const decorativeCount = int(random, 3, 5);
-  const totalCount = planetCount + decorativeCount;
-  const unusedNames = shuffle(random, names.planetNames).map(entry => typeof entry === 'string' ? { name: entry } : { ...entry });
-  const playableBiomes = shuffle(random, biomes).slice(0, planetCount);
-  const decorativeBiomes = shuffle(random, biomes);
-  const usedNames = new Set();
-  const namedPlanets = [];
-  function takePlanetName(preferredBiome) {
-    let nameIndex = unusedNames.findIndex(entry => entry.biome === preferredBiome);
-    if (nameIndex < 0) nameIndex = unusedNames.findIndex(entry => !entry.biome);
-    if (nameIndex < 0 && unusedNames.length) nameIndex = 0;
-    let entry = nameIndex >= 0
-      ? unusedNames.splice(nameIndex, 1)[0]
-      : names.planetNames[namedPlanets.length % names.planetNames.length];
-    if (typeof entry === 'string') entry = { name: entry };
-    const normalizedName = entry.name.trim().toLocaleLowerCase('es');
-    if (usedNames.has(normalizedName)) {
-      entry.name = `${entry.name} ${toRoman(namedPlanets.length + 1)}`;
-    }
-    usedNames.add(entry.name.trim().toLocaleLowerCase('es'));
-    return entry;
-  }
-  for (const biome of playableBiomes) namedPlanets.push(takePlanetName(biome.id));
-  while (namedPlanets.length < totalCount) namedPlanets.push(takePlanetName(null));
-  const stars = uniqueNames(random, names.starNames, int(random, 1, 3)).map((entry, index) => ({
-    id: `star-${index + 1}`,
-    name: entry.name,
-    color: pick(random, ['#ffe8a3', '#b9ddff', '#ffd0b5']),
-    size: 2 + random() * 1.8,
-    position: {
-      x: (random() - 0.5) * 36,
-      y: 8 + random() * 16,
-      z: (random() - 0.5) * 20
-    }
-  }));
-  const planets = namedPlanets.map((entry, index) => {
-    const decorative = index >= planetCount;
-    const biomeId = decorative
-      ? (entry.biome && biomes.some(biome => biome.id === entry.biome)
-          ? entry.biome
-          : pick(random, decorativeBiomes).id)
-      : playableBiomes[index].id;
-    const biome = biomes.find(item => item.id === biomeId);
-    return {
-      id: `planet-${String(index + 1).padStart(2, '0')}`,
-      name: entry.name,
-      biomeId,
-      emoji: entry.emoji || biome.emoji,
-      seed: int(random, 0, 0xffffffff),
-      position: makePosition(index, totalCount, decorative),
-      radius: 0.85 + random() * 0.7,
-      palette: [...biome.palette],
-      hasRings: random() > 0.72,
-      moons: random() > 0.56 ? [{
-        name: names.moonNames[index % names.moonNames.length],
-        radius: 0.16 + random() * 0.12,
-        orbitRadius: 2 + random() * 0.8,
-        orbitSpeed: 0.08 + random() * 0.12
-      }] : [],
-      visited: false,
-      decorative
-    };
-  });
-  return { seed, stars, planets };
+export function moveSelection(items, currentId, direction, level = 'system') {
+  const directionData = {
+    left: { axis: 'x', sign: -1 },
+    right: { axis: 'x', sign: 1 },
+    up: { axis: level === 'location' ? 'z' : 'y', sign: 1 },
+    down: { axis: level === 'location' ? 'z' : 'y', sign: -1 }
+  }[direction];
+  if (!directionData || !items.length) return currentId;
+
+  const current = items.find(item => item.id === currentId) || items[0];
+  const axis = directionData.axis;
+  const currentPosition = current.position;
+  const candidates = items.filter(item => item.id !== current.id);
+  if (!candidates.length) return current.id;
+  const forward = candidates
+    .map(item => {
+      const position = item.position;
+      const deltaX = position.x - currentPosition.x;
+      const deltaY = position.y - currentPosition.y;
+      const deltaZ = position.z - currentPosition.z;
+      const forwardDistance = (position[axis] - currentPosition[axis]) * directionData.sign;
+      const perpendicularDistance = axis === 'x'
+        ? Math.hypot(deltaY, deltaZ)
+        : axis === 'y'
+          ? Math.hypot(deltaX, deltaZ)
+          : Math.hypot(deltaX, deltaY);
+      return {
+        item,
+        forwardDistance,
+        score: Math.atan2(perpendicularDistance, Math.max(forwardDistance, 1e-9))
+          + Math.hypot(deltaX, deltaY, deltaZ) * 1e-5
+      };
+    })
+    .filter(candidate => candidate.forwardDistance > 0)
+    .sort((first, second) => first.score - second.score);
+  if (forward.length) return forward[0].item.id;
+
+  const reverseDirection = directionData.sign;
+  return candidates
+    .slice()
+    .sort((first, second) => (
+      (first.position[axis] - second.position[axis]) * reverseDirection
+      || first.id - second.id
+    ))[0].id;
 }

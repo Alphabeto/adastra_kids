@@ -87,19 +87,19 @@ io.on('connection', socket => {
   socket.on('screen:debug:regenerate', seed => {
     if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof seed !== 'string' || !seed.trim()) return;
     const length = gameState.length || 'normal';
-    const galaxy = generateGalaxy(seed.trim(), content.galaxyNames, {
-      planetCount: content.config.lengths[length].planets,
-      biomes: content.planets
-    });
+    const galaxy = generateGalaxy(seed.trim(), content);
     gameState = {
       ...gameState,
       stage: 'GALAXY_MAP',
       length,
       seed: seed.trim(),
       galaxy,
+      selectedSystemId: galaxy.homeSystemId,
+      currentSystemId: null,
       selectedPlanetId: null,
       selectedLocationId: null,
       currentPlanetId: null,
+      currentLocationId: null,
       travel: null,
       fuel: content.config.ship.fuel,
       visitedPlanets: [],

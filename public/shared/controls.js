@@ -6,7 +6,47 @@ function renderControl(control, submit) {
   const wrapper = document.createElement('div');
   wrapper.className = 'control';
   if (control.position === 'action') wrapper.classList.add('action-row');
-  if (control.type === 'button' || control.type === 'dice') {
+  if (control.type === 'dpad') {
+    wrapper.classList.add('direction-pad');
+    wrapper.setAttribute('role', 'group');
+    wrapper.setAttribute('aria-label', 'Navegación espacial');
+    const buttons = [
+      [null, 'up', null],
+      ['left', 'select', 'right'],
+      [null, 'down', null]
+    ];
+    const labels = { up: '↑', down: '↓', left: '←', right: '→', select: 'o' };
+    for (const row of buttons) {
+      for (const value of row) {
+        if (!value) {
+          const spacer = document.createElement('span');
+          spacer.setAttribute('aria-hidden', 'true');
+          wrapper.append(spacer);
+          continue;
+        }
+        const button = makeButton(labels[value]);
+        button.classList.add(`nav-${value}`);
+        button.disabled = Boolean(control.disabled?.[value]);
+        button.setAttribute('aria-label', labels[value]);
+        button.addEventListener('click', () => submit(control.id, value));
+        wrapper.append(button);
+      }
+    }
+    const levelControls = document.createElement('div');
+    levelControls.className = 'nav-level-controls';
+    for (const [value, label, ariaLabel] of [
+      ['zoomOut', '-', 'Alejar nivel'],
+      ['zoomIn', '+', 'Acercar nivel']
+    ]) {
+      const button = makeButton(label);
+      button.classList.add(`nav-${value}`);
+      button.disabled = Boolean(control.disabled?.[value]);
+      button.setAttribute('aria-label', ariaLabel);
+      button.addEventListener('click', () => submit(control.id, value));
+      levelControls.append(button);
+    }
+    wrapper.append(levelControls);
+  } else if (control.type === 'button' || control.type === 'dice') {
     const button = makeButton(control.label || (control.type === 'dice' ? '🎲 Tirar dado' : 'Continuar'));
     button.classList.toggle('secondary', control.style === 'secondary');
     button.disabled = Boolean(control.disabled);
