@@ -111,7 +111,7 @@ export function buildPadView(state, content) {
       : state.interaction?.text || 'Resuelve el acertijo.',
     ROOM_DEFENSE: state.interaction?.text || '¡Defendeos!',
     ROOM_TURN: 'Elige qué hacer en esta ubicación.',
-    ROOM_RESULT: state.lastResult || '¡Buen trabajo!',
+    ROOM_RESULT: state.lastResult || 'No has encontrado nada interesante en esta ubicación.',
     MISSION_COMPLETE: '¡Habéis reunido las cinco piezas! La máquina misteriosa se ha ensamblado.',
     ENDING: '¡Aventura completada!'
   }[state.stage];
@@ -187,6 +187,8 @@ export function buildPadView(state, content) {
     controls = [{
       type: 'dpad',
       id: 'mapNavigation',
+      galaxyControls: state.stage === 'GALAXY_MAP',
+      showStarPath: state.stage === 'GALAXY_MAP' && Boolean(state.showStarPath),
       disabled: {
         select: selectDisabled,
         zoomIn: zoomInDisabled,
@@ -314,6 +316,8 @@ export function buildScreenView(state, content, padConnected = false) {
           selectedLocation,
           focusKey: `${state.activePlayerSeat || ''}:${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
           visitedIds: state.visitedPlanets,
+          visitedStars: state.visitedStars || [],
+          showStarPath: state.stage === 'GALAXY_MAP' && Boolean(state.showStarPath),
           exploration: getExplorationProgress(state),
           artifactMarkers: buildArtifactMarkers(state, content),
           travel: state.travel,
@@ -378,7 +382,7 @@ export function buildScreenView(state, content, padConnected = false) {
 
   return {
     stage: state.stage,
-    title: 'Exploradores Estelares',
+    title: 'Ad Astra K',
     narration: stageText,
     activePlayer: activeCharacter ? {
       name: activeCharacter.name,

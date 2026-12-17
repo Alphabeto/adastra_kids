@@ -68,7 +68,8 @@ function withEffectResult(state, effects, content) {
     maxHull: state.maxHull,
     maxHealth: state.maxHealth,
     maxFuel: state.maxFuel,
-    maxTimeUnits: content.config.timeUnits.max,: text => text.replaceAll(
+    maxTimeUnits: content.config.timeUnits.max,
+    narrate: text => text.replaceAll(
       '{player}',
       content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || ''
     )
@@ -226,7 +227,10 @@ function resolveDefense(state, skill, content) {
 }
 
 export function reduce(state, action, content) {
-  const nextState = reduceAction(state, action, content);
+  const baseState = state.showStarPath && action.type !== 'TOGGLE_STAR_PATH'
+    ? { ...state, showStarPath: false }
+    : state;
+  const nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
   return nextState.activePlayerSeat === state.activePlayerSeat
     ? saveActivePlayer(nextState)
@@ -282,6 +286,8 @@ function reduceAction(state, action, content) {
           currentPlanetId: null,
           currentLocationId: null,
           visitedPlanets: [],
+          visitedStars: [],
+          showStarPath: false,
           teamVisitedLocations: [],
           mapNavigation: null,
           collectedArtifacts: [],
@@ -323,6 +329,17 @@ function reduceAction(state, action, content) {
 
     case 'PASS_TURN':
       return passPlayerTurn(state, content.config.timeUnits);
+
+    case 'SELECT_HOME_STAR':
+      if (state.stage !== 'GALAXY_MAP' || !state.galaxy) return state;
+      return { ...state, selectedSystemId: state.galaxy.homeSystemId, mapNavigation: null };
+
+    case 'TOGGLE_STAR_PATH':
+      if (state.stage !== 'GALAXY_MAP' || !state.galaxy) return state;
+      return { ...state, showStarPath: !state.showStarPath, mapNavigation: null };
+
+    case 'DISMISS_STAR_PATH':
+      return state;
 
     case 'LEAVE_LOCATION':
       if (!['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage)
@@ -480,6 +497,7 @@ function reduceAction(state, action, content) {
           currentPlanetId: planet.id,
           currentLocationId: location.id,
           teamVisitedLocations: [...new Set([...getVisitedLocations(state), location.id])],
+          visitedStars: [...new Set([...(state.visitedStars || []), planet.systemId])],
           selectedSystemId: planet.systemId,
           selectedLocationId: location.id,
           fuel: continuingPlanet || previouslyVisited ? state.fuel : state.fuel - 1,

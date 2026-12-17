@@ -42,7 +42,8 @@ function locateEvent(state, keyEvent) {
     selectedPlanetId: planet.id,
     selectedLocationId: keyEvent.locationId,
     currentPlanetId: null,
-    currentLocationId: null
+    currentLocationId: null,
+    timeUnits: 1000
   };
 }
 

@@ -59,7 +59,8 @@ function completeCurrentPlanet(state) {
     }
     if (state.activePlayerSeat !== playerSeat
       || state.characters.find(player => player.seat === playerSeat)?.gameState?.stage === 'ENDING') break;
-    if (state.stage === 'LOCATION_MAP') state = selectMapTarget(state);
+    if (state.stage === 'LOCATION_MAP') state = selectMapTarget({ ...state, timeUnits: 1000 });
+    state = { ...state, timeUnits: 1000 };
     let safety = 0;
     while (state.activePlayerSeat === playerSeat && safety < 20) {
       safety += 1;
@@ -74,6 +75,7 @@ function completeCurrentPlanet(state) {
         break;
       }
     }
+    if (state.activePlayerSeat === playerSeat) state = reduce(state, { type: 'PASS_TURN' }, content);
   }
   return state;
 }
@@ -181,6 +183,7 @@ test('players can navigate to and revisit a previously visited planet', () => {
   assert.equal(dpad.disabled.select, false);
   assert.deepEqual(buildPadView(state, content).resources, {
     timeUnits: 500,
+    maxTimeUnits: 1000,
     fuel: 0,
     stars: 0,
     items: 0,
@@ -319,6 +322,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(buildPadView(state, content).controls.some(control => control.id === 'pass_turn'), true);
   assert.deepEqual(buildPadView(state, content).resources, {
     timeUnits: 500,
+    maxTimeUnits: 1000,
     fuel: content.config.ship.fuel,
     stars: 0,
     items: 0,
@@ -342,7 +346,8 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.stars, 8);
   assert.deepEqual(state.inventory, ['lampara_brillante']);
   assert.deepEqual(buildPadView(state, content).resources, {
-    timeUnits: 500,
+    timeUnits: 737,
+    maxTimeUnits: 1000,
     fuel: content.config.ship.fuel - 2,
     stars: 8,
     items: 1,

@@ -82,7 +82,7 @@ export function applyEffects(state, effects, ctx = {}) {
       case 'timeUnits': {
         const delta = Number(effect.delta);
         if (!Number.isFinite(delta)) throw new Error('timeUnits.delta debe ser numérico.');
-        next.timeUnits = Math.max(0, (next.timeUnits ?? 0) + delta);
+        next.timeUnits = Math.max(0, Math.min(ctx.maxTimeUnits ?? Number.MAX_SAFE_INTEGER, (next.timeUnits ?? 0) + delta));
         break;
       }
       case 'fuel': {

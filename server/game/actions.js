@@ -32,8 +32,15 @@ export function resolvePadAction(state, content, message) {
   if (!control) return null;
 
   if (control.type === 'dpad') {
-    if (!['left', 'right', 'up', 'down', 'select', 'zoomIn', 'zoomOut'].includes(value)) return null;
+    if (value === 'dismissPath' && state.stage === 'GALAXY_MAP' && state.showStarPath) {
+      return { type: 'DISMISS_STAR_PATH' };
+    }
+    const galaxyControl = ['home', 'path'].includes(value) && control.galaxyControls;
+    if (!galaxyControl && !['left', 'right', 'up', 'down', 'select', 'zoomIn', 'zoomOut'].includes(value)) return null;
     if (control.disabled?.[value]) return null;
+    if (value === 'home') return { type: 'SELECT_HOME_STAR' };
+    if (state.showStarPath && value !== 'path') return { type: 'DISMISS_STAR_PATH' };
+    if (value === 'path') return { type: 'TOGGLE_STAR_PATH' };
     if (value === 'select') return { type: 'SELECT_MAP_TARGET' };
     if (value === 'zoomIn' || value === 'zoomOut') {
       return { type: 'NAVIGATE_MAP_LEVEL', direction: value === 'zoomIn' ? 'in' : 'out' };
@@ -48,5 +55,6 @@ export function resolvePadAction(state, content, message) {
 
   if (control.type !== 'button' || value !== true) return null;
   if (control.disabled) return null;
+  if (state.showStarPath) return { type: 'DISMISS_STAR_PATH' };
   return buttonActions[controlId] || inventoryActions[controlId] || null;
 }

@@ -9,6 +9,7 @@ import { createStarfield } from './starfield.js';
 import { createLabels } from './labels.js';
 import { createLocationScene } from './location-scene.js';
 import { getPixelRatio, getStarCount } from './quality.js';
+import { getGalaxyOverview, getOverviewCameraPosition, getStarPathPoints } from './star-path.js';
 
 const SYSTEM_SCALE = 0.18;
 const STAR_VISUAL_RADIUS = 0.2;
@@ -84,6 +85,12 @@ export class SpaceScene {
     this.selectedLocation = null;
     this.landingKey = null;
     this.visitedIds = [];
+    this.showStarPath = false;
+    this.starPathRoot = null;
+    this.starPathKey = null;
+    this.overviewCamera = null;
+    this.overviewStartedAt = 0;
+    this.visitedStars = [];
     this.exploration = EMPTY_EXPLORATION;
     this.artifactMarkers = EMPTY_ARTIFACT_MARKERS;
     this.homeSystemRing = null;
@@ -142,6 +149,7 @@ export class SpaceScene {
     if (galaxyChanged) this.buildGalaxy(params.galaxy);
 
     const previousLevel = this.navigationLevel;
+    const previousStarPath = this.showStarPath;
     const previousSystemId = this.selectedSystemId;
     const previousPlanetId = this.selectedPlanetId;
     const previousLocationId = this.selectedLocationId;
@@ -149,6 +157,7 @@ export class SpaceScene {
     const planetSelectionChanged = previousPlanetId !== params.selectedPlanetId;
     const previousTravelKey = this.travelKey;
     this.navigationLevel = params.navigationLevel || 'system';
+    this.showStarPath = this.navigationLevel === 'system' && Boolean(params.showStarPath);
     const enteringSystemView = !returningToMap
       && !galaxyChanged
       && previousLevel === 'system'
@@ -174,7 +183,7 @@ export class SpaceScene {
     const selectionChanged = previousSystemId !== this.selectedSystemId
       || previousPlanetId !== this.selectedPlanetId
       || previousLocationId !== this.selectedLocationId;
-    if (returningToMap || galaxyChanged || previousLevel !== this.navigationLevel || selectionChanged || travelStarted) {
+    if (returningToMap || galaxyChanged || previousLevel !== this.navigationLevel || selectionChanged || travelStarted || previousStarPath !== this.showStarPath) {
       this.updateSelection({
         focusLocation: returningToMap
           || galaxyChanged
@@ -193,6 +202,23 @@ export class SpaceScene {
         enteringSystemView
       });
     }
+    const previousStarPathKey = this.starPathKey;
+    this.visitedStars = params.visitedStars || [];
+    this.updateStarPath(params.galaxy, this.visitedStars);
+    this.labels?.setSelection(
+      this.navigationLevel,
+      this.selectedSystemId,
+      this.selectedPlanetId,
+      this.selectedLocationId,
+      this.showStarPath ? this.visitedStars : null
+    );
+    if (this.showStarPath && (returningToMap || galaxyChanged || !previousStarPath || previousStarPathKey !== this.starPathKey)) {
+      if (!previousStarPath || returningToMap || galaxyChanged) {
+        this.overviewStartedAt = performance.now() + this.cameraFocusDuration;
+      }
+      this.focusGalaxyOverview();
+    }
+    this.scene.fog.density = this.showStarPath ? 0 : 0.002;
     if (this.homeSystemRing) this.homeSystemRing.visible = this.navigationLevel === 'system';
     if (this.navigationLevel === 'location') {
       this.updateLocationMarkers(this.planetObjects.get(this.selectedPlanetId));
@@ -212,6 +238,7 @@ export class SpaceScene {
     this.planetRoot.visible = false;
     this.selectionHalo.visible = false;
     this.labelsContainer.hidden = true;
+    if (this.starPathRoot) this.starPathRoot.visible = false;
     this.locationRoot.visible = true;
     const key = `${params.seed}:${params.type}:${params.interiorType || ''}`;
     if (key !== this.locationKey) {
@@ -255,6 +282,9 @@ export class SpaceScene {
     this.homeSystemRing = null;
     this.geometrySeed = galaxy.seed;
     this.locationMarkerKey = null;
+    this.starPathKey = null;
+    this.starPathRoot = new THREE.Group();
+    this.starRoot.add(this.starPathRoot);
 
     this.starfield = createStarfield(THREE, galaxy.seed, getStarCount());
     this.starRoot.add(this.starfield.group);
@@ -324,6 +354,46 @@ export class SpaceScene {
       home.add(this.homeSystemRing);
     }
     this.labels = createLabels(this.labelsContainer, galaxy);
+  }
+
+  updateStarPath(galaxy, visitedStars) {
+    if (!this.starPathRoot) return;
+    this.starPathRoot.visible = this.showStarPath;
+    if (!this.showStarPath) return;
+    const key = JSON.stringify(visitedStars);
+    if (key === this.starPathKey) return;
+    this.clearGroup(this.starPathRoot);
+    this.starPathKey = key;
+    const points = getStarPathPoints(galaxy.systems, visitedStars, SYSTEM_SCALE);
+    if (!points.length) return;
+    if (points.length > 1) {
+      this.starPathRoot.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points),
+        new THREE.LineBasicMaterial({ color: 0xf6d67e, depthTest: false, transparent: true, opacity: 0.9 })
+      ));
+    }
+    this.starPathRoot.add(new THREE.Points(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.PointsMaterial({ color: 0xffd77f, size: 9, sizeAttenuation: false, depthTest: false })
+    ));
+  }
+
+  focusGalaxyOverview() {
+    const { center, galaxyCenter, distance, radius } = getGalaxyOverview(
+      this.lastGalaxy.systems, SYSTEM_SCALE, this.camera, this.visitedStars
+    );
+    this.starRoot.updateMatrixWorld(true);
+    center.applyMatrix4(this.starRoot.matrixWorld);
+    galaxyCenter.applyMatrix4(this.starRoot.matrixWorld);
+    this.overviewCamera = { center, galaxyCenter, distance };
+    this.camera.far = Math.max(500, distance + radius * 2 + center.distanceTo(galaxyCenter));
+    this.camera.updateProjectionMatrix();
+    const now = performance.now();
+    const elapsed = Math.max(0, (now - this.overviewStartedAt) / 1000);
+    this.overviewStartedAt = now + this.cameraFocusDuration - elapsed * 1000;
+    this.beginCameraTransition(
+      getOverviewCameraPosition(center, galaxyCenter, distance, elapsed), center, this.cameraFocusDuration
+    );
   }
 
   startHyperspace(duration) {
@@ -456,12 +526,6 @@ export class SpaceScene {
       const position = target.clone().add(new THREE.Vector3(0, 3, STAR_CAMERA_DISTANCE));
       this.beginCameraTransition(position, target, this.cameraFocusDuration);
     }
-    this.labels?.setSelection(
-      this.navigationLevel,
-      this.selectedSystemId,
-      this.selectedPlanetId,
-      this.selectedLocationId
-    );
   }
 
   beginSystemPlanetFocus(star, planet, animateRotation = true) {
@@ -692,7 +756,12 @@ export class SpaceScene {
       );
       this.camera.lookAt(planetPosition);
       this.systemFocusTarget = planetPosition.clone();
-    } else if (this.mode === 'space_nav' && this.navigationLevel === 'system') {
+    } else if (this.mode === 'space_nav' && this.navigationLevel === 'system' && this.showStarPath && this.overviewCamera) {
+      const { center, galaxyCenter, distance } = this.overviewCamera;
+      const orbitElapsed = Math.max(0, (now - this.overviewStartedAt) / 1000);
+      this.camera.position.copy(getOverviewCameraPosition(center, galaxyCenter, distance, orbitElapsed));
+      this.camera.lookAt(center);
+    } else if (this.mode === 'space_nav' && this.navigationLevel === 'system' && !this.showStarPath) {
       const home = this.starObjects.get(this.selectedSystemId);
       if (home) {
         this.camera.position.x = home.position.x + Math.sin(elapsed * 0.035) * 1.2;
@@ -700,7 +769,9 @@ export class SpaceScene {
       }
     }
     if (this.mode === 'space_nav') {
-      const mapRotation = Math.sin(elapsed * 0.025) * 0.02;
+      const mapRotation = this.showStarPath
+        ? this.starRoot.rotation.y
+        : Math.sin(elapsed * 0.025) * 0.02;
       this.starRoot.rotation.y = mapRotation;
       this.planetRoot.rotation.y = this.navigationLevel === 'location'
         ? this.locationMapRotation ?? this.planetRoot.rotation.y
@@ -747,6 +818,7 @@ export class SpaceScene {
     if (!this.container.clientWidth || !this.container.clientHeight) return;
     this.camera.aspect = this.container.clientWidth / this.container.clientHeight;
     this.camera.updateProjectionMatrix();
+    if (this.mode === 'space_nav' && this.showStarPath && this.lastGalaxy) this.focusGalaxyOverview();
     this.renderer.setPixelRatio(getPixelRatio());
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight, false);
   }

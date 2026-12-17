@@ -11,11 +11,15 @@ function renderControl(control, submit) {
     wrapper.setAttribute('role', 'group');
     wrapper.setAttribute('aria-label', 'Navegación espacial');
     const buttons = [
-      [null, 'up', null],
+      [control.galaxyControls ? 'home' : null, 'up', control.galaxyControls ? 'path' : null],
       ['left', 'select', 'right'],
       [null, 'down', null]
     ];
     const labels = { up: '↑', down: '↓', left: '←', right: '→', select: 'o' };
+    const icons = {
+      home: '<path d="M3 11.5 12 4l9 7.5M5.5 10v9h13v-9M10 19v-5h4v5"/>',
+      path: '<circle cx="4.5" cy="17.5" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19.5" cy="15.5" r="2"/><path d="m5.6 15.8 5.3-8.1m2.4-.1 5 6.3"/>'
+    };
     for (const row of buttons) {
       for (const value of row) {
         if (!value) {
@@ -24,10 +28,26 @@ function renderControl(control, submit) {
           wrapper.append(spacer);
           continue;
         }
-        const button = makeButton(labels[value]);
+        const button = makeButton(labels[value] || '');
+        if (icons[value]) {
+          const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          icon.setAttribute('viewBox', '0 0 24 24');
+          icon.setAttribute('width', '30');
+          icon.setAttribute('height', '30');
+          icon.setAttribute('aria-hidden', 'true');
+          icon.setAttribute('fill', 'none');
+          icon.setAttribute('stroke', 'currentColor');
+          icon.setAttribute('stroke-width', '1.6');
+          icon.setAttribute('stroke-linecap', 'round');
+          icon.setAttribute('stroke-linejoin', 'round');
+          icon.innerHTML = icons[value];
+          button.append(icon);
+        }
         button.classList.add(`nav-${value}`);
         button.disabled = Boolean(control.disabled?.[value]);
-        button.setAttribute('aria-label', labels[value]);
+        button.setAttribute('aria-label', value === 'home' ? 'Seleccionar estrella de origen'
+          : value === 'path' ? 'Mostrar recorrido' : labels[value]);
+        if (value === 'path') button.setAttribute('aria-pressed', String(Boolean(control.showStarPath)));
         button.addEventListener('click', () => submit(control.id, value));
         wrapper.append(button);
       }

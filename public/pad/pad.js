@@ -14,6 +14,8 @@ const detailCharacterClass = document.querySelector('#detailCharacterClass');
 const characterFacts = document.querySelector('#characterFacts');
 const controlsContainer = document.querySelector('#controls');
 let showingCharacter = false;
+let socket;
+let showingStarPath = false;
 status.setAttribute('role', 'status');
 status.setAttribute('aria-live', 'polite');
 
@@ -65,9 +67,34 @@ function renderCharacter(character) {
   }
 }
 
+function renderTimeUnits(resources) {
+  const max = resources.maxTimeUnits || 1000;
+  const value = Math.max(0, Math.min(max, resources.timeUnits ?? 0));
+  const meter = document.createElement('div');
+  meter.className = 'tu-meter';
+  meter.setAttribute('role', 'meter');
+  meter.setAttribute('aria-label', 'Unidades de tiempo');
+  meter.setAttribute('aria-valuemin', '0');
+  meter.setAttribute('aria-valuemax', String(max));
+  meter.setAttribute('aria-valuenow', String(value));
+  const label = document.createElement('strong');
+  label.className = 'tu-label';
+  label.textContent = 'TU';
+  const track = document.createElement('div');
+  track.className = 'tu-track';
+  const fill = document.createElement('div');
+  fill.className = 'tu-fill';
+  fill.style.width = `${(value / max) * 100}%`;
+  const amount = document.createElement('span');
+  amount.className = 'tu-value';
+  amount.textContent = `${value} / ${max}`;
+  track.append(fill, amount);
+  meter.append(label, track);
+  return meter;
+}
+
 function renderPlayerResources(resources = {}) {
   const values = [
-    ['TU', resources.timeUnits ?? 0],
     ['Combustible', resources.fuel ?? 0],
     ['Estrellas', resources.stars ?? 0],
     ['Salud', `${resources.health ?? 0}/${resources.maxHealth ?? 0}`],
@@ -75,23 +102,44 @@ function renderPlayerResources(resources = {}) {
     ['Puntos', resources.artifactScore ?? 0],
     ['Objetos', resources.items ?? 0]
   ];
-  playerResources.replaceChildren(...values.map(([label, value]) => {
+  const previous = playerResources.querySelector('.tu-fill');
+  const meter = renderTimeUnits(resources);
+  const fill = meter.querySelector('.tu-fill');
+  const target = fill.style.width;
+  if (previous) fill.style.width = previous.style.width;
+  playerResources.replaceChildren(meter, ...values.map(([label, value]) => {
     const entry = document.createElement('span');
     const name = document.createElement('strong');
     name.textContent = `${label}: `;
     entry.append(name, document.createTextNode(String(value)));
     return entry;
   }));
+  if (previous) requestAnimationFrame(() => { fill.style.width = target; });
 }
 
-characterSummary.addEventListener('click', () => showCharacterDetails(true));
-characterClose.addEventListener('click', () => showCharacterDetails(false));
+function dismissStarPath() {
+  if (showingStarPath) {
+    socket.emit('pad:action', {
+      type: 'control',
+      payload: { controlId: 'mapNavigation', value: 'dismissPath' }
+    });
+  }
+}
+
+characterSummary.addEventListener('click', () => {
+  dismissStarPath();
+  showCharacterDetails(true);
+});
+characterClose.addEventListener('click', () => {
+  dismissStarPath();
+  showCharacterDetails(false);
+});
 
 if (typeof window.io !== 'function') {
   status.textContent = 'No se ha podido cargar la conexión. Abre /pad desde el servidor del juego.';
   console.error('Socket.IO client script was not loaded.');
 } else {
-  const socket = connectSocket();
+  socket = connectSocket();
   let token = localStorage.getItem('padToken');
   if (!token) {
     if (typeof crypto.randomUUID === 'function') {
@@ -130,6 +178,7 @@ if (typeof window.io !== 'function') {
     status.textContent = view.prompt;
     renderPlayerResources(view.resources);
     renderCharacter(view.character);
+    showingStarPath = Boolean(view.controls?.find(control => control.id === 'mapNavigation')?.showStarPath);
     renderControls(controlsContainer, view.controls || [], (controlId, value) => {
       socket.emit('pad:action', {
         type: 'control',

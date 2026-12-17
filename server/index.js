@@ -119,6 +119,8 @@ io.on('connection', socket => {
       completedLocations: [],
       missionProgress: {},
       visitedPlanets: [],
+      visitedStars: [],
+      showStarPath: false,
       teamVisitedLocations: [],
       roomIndex: 0,
       turnIndex: 0,

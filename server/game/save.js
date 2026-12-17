@@ -6,6 +6,30 @@ import { assignKeyEvents } from './encounters.js';
 export { SAVE_SCHEMA_VERSION };
 export const OLD_SAVE_MESSAGE = 'La partida guardada es de una versión anterior. Empezamos una nueva.';
 
+function restoreStarVisits(save) {
+  const planets = save.galaxy?.planets || [];
+  function visits(playerState) {
+    if (Array.isArray(playerState.visitedStars)) return playerState.visitedStars;
+    const visitedPlanets = new Set(playerState.visitedPlanets || []);
+    const visitedLocations = new Set(playerState.completedLocations || []);
+    if (playerState.currentLocationId != null) visitedLocations.add(playerState.currentLocationId);
+    const orderedPlanets = [
+      ...(playerState.visitedPlanets || []).map(id => planets.find(planet => planet.id === id)).filter(Boolean),
+      ...planets.filter(planet => !visitedPlanets.has(planet.id)
+        && planet.locations?.some(location => visitedLocations.has(location.id)))
+    ];
+    return [...new Set(orderedPlanets.map(planet => planet.systemId))];
+  }
+  return {
+    ...save,
+    visitedStars: visits(save),
+    showStarPath: false,
+    characters: (save.characters || []).map(player => player.gameState
+      ? { ...player, gameState: { ...player.gameState, visitedStars: visits(player.gameState) } }
+      : player)
+  };
+}
+
 function migrateSave(save, content) {
   if (![3, 4].includes(save?.schemaVersion)) return null;
   const keyEventAssignments = save.keyEventAssignments?.length
@@ -79,9 +103,9 @@ export function loadSave(filePath, createInitialState, content) {
   if (!existsSync(filePath)) return createInitialState(content);
   try {
     const save = JSON.parse(readFileSync(filePath, 'utf8'));
-    if (save?.schemaVersion === SAVE_SCHEMA_VERSION) return save;
+    if (save?.schemaVersion === SAVE_SCHEMA_VERSION) return restoreStarVisits(save);
     const migrated = migrateSave(save, content);
-    if (migrated) return migrated;
+    if (migrated) return restoreStarVisits(migrated);
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };
   } catch {
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };

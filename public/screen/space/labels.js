@@ -34,10 +34,14 @@ export function createLabels(container, galaxy) {
     }
   }
 
-  function setSelection(level, selectedSystemId, selectedPlanetId, selectedLocationId) {
+  function setSelection(level, selectedSystemId, selectedPlanetId, selectedLocationId, pathStars = null) {
+    const visitedStars = pathStars && new Set(pathStars);
     for (const [id, label] of starLabels) {
-      label.classList.toggle('selected', level === 'system' && id === selectedSystemId);
-      if (level !== 'system' || id !== selectedSystemId) label.hidden = true;
+      const onPath = level === 'system' && Boolean(visitedStars?.has(id));
+      const selected = level === 'system' && !visitedStars && id === selectedSystemId;
+      label.classList.toggle('selected', selected);
+      label.classList.toggle('path-visited', onPath);
+      if (!selected && !onPath) label.hidden = true;
     }
     for (const [id, label] of planetLabels) {
       const selected = level === 'planet' && id === selectedPlanetId;
@@ -53,7 +57,7 @@ export function createLabels(container, galaxy) {
 
   function update(camera, stars, planets, locations, visitedIds, artifactMarkers, exploration, width, height) {
     function place(label, object, verticalOffset, horizontalOffset = 0, localOffset = false) {
-      if (!object || !label.classList.contains('selected')) {
+      if (!object || (!label.classList.contains('selected') && !label.classList.contains('path-visited'))) {
         label.hidden = true;
         return;
       }

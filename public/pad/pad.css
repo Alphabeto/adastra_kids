@@ -8,6 +8,10 @@ header { display: flex; align-items: center; justify-content: space-between; min
 .player-resources { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 10px 12px; border-bottom: 1px solid #54c8e833; background: #0b1728b8; color: #e4edf7; font-size: clamp(14px, 3.4vw, 18px); font-variant-numeric: tabular-nums; }
 .player-resources span { white-space: nowrap; }
 .player-resources strong { color: #7dddf4; font-weight: 700; }
+.tu-meter { display: flex; align-items: center; flex: 1 1 100%; gap: 10px; }
+.tu-track { position: relative; flex: 1; height: 26px; border: 1px solid #4587b7; border-radius: 3px; background: #030E25; box-shadow: inset 0 0 12px #0066a366, 0 0 10px #006cff33; overflow: hidden; }
+.tu-fill { height: 100%; background: linear-gradient(90deg, #095585, #42edf8); box-shadow: 0 0 12px #42edf899; transition: width .6s ease; }
+.tu-value { position: absolute; inset: 0; display: grid; place-items: center; color: #daf8ff; font-size: 15px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 8px #000; }
 #controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-content: center; gap: 12px; padding: 12px; overflow-y: auto; }
 .control { display: contents; }
 button { min-height: 76px; margin: 0; border: 0; border-radius: 6px; padding: 12px; background: #ffb52ee6; color: #171100; font-size: clamp(22px, 4vw, 30px); font-weight: 800; touch-action: manipulation; }
@@ -25,6 +29,8 @@ button .choice-image { width: 56px; height: 56px; margin-right: 10px; border-rad
 .control.direction-pad { display: grid; width: min(100%, 390px); justify-self: center; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(76px, 1fr)); gap: 10px; }
 .direction-pad button { min-width: 0; min-height: 76px; padding: 8px; background: #122044cc; border: 1px solid #4587b7; color: #daf8ff; box-shadow: inset 0 0 18px #0066a333, 0 0 12px #006cff40; }
 .direction-pad button.nav-select { border-color: #f6d67e; background: #3a321bcc; color: #f6d67e; font-size: clamp(14px, 2.8vw, 20px); }
+.direction-pad button svg { width: 30px; height: 30px; vertical-align: middle; }
+.direction-pad button.nav-path[aria-pressed="true"] { border-color: #f6d67e; color: #f6d67e; }
 .direction-pad button:disabled { opacity: .4; }
 .direction-pad button:active { background: #1b4d70cc; }
 .nav-level-controls { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
