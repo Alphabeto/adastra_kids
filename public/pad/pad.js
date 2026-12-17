@@ -70,6 +70,9 @@ function renderPlayerResources(resources = {}) {
     ['TU', resources.timeUnits ?? 0],
     ['Combustible', resources.fuel ?? 0],
     ['Estrellas', resources.stars ?? 0],
+    ['Salud', `${resources.health ?? 0}/${resources.maxHealth ?? 0}`],
+    ['Piezas', `${resources.artifactsFound ?? 0}/${resources.artifactsTotal ?? 0}`],
+    ['Puntos', resources.artifactScore ?? 0],
     ['Objetos', resources.items ?? 0]
   ];
   playerResources.replaceChildren(...values.map(([label, value]) => {

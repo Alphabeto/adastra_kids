@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadContent, validateContent } from '../server/game/content.js';
 import { applyEffects } from '../server/game/effects.js';
+import { generateGalaxy } from '../server/game/galaxy.js';
 import { evaluateCondition } from '../server/game/conditions.js';
 import { createInitialState } from '../server/game/state.js';
 import { reduce } from '../server/game/reducer.js';
@@ -30,6 +31,29 @@ test('effects are immutable and produce serializable state', () => {
   assert.equal(result.state.flags.oscuro, true);
   assert.equal(result.state.missionProgress.fragmentos, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(result.state)), result.state);
+});
+
+test('resource effects clamp health, fuel, TU, and individual score to valid minima', () => {
+  const state = createInitialState(content);
+  const result = applyEffects(state, [
+    { do: 'health', delta: -20 },
+    { do: 'fuel', delta: -20 },
+    { do: 'timeUnits', delta: -800 },
+    { do: 'score', delta: -10 }
+  ]).state;
+  assert.equal(result.health, 0);
+  assert.equal(result.fuel, 0);
+  assert.equal(result.timeUnits, 0);
+  assert.equal(result.artifactScore, 0);
+
+  const restored = applyEffects(state, [
+    { do: 'health', delta: 20 },
+    { do: 'fuel', delta: 20 },
+    { do: 'timeUnits', delta: 20 }
+  ]).state;
+  assert.equal(restored.health, content.config.player.maxHealth);
+  assert.equal(restored.fuel, content.config.ship.maxFuel);
+  assert.equal(restored.timeUnits, 520);
 });
 
 test('invalid effects and conditions throw clear validation errors', () => {
@@ -117,7 +141,7 @@ test('save with another schema version starts a new game with Spanish notice', (
   const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-'));
   const file = path.join(directory, 'game.json');
   const state = createInitialState(content);
-  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 2 });
+  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 3 });
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.match(loaded.saveMessage, /versión anterior/);
@@ -156,5 +180,29 @@ test('version 3 saves migrate the shared travel and ship state to each player', 
   assert.deepEqual(loaded.characters[1].gameState.inventory, ['lampara_brillante']);
   assert.equal(loaded.absoluteDay, 3546);
   assert.equal(loaded.gameDay, 1);
+  rmSync(directory, { recursive: true, force: true });
+});
+
+test('version 4 saves gain stable key-event placements and new player stats', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-v4-'));
+  const file = path.join(directory, 'game.json');
+  const state = {
+    ...createInitialState(content, 'v4-migration'),
+    schemaVersion: 4,
+    stage: 'GALAXY_MAP',
+    galaxy: generateGalaxy('v4-migration', content),
+    characters: [{
+      seat: 'kid1',
+      characterId: 1,
+      gameState: { stage: 'GALAXY_MAP', fuel: 2, inventory: [] }
+    }]
+  };
+  writeSave(file, state);
+  const loaded = loadSave(file, createInitialState, content);
+  assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
+  assert.equal(loaded.keyEventAssignments.length, content.artifacts.length + content.clues.length);
+  assert.equal(loaded.characters[0].gameState.health, content.config.player.health);
+  assert.equal(loaded.characters[0].gameState.maxFuel, content.config.ship.maxFuel);
+  assert.equal(loaded.characters[0].gameState.artifactScore, 0);
   rmSync(directory, { recursive: true, force: true });
 });

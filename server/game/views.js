@@ -13,7 +13,12 @@ function getPlayerResources(state) {
     timeUnits: state.timeUnits ?? 500,
     fuel: state.fuel ?? 0,
     stars: state.stars ?? 0,
-    items: (state.inventory || []).length
+    items: (state.inventory || []).length,
+    health: state.health ?? 0,
+    maxHealth: state.maxHealth ?? 0,
+    artifactScore: state.artifactScore ?? 0,
+    artifactsFound: (state.collectedArtifacts || []).length,
+    artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0
   };
 }
 
@@ -97,8 +102,14 @@ export function buildPadView(state, content) {
     PLANET_MAP: '',
     LOCATION_MAP: '',
     ROOM_SCENE: 'Preparados para explorar esta ubicación.',
+    ROOM_DIALOGUE: state.interaction?.text || 'Hablad con el personaje.',
+    ROOM_RIDDLE: state.lastResult?.startsWith('¡Casi!')
+      ? state.lastResult
+      : state.interaction?.text || 'Resuelve el acertijo.',
+    ROOM_DEFENSE: state.interaction?.text || '¡Defendeos!',
     ROOM_TURN: 'Elige qué hacer en esta ubicación.',
-    ROOM_RESULT: '¡Buen trabajo!',
+    ROOM_RESULT: state.lastResult || '¡Buen trabajo!',
+    MISSION_COMPLETE: '¡Habéis reunido las cinco piezas! La máquina misteriosa se ha ensamblado.',
     ENDING: '¡Aventura completada!'
   }[state.stage];
 
@@ -142,7 +153,9 @@ export function buildPadView(state, content) {
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton(
       'continue',
-      state.stage === 'ROOM_RESULT' ? 'Siguiente jugador' : 'Continuar'
+      state.stage === 'ROOM_RESULT'
+        ? state.interactionQueue?.length ? 'Continuar exploración' : 'Siguiente jugador'
+        : state.stage === 'ROOM_SCENE' ? 'Explorar ubicación' : 'Continuar'
     )];
     if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
       controls.unshift(controlButton('leave_location', 'Salir al mapa', 'secondary'));
@@ -188,12 +201,39 @@ export function buildPadView(state, content) {
       controls,
       resources: getPlayerResources(state)
     };
+  } else if (state.stage === 'ROOM_RIDDLE') {
+    const puzzle = content.puzzles.find(entry => entry.id === state.interaction?.puzzleId);
+    controls = [{
+      type: 'choice',
+      id: 'riddle_answer',
+      options: (puzzle?.data.choices || []).map(answer => ({ id: answer, label: answer }))
+    }];
+  } else if (state.stage === 'ROOM_DEFENSE') {
+    const skillLabels = { agilidad: 'Esquivar', ingenio: 'Usar un invento', labia: 'Despistar' };
+    controls = [{
+      type: 'choice',
+      id: 'defense',
+      options: content.config.encounters.defenseSkills.map(skill => ({
+        id: skill,
+        label: skillLabels[skill] || skill
+      }))
+    }];
+  } else if (state.stage === 'ROOM_DIALOGUE') {
+    controls = [controlButton('continue', 'Continuar')];
+  } else if (state.stage === 'MISSION_COMPLETE') {
+    controls = [controlButton('continue', 'Jugar otra vez')];
   } else if (state.stage === 'ENDING') {
     controls = [controlButton('continue', 'Jugar otra vez')];
   }
 
-  if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
+  if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'].includes(state.stage)) {
     controls = [...controls, controlButton('inventory', 'Mochila', 'secondary')];
+  }
+  if (['ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)) {
+    controls = controls.filter(control => control.id !== 'inventory');
+  }
+  if (state.stage === 'ROOM_RESULT' && state.interactionQueue?.length) {
+    controls = controls.filter(control => control.id !== 'inventory');
   }
 
   return {
@@ -208,7 +248,7 @@ export function buildPadView(state, content) {
 export function buildScreenView(state, content, padConnected = false) {
   const mission = content.missions.find(entry => entry.id === state.selectedMissionId);
   const mapStages = ['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'];
-  const inRoom = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage);
+  const inRoom = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'].includes(state.stage);
   const focusedPlanetId = inRoom ? state.currentPlanetId : state.selectedPlanetId;
   const planet = state.galaxy?.planets.find(entry => entry.id === focusedPlanetId);
   const planetLocations = planet ? getPlanetLocations(planet) : [];
@@ -235,7 +275,11 @@ export function buildScreenView(state, content, padConnected = false) {
           selectedLocation,
           focusKey: `${state.activePlayerSeat || ''}:${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
           visitedIds: state.visitedPlanets,
-          travel: state.travel
+          travel: state.travel,
+          mission: {
+            artifactsFound: (state.collectedArtifacts || []).length,
+            artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0
+          }
         }
       }
     : inRoom
@@ -254,14 +298,18 @@ export function buildScreenView(state, content, padConnected = false) {
             interiorType,
             landingKey: state.travel?.type === 'landing'
               ? `${state.travel.planetId}:${state.travel.locationId}:${state.roomIndex}`
-              : null
+              : null,
+            interaction: state.interaction,
+            lastRoll: state.lastRoll,
+            artifactsFound: (state.collectedArtifacts || []).length,
+            artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0
           }
         }
       : { name: 'none' };
   const activeCharacterEntry = state.characters.find(player => player.seat === state.activePlayerSeat)
     || state.characters.find(player => player.seat === ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]);
   const activeCharacter = content.characters.find(entry => entry.id === activeCharacterEntry?.characterId);
-  const roomLabel = state.stage === 'ROOM_TURN' || state.stage === 'ROOM_RESULT' || state.stage === 'ROOM_SCENE'
+  const roomLabel = inRoom
     ? `Ubicación ${state.roomIndex + 1}`
     : '';
   const stageText = state.saveMessage ? state.saveMessage : {
@@ -276,8 +324,14 @@ export function buildScreenView(state, content, padConnected = false) {
       ? `Ubicación seleccionada: ${selectedLocation.name}.`
       : 'Elegid una ubicación en el mando.',
     ROOM_SCENE: `${planet?.name || 'Planeta'} · ${roomLabel}`,
+    ROOM_DIALOGUE: state.interaction?.text || state.lastResult || 'Un personaje quiere hablar con vosotros.',
+    ROOM_RIDDLE: state.lastResult?.startsWith('¡Casi!')
+      ? state.lastResult
+      : state.interaction?.text || 'Resuelve el acertijo.',
+    ROOM_DEFENSE: state.interaction?.text || '¡Defendeos!',
     ROOM_TURN: `${roomLabel} · turno de ${activeCharacter?.name || 'la tripulación'}.`,
     ROOM_RESULT: state.lastResult,
+    MISSION_COMPLETE: mission?.finale || '¡Habéis completado la misión!',
     ENDING: '¡Fin de la aventura de prueba!'
   }[state.stage];
 
@@ -290,8 +344,41 @@ export function buildScreenView(state, content, padConnected = false) {
       color: activeCharacter.color
     } : null,
     status: {
-      hull: state.hull ?? content.config.ship.hull
+      hull: state.hull ?? content.config.ship.hull,
+      health: state.health ?? content.config.player.health,
+      maxHealth: state.maxHealth ?? content.config.player.maxHealth,
+      artifactScore: state.artifactScore ?? 0
     },
+    missionProgress: {
+      artifactsFound: (state.collectedArtifacts || []).length,
+      artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0,
+      artifactScore: state.artifactScore ?? 0
+    },
+    playerScores: state.characters.map(player => {
+      const character = content.characters.find(entry => entry.id === player.characterId);
+      return {
+        seat: player.seat,
+        name: character?.name || 'Jugador',
+        score: player.seat === state.activePlayerSeat
+          ? state.artifactScore ?? 0
+          : player.gameState?.artifactScore ?? 0
+      };
+    }),
+    encounter: inRoom
+      ? state.stage === 'MISSION_COMPLETE'
+        ? { title: mission?.name || 'Misión completada', text: mission?.finale || '¡Habéis completado la misión!', roll: null }
+        : state.stage === 'ROOM_RESULT'
+          ? { title: state.lastRoll ? 'Defensa' : 'Exploración', text: state.lastResult || '', roll: state.lastRoll }
+        : state.interaction
+          ? {
+              title: state.interaction.title,
+              text: state.stage === 'ROOM_RIDDLE' && state.lastResult?.startsWith('¡Casi!')
+                ? state.lastResult
+                : state.interaction.text,
+              roll: null
+            }
+          : null
+      : null,
     time: {
       absoluteDay: state.absoluteDay ?? 3546,
       gameDay: state.gameDay ?? 1

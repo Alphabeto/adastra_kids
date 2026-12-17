@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5;
 
 const playerStateFields = [
   'stage',
@@ -11,6 +11,7 @@ const playerStateFields = [
   'mapNavigation',
   'travel',
   'fuel',
+  'maxFuel',
   'visitedPlanets',
   'currentPlanetId',
   'inventory',
@@ -25,7 +26,6 @@ const playerStateFields = [
   'completedLocations',
   'clearedPlanets',
   'focusId',
-  'interaction',
   'inventoryOpen',
   'currentLocationId',
   'lockedPlanetId',
@@ -34,7 +34,15 @@ const playerStateFields = [
   'roomIndex',
   'turnIndex',
   'lastResult',
-  'timeUnits'
+  'timeUnits',
+  'health',
+  'maxHealth',
+  'artifactScore',
+  'interactionQueue',
+  'interaction',
+  'encounterCounter',
+  'rollCounter',
+  'lastRoll'
 ];
 
 export function capturePlayerState(state) {
@@ -125,6 +133,7 @@ export function createInitialState(content, seed = randomUUID()) {
     mapNavigation: null,
     travel: null,
     fuel: content?.config.ship.fuel ?? 6,
+    maxFuel: content?.config.ship.maxFuel ?? content?.config.ship.fuel ?? 6,
     timeUnits: 500,
     absoluteDay: 3546,
     gameDay: 1,
@@ -134,9 +143,16 @@ export function createInitialState(content, seed = randomUUID()) {
     cargoSlots: content?.config?.ship?.cargoSlots ?? 6,
     hull: content?.config?.ship?.hull ?? 6,
     maxHull: content?.config?.ship?.hull ?? 6,
+    health: content?.config?.player?.health ?? 4,
+    maxHealth: content?.config?.player?.maxHealth ?? 4,
     stars: 0,
+    artifactScore: 0,
     flags: {},
     missionProgress: {},
+    collectedArtifacts: [],
+    keyEventAssignments: [],
+    resolvedKeyEvents: [],
+    revealedClues: [],
     statuses: {},
     unlockedHotspots: [],
     revealedHotspots: [],
@@ -144,6 +160,10 @@ export function createInitialState(content, seed = randomUUID()) {
     clearedPlanets: [],
     focusId: null,
     interaction: null,
+    interactionQueue: [],
+    encounterCounter: 0,
+    rollCounter: 0,
+    lastRoll: null,
     inventoryOpen: false,
     currentLocationId: null,
     lockedPlanetId: null,

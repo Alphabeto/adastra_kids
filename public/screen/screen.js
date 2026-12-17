@@ -20,10 +20,15 @@ const locationImages = [
 ];
 let director = null;
 let currentView = null;
+let animatedRollId = null;
+let rollTimer = null;
+let rollInterval = null;
 debugPanel.hidden = !debugEnabled;
 
 function showLocationHtml(view) {
-  const isLocationView = ['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(view?.stage)
+  const isLocationView = [
+    'ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'
+  ].includes(view?.stage)
     && Boolean(view.location);
   return isLocationView && (!location3dRequested || !threeEnabled);
 }
@@ -50,6 +55,55 @@ function updateLocationScreen(view) {
   if (imageElement.getAttribute('src') !== locationImage) imageElement.src = locationImage;
   document.querySelector('#locationName').textContent = view.location.name;
   document.querySelector('#locationPlanet').textContent = view.location.planet;
+}
+
+function updateEncounterScreen(view) {
+  const encounter = view.encounter;
+  const panel = document.querySelector('#encounterOverlay');
+  panel.hidden = !encounter;
+  if (!encounter) {
+    clearInterval(rollInterval);
+    clearTimeout(rollTimer);
+    return;
+  }
+
+  document.querySelector('#encounterTitle').textContent = encounter.title || '';
+  document.querySelector('#encounterText').textContent = encounter.text || '';
+  const dial = document.querySelector('#rollDial');
+  const roll = encounter.roll;
+  dial.hidden = !roll;
+  if (!roll) {
+    clearInterval(rollInterval);
+    clearTimeout(rollTimer);
+    return;
+  }
+
+  const number = document.querySelector('#rollNumber');
+  const details = document.querySelector('#rollDetails');
+  const rollId = `${view.activePlayer?.name || ''}:${roll.id}`;
+  if (animatedRollId !== rollId) {
+    animatedRollId = rollId;
+    clearTimeout(rollTimer);
+    clearInterval(rollInterval);
+    dial.classList.remove('spinning');
+    number.textContent = String(Math.floor(Math.random() * roll.sides) + 1);
+    details.textContent = 'Girando…';
+    void dial.offsetWidth;
+    dial.classList.add('spinning');
+    rollInterval = setInterval(() => {
+      number.textContent = String(Math.floor(Math.random() * roll.sides) + 1);
+    }, 90);
+    rollTimer = setTimeout(() => {
+      clearInterval(rollInterval);
+      dial.classList.remove('spinning');
+      number.textContent = String(roll.roll);
+      details.textContent = `${roll.roll} + ${roll.modifier} = ${roll.total} · objetivo ${roll.target} · ${roll.success ? '¡Éxito!' : '¡Fallido!'}`;
+    }, 1400);
+    return;
+  }
+  if (dial.classList.contains('spinning')) return;
+  number.textContent = String(roll.roll);
+  details.textContent = `${roll.roll} + ${roll.modifier} = ${roll.total} · objetivo ${roll.target} · ${roll.success ? '¡Éxito!' : '¡Fallido!'}`;
 }
 
 document.querySelector('#startButton').addEventListener('click', () => overlay.classList.add('hidden'));
@@ -122,6 +176,8 @@ socket.on('screen:view', view => {
   document.querySelector('#gameTitle').textContent = view.title;
   document.querySelector('#narration').textContent = view.narration;
   document.querySelector('#hull').textContent = view.status.hull;
+  document.querySelector('#health').textContent = `${view.status.health}/${view.status.maxHealth}`;
+  document.querySelector('#artifactScore').textContent = view.status.artifactScore;
   document.querySelector('#absoluteDay').textContent = view.time.absoluteDay;
   document.querySelector('#gameDay').textContent = view.time.gameDay;
   document.querySelector('#turnBanner').textContent = view.activePlayer
@@ -131,10 +187,17 @@ socket.on('screen:view', view => {
   document.querySelector('#progress').textContent = view.location
     ? `${view.location.planet} · ${view.location.name}`
     : '';
+  document.querySelector('#artifactProgress').textContent = `Piezas: ${view.missionProgress.artifactsFound}/${view.missionProgress.artifactsTotal}`;
+  document.querySelector('#teamScores').replaceChildren(...view.playerScores.map(player => {
+    const score = document.createElement('span');
+    score.textContent = `${player.name}: ${player.score}`;
+    return score;
+  }));
   document.querySelector('#seedCode').textContent = view.seed ? `Semilla ${view.seed}` : '';
   padStatus.textContent = view.padConnected ? 'Mando conectado' : 'Esperando al mando';
   connectionIndicator.classList.toggle('connected', view.padConnected);
   updateDirector(view);
+  updateEncounterScreen(view);
 });
 socket.on('debug:view', ({ state, padView }) => {
   document.querySelector('#debugState').textContent = JSON.stringify(state, null, 2);

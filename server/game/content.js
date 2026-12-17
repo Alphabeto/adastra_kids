@@ -17,6 +17,8 @@ const contentFiles = [
   'npcs',
   'events',
   'puzzles',
+  'artifacts',
+  'clues',
   'config',
   'adastra_systems',
   'adastra_bodies',
@@ -69,7 +71,7 @@ function assertStringArray(value, label) {
 export function validateContent(content) {
   const collectionFields = [
     'characters', 'classes', 'missions', 'planets', 'rooms', 'items',
-    'creatures', 'npcs', 'events', 'puzzles'
+    'creatures', 'npcs', 'events', 'puzzles', 'artifacts', 'clues'
   ];
   assertFields(content, [...collectionFields, 'config', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
@@ -86,16 +88,33 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['lengths', 'ship', 'skillBonus', 'dice'], 'config.json');
+  assertFields(config, ['lengths', 'ship', 'player', 'encounters', 'skillBonus', 'dice'], 'config.json');
   assertFields(config.lengths, ['corta', 'normal', 'larga'], 'config.json.lengths');
   for (const [lengthId, length] of Object.entries(config.lengths)) {
     assertFields(length, ['rooms'], `config.json.lengths.${lengthId}`);
     assert(Number.isInteger(length.rooms) && length.rooms > 0, `config.json.lengths.${lengthId}.rooms debe ser un entero positivo.`);
   }
-  assertFields(config.ship, ['hull', 'fuel', 'cargoSlots'], 'config.json.ship');
+  assertFields(config.ship, ['hull', 'fuel', 'maxFuel', 'cargoSlots'], 'config.json.ship');
   for (const [key, value] of Object.entries(config.ship)) {
     assert(Number.isInteger(value) && value >= 0, `config.json.ship.${key} debe ser un entero no negativo.`);
   }
+  assertFields(config.player, ['health', 'maxHealth'], 'config.json.player');
+  assert(Number.isInteger(config.player.health) && config.player.health >= 0, 'config.json.player.health debe ser un entero no negativo.');
+  assert(Number.isInteger(config.player.maxHealth) && config.player.maxHealth > 0, 'config.json.player.maxHealth debe ser un entero positivo.');
+  assert(config.player.health <= config.player.maxHealth, 'config.json.player.health no puede superar maxHealth.');
+  assert(config.ship.fuel <= config.ship.maxFuel, 'config.json.ship.fuel no puede superar maxFuel.');
+  assertFields(config.encounters, [
+    'diceSides', 'defenseTarget', 'defenseSkills', 'bonusModifier', 'successEffects', 'failureEffects'
+  ], 'config.json.encounters');
+  assertPositiveInteger(config.encounters.diceSides, 'config.json.encounters.diceSides');
+  assertPositiveInteger(config.encounters.defenseTarget, 'config.json.encounters.defenseTarget');
+  assert(Array.isArray(config.encounters.defenseSkills), 'config.json.encounters.defenseSkills debe ser una lista.');
+  config.encounters.defenseSkills.forEach((skill, index) => {
+    assert(skills.has(skill), `config.json.encounters.defenseSkills[${index}] no es válida.`);
+  });
+  assert(Number.isInteger(config.encounters.bonusModifier), 'config.json.encounters.bonusModifier debe ser un entero.');
+  validateEffectList(config.encounters.successEffects, 'config.json.encounters.successEffects');
+  validateEffectList(config.encounters.failureEffects, 'config.json.encounters.failureEffects');
   assert(Number.isInteger(config.skillBonus), 'config.json.skillBonus debe ser un entero.');
   assertString(config.dice, 'config.json.dice');
 
@@ -214,6 +233,11 @@ export function validateContent(content) {
       assertFields(entry, ['name', 'emoji', 'description', 'dialogue'], label);
       for (const key of ['name', 'emoji', 'description']) assertString(entry[key], `${label}.${key}`);
       assert(Array.isArray(entry.dialogue), `${label}.dialogue debe ser una lista.`);
+      assert(entry.dialogue.every(line => typeof line === 'string'), `${label}.dialogue debe contener textos.`);
+      if (field === 'npcs' && entry.kind !== undefined) {
+        assert(['friend', 'foe'].includes(entry.kind), `${label}.kind debe ser "friend" o "foe".`);
+        if (entry.kind === 'foe') assertString(entry.defenseText, `${label}.defenseText`);
+      }
     }
   }
 
@@ -222,12 +246,50 @@ export function validateContent(content) {
     assertFields(mission, ['name', 'emoji', 'objectiveText', 'briefing', 'progressLabel', 'finale'], label);
     for (const key of ['name', 'emoji', 'objectiveText', 'briefing', 'progressLabel', 'finale']) assertString(mission[key], `${label}.${key}`);
   }
+  for (const [index, artifact] of content.artifacts.entries()) {
+    const label = `artifacts.json[${index}]`;
+    assertFields(artifact, ['name', 'emoji', 'description', 'score'], label);
+    for (const field of ['name', 'emoji', 'description']) assertString(artifact[field], `${label}.${field}`);
+    assert(Number.isInteger(artifact.score) && artifact.score >= 0, `${label}.score debe ser un entero no negativo.`);
+  }
+  assert(content.artifacts.length === 5, 'artifacts.json debe contener exactamente cinco piezas.');
+  for (const [index, clue] of content.clues.entries()) {
+    const label = `clues.json[${index}]`;
+    assertFields(clue, ['npcId', 'artifactId', 'dialogue', 'text', 'riddleId'], label);
+    assert(idsByCollection.npcs.has(clue.npcId), `${label} hace referencia al NPC desconocido "${clue.npcId}".`);
+    assert(content.npcs.find(entry => entry.id === clue.npcId)?.kind === 'friend', `${label}.npcId debe ser un personaje amistoso.`);
+    assert(idsByCollection.artifacts.has(clue.artifactId), `${label} hace referencia a la pieza desconocida "${clue.artifactId}".`);
+    for (const field of ['dialogue', 'text']) assertString(clue[field], `${label}.${field}`);
+    if (clue.riddleId !== null) assert(idsByCollection.puzzles.has(clue.riddleId), `${label} hace referencia al acertijo desconocido "${clue.riddleId}".`);
+  }
+  for (const [index, puzzle] of content.puzzles.entries()) {
+    const label = `puzzles.json[${index}]`;
+    assertFields(puzzle, ['type', 'difficulty', 'data'], label);
+    assertString(puzzle.type, `${label}.type`);
+    assertFields(puzzle, ['data'], label);
+    if (puzzle.type === 'riddle') {
+      assertFields(puzzle.data, ['question', 'choices', 'answer', 'hint'], `${label}.data`);
+      for (const field of ['question', 'answer', 'hint']) assertString(puzzle.data[field], `${label}.data.${field}`);
+      assert(Array.isArray(puzzle.data.choices) && puzzle.data.choices.length >= 2, `${label}.data.choices debe contener al menos dos opciones.`);
+      assert(puzzle.data.choices.every(choice => typeof choice === 'string'), `${label}.data.choices debe contener texto.`);
+      assert(puzzle.data.choices.includes(puzzle.data.answer), `${label}.data.answer debe coincidir con una opción.`);
+    }
+  }
   for (const [index, event] of content.events.entries()) {
     const label = `events.json[${index}]`;
-    assertFields(event, ['name', 'emoji', 'description', 'effect'], label);
-    for (const key of ['name', 'emoji', 'description']) assertString(event[key], `${label}.${key}`);
-    assertFields(event.effect, [], `${label}.effect`);
+    assertFields(event, ['name', 'emoji', 'type', 'weight'], label);
+    for (const key of ['name', 'emoji']) assertString(event[key], `${label}.${key}`);
+    assert(['event', 'npc'].includes(event.type), `${label}.type debe ser "event" o "npc".`);
+    assert(Number.isInteger(event.weight) && event.weight > 0, `${label}.weight debe ser un entero positivo.`);
+    if (event.type === 'event') {
+      assertFields(event, ['description', 'effects'], label);
+      assertString(event.description, `${label}.description`);
+      validateEffectList(event.effects, `${label}.effects`);
+    } else {
+      assert(idsByCollection.npcs.has(event.npcId), `${label} hace referencia al NPC desconocido "${event.npcId}".`);
+    }
   }
+  assert(content.events.length > 0, 'events.json debe contener al menos un encuentro.');
 
   for (const item of content.items) {
     if (item.effects && Array.isArray(item.effects)) validateEffectList(item.effects, `items.json:${item.id}.effects`);

@@ -17,7 +17,7 @@ function startMap(seed = 'test-map-seed') {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'rescue' },
+    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return state;
@@ -52,18 +52,27 @@ function completeCurrentPlanet(state) {
   const playerSeat = state.activePlayerSeat;
   const rooms = content.config.lengths[state.length].rooms;
   for (let index = 0; index < rooms; index += 1) {
-    while (state.activePlayerSeat !== playerSeat) {
+    let turns = 0;
+    while (state.activePlayerSeat !== playerSeat && turns < state.characters.length * 2) {
+      turns += 1;
       state = passTurn(state);
     }
+    if (state.activePlayerSeat !== playerSeat
+      || state.characters.find(player => player.seat === playerSeat)?.gameState?.stage === 'ENDING') break;
     if (state.stage === 'LOCATION_MAP') state = selectMapTarget(state);
-    if (state.stage === 'ROOM_SCENE') {
-      state = reduce(state, { type: 'CONTINUE' }, content);
-    }
-    if (state.stage === 'ROOM_TURN') {
-      state = reduce(state, { type: 'ROOM_ACTION', skill: 'ingenio' }, content);
-    }
-    if (state.stage === 'ROOM_RESULT') {
-      state = reduce(state, { type: 'CONTINUE' }, content);
+    let safety = 0;
+    while (state.activePlayerSeat === playerSeat && safety < 20) {
+      safety += 1;
+      if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_DIALOGUE' || state.stage === 'ROOM_RESULT') {
+        state = reduce(state, { type: 'CONTINUE' }, content);
+      } else if (state.stage === 'ROOM_RIDDLE') {
+        const puzzle = content.puzzles.find(entry => entry.id === state.interaction.puzzleId);
+        state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content);
+      } else if (state.stage === 'ROOM_DEFENSE') {
+        state = reduce(state, { type: 'RESOLVE_DEFENSE', skill: 'agilidad' }, content);
+      } else {
+        break;
+      }
     }
   }
   return state;
@@ -174,7 +183,12 @@ test('players can navigate to and revisit a previously visited planet', () => {
     timeUnits: 500,
     fuel: 0,
     stars: 0,
-    items: 0
+    items: 0,
+    health: 4,
+    maxHealth: 4,
+    artifactScore: 0,
+    artifactsFound: 0,
+    artifactsTotal: 5
   });
 
   state = changeMapLevel(state, 'zoomIn');
@@ -307,7 +321,12 @@ test('players keep independent map, ship, and inventory state while mission prog
     timeUnits: 500,
     fuel: content.config.ship.fuel,
     stars: 0,
-    items: 0
+    items: 0,
+    health: 4,
+    maxHealth: 4,
+    artifactScore: 0,
+    artifactsFound: 0,
+    artifactsTotal: 5
   });
   const secondPlayerScreen = buildScreenView(state, content);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'fuel'), false);
@@ -326,7 +345,12 @@ test('players keep independent map, ship, and inventory state while mission prog
     timeUnits: 500,
     fuel: content.config.ship.fuel - 2,
     stars: 8,
-    items: 1
+    items: 1,
+    health: 4,
+    maxHealth: 4,
+    artifactScore: 0,
+    artifactsFound: 0,
+    artifactsTotal: 5
   });
   assert.equal(state.absoluteDay, 3561);
   assert.equal(state.gameDay, 16);

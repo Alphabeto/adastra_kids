@@ -1,47 +1,11 @@
 [
   {
-    "id": "treasure_hunt",
-    "name": "Búsqueda del tesoro",
-    "emoji": "💎",
-    "objectiveText": "",
-    "briefing": "",
-    "progressLabel": "",
-    "finale": ""
-  },
-  {
-    "id": "rescue",
-    "name": "Misión de rescate",
-    "emoji": "🛟",
-    "objectiveText": "",
-    "briefing": "",
-    "progressLabel": "",
-    "finale": ""
-  },
-  {
-    "id": "delivery",
-    "name": "Entrega especial",
-    "emoji": "📦",
-    "objectiveText": "",
-    "briefing": "",
-    "progressLabel": "",
-    "finale": ""
-  },
-  {
-    "id": "ship_repair",
-    "name": "Reparación de la nave",
-    "emoji": "🛠️",
-    "objectiveText": "",
-    "briefing": "",
-    "progressLabel": "",
-    "finale": ""
-  },
-  {
-    "id": "thief_mystery",
-    "name": "El misterio del ladrón",
-    "emoji": "🕵️",
-    "objectiveText": "",
-    "briefing": "",
-    "progressLabel": "",
-    "finale": ""
+    "id": "maquina_misteriosa",
+    "name": "La máquina misteriosa",
+    "emoji": "⚙️",
+    "objectiveText": "Encontrad las cinco piezas y descubrid qué puede hacer la máquina.",
+    "briefing": "¡Tripulación, tenemos una misión! Cinco piezas misteriosas están escondidas por la galaxia. Explorad los planetas, hablad con sus habitantes y reunidlas para montar la máquina.",
+    "progressLabel": "Piezas encontradas",
+    "finale": "¡Lo habéis conseguido! Las cinco piezas se unen y la máquina misteriosa se enciende. ¡La galaxia está llena de nuevas posibilidades!"
   }
 ]

@@ -15,7 +15,9 @@ const choiceActions = {
   length: (value) => ({ type: 'SET_LENGTH', length: value }),
   character: (value) => ({ type: 'SELECT_CHARACTER', characterId: value }),
   mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
-  drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value })
+  drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value }),
+  riddle_answer: (value) => ({ type: 'RESOLVE_RIDDLE', answer: value }),
+  defense: (value) => ({ type: 'RESOLVE_DEFENSE', skill: value })
 };
 
 const inventoryActions = {

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "nucleo_azul",
+    "name": "Núcleo azul",
+    "emoji": "🔷",
+    "description": "Un cristal que late con luz propia.",
+    "score": 10
+  },
+  {
+    "id": "engranaje_lunar",
+    "name": "Engranaje lunar",
+    "emoji": "⚙️",
+    "description": "Una rueda dentada hecha de metal plateado.",
+    "score": 10
+  },
+  {
+    "id": "lente_estelar",
+    "name": "Lente estelar",
+    "emoji": "🔭",
+    "description": "Una lente que guarda un cielo diminuto.",
+    "score": 10
+  },
+  {
+    "id": "pluma_cometa",
+    "name": "Pluma de cometa",
+    "emoji": "☄️",
+    "description": "Una pieza ligera que brilla como una cola de cometa.",
+    "score": 10
+  },
+  {
+    "id": "brujula_cosmica",
+    "name": "Brújula cósmica",
+    "emoji": "🧭",
+    "description": "Una aguja que señala algo más allá de las estrellas.",
+    "score": 10
+  }
+]

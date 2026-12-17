@@ -5,11 +5,12 @@ import express from 'express';
 import { Server as SocketServer } from 'socket.io';
 import { port, getLocalIp } from './config.js';
 import { loadContent } from './game/content.js';
-import { createInitialState } from './game/state.js';
+import { activatePlayer, createInitialState, initializePlayers } from './game/state.js';
 import { reduce } from './game/reducer.js';
 import { buildPadView, buildScreenView } from './game/views.js';
 import { resolvePadAction } from './game/actions.js';
 import { generateGalaxy } from './game/galaxy.js';
+import { assignKeyEvents } from './game/encounters.js';
 import { loadSave, writeSave } from './game/save.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,6 +96,10 @@ io.on('connection', socket => {
       length,
       seed: seed.trim(),
       galaxy,
+      keyEventAssignments: assignKeyEvents(seed.trim(), galaxy, content),
+      collectedArtifacts: [],
+      resolvedKeyEvents: [],
+      revealedClues: [],
       selectedSystemId: galaxy.homeSystemId,
       currentSystemId: null,
       selectedPlanetId: null,
@@ -103,6 +108,16 @@ io.on('connection', socket => {
       currentLocationId: null,
       travel: null,
       fuel: content.config.ship.fuel,
+      health: content.config.player.health,
+      maxHealth: content.config.player.maxHealth,
+      artifactScore: 0,
+      interaction: null,
+      interactionQueue: [],
+      encounterCounter: 0,
+      rollCounter: 0,
+      lastRoll: null,
+      completedLocations: [],
+      missionProgress: {},
       visitedPlanets: [],
       roomIndex: 0,
       turnIndex: 0,

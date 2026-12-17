@@ -1,7 +1,88 @@
 [
-  { "id": "meteoritos", "name": "Lluvia de meteoritos", "emoji": "☄️", "description": "", "effect": {} },
-  { "id": "piratas", "name": "Piratas espaciales", "emoji": "🏴‍☠️", "description": "", "effect": {} },
-  { "id": "gremlin", "name": "Gremlin", "emoji": "👹", "description": "", "effect": {} },
-  { "id": "senal_misteriosa", "name": "Señal misteriosa", "emoji": "📡", "description": "", "effect": {} },
-  { "id": "nave_amiga", "name": "Nave amiga", "emoji": "🛸", "description": "", "effect": {} }
+  {
+    "id": "meteoritos",
+    "name": "Lluvia de meteoritos",
+    "emoji": "☄️",
+    "type": "event",
+    "weight": 3,
+    "description": "¡Una roca os roza durante la lluvia de meteoritos! Perdéis 1 de salud.",
+    "effects": [{ "do": "health", "delta": -1 }]
+  },
+  {
+    "id": "averia_motor",
+    "name": "Avería del motor",
+    "emoji": "🔧",
+    "type": "event",
+    "weight": 1,
+    "description": "Una pieza suelta hace que perdáis 1 de combustible.",
+    "effects": [{ "do": "fuel", "delta": -1 }]
+  },
+  {
+    "id": "desvio_espacial",
+    "name": "Desvío espacial",
+    "emoji": "🌀",
+    "type": "event",
+    "weight": 1,
+    "description": "Un desvío inesperado os cuesta 20 TU.",
+    "effects": [{ "do": "timeUnits", "delta": -20 }]
+  },
+  {
+    "id": "senal_misteriosa",
+    "name": "Señal misteriosa",
+    "emoji": "📡",
+    "type": "event",
+    "weight": 2,
+    "description": "¡Una señal amistosa os envía suministros! Ganáis 1 de combustible.",
+    "effects": [{ "do": "fuel", "delta": 1 }]
+  },
+  {
+    "id": "refugio_calido",
+    "name": "Refugio cálido",
+    "emoji": "✨",
+    "type": "event",
+    "weight": 2,
+    "description": "Encontráis un refugio y recuperáis 1 de salud.",
+    "effects": [{ "do": "health", "delta": 1 }]
+  },
+  {
+    "id": "zona_tranquila",
+    "name": "Zona tranquila",
+    "emoji": "🌙",
+    "type": "event",
+    "weight": 1,
+    "description": "La zona está tranquila. Recuperáis 20 TU.",
+    "effects": [{ "do": "timeUnits", "delta": 20 }]
+  },
+  {
+    "id": "luma_aparece",
+    "name": "Luma aparece",
+    "emoji": "👩‍🚀",
+    "type": "npc",
+    "npcId": "luma",
+    "weight": 2
+  },
+  {
+    "id": "tiko_aparece",
+    "name": "Tiko aparece",
+    "emoji": "👾",
+    "type": "npc",
+    "npcId": "tiko",
+    "weight": 2
+  },
+  {
+    "id": "zorak_aparece",
+    "name": "Zorak ataca",
+    "emoji": "🛸",
+    "type": "npc",
+    "npcId": "zorak",
+    "weight": 1
+  },
+  {
+    "id": "gremlin_aparece",
+    "name": "Gremlin travieso",
+    "emoji": "👹",
+    "type": "npc",
+    "npcId": "gremlin",
+    "weight": 1
+  }
 ]

@@ -1,6 +1,7 @@
 import { generateGalaxy, moveSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
+import { assignKeyEvents, createVisitQueue, rollDefense } from './encounters.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer } from './state.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
@@ -10,17 +11,37 @@ function finishPlayerLocation(state, content) {
   const roomIndex = state.roomIndex + 1;
   const roomsPerPlanet = content.config.lengths[state.length]?.rooms ?? 1;
   const currentPlanet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
-  if (roomIndex < roomsPerPlanet && currentPlanet) {
-    const nextLocation = getPlanetLocations(currentPlanet)[0];
+  const completedLocations = state.currentLocationId
+    ? [...new Set([...(state.completedLocations || []), state.currentLocationId])]
+    : state.completedLocations || [];
+  if ((state.collectedArtifacts || []).length === content.artifacts.length) {
     return {
       ...state,
-      stage: 'LOCATION_MAP',
+      stage: 'MISSION_COMPLETE',
       roomIndex,
-      selectedLocationId: nextLocation?.id || null,
-      travel: null
+      completedLocations,
+      interaction: null,
+      interactionQueue: []
     };
   }
   if (state.fuel < 1) return { ...state, stage: 'ENDING', roomIndex };
+  if (roomIndex < roomsPerPlanet && currentPlanet) {
+    const locations = getPlanetLocations(currentPlanet);
+    const nextLocation = locations.find(location => !completedLocations.includes(location.id))
+      || locations[roomIndex % locations.length];
+    if (nextLocation) {
+      return {
+        ...state,
+        stage: 'LOCATION_MAP',
+        roomIndex,
+        selectedLocationId: nextLocation.id,
+        completedLocations,
+        travel: null,
+        interaction: null,
+        interactionQueue: []
+      };
+    }
+  }
   return {
     ...state,
     stage: 'GALAXY_MAP',
@@ -32,7 +53,167 @@ function finishPlayerLocation(state, content) {
     currentPlanetId: null,
     currentLocationId: null,
     travel: null,
-    mapNavigation: null
+    mapNavigation: null,
+    interaction: null,
+    completedLocations,
+    interactionQueue: []
+  };
+}
+
+function withEffectResult(state, effects, content) {
+  const result = applyEffects(state, effects, {
+    cargoSlots: state.cargoSlots,
+    maxHull: state.maxHull,
+    maxHealth: state.maxHealth,
+    maxFuel: state.maxFuel,
+    narrate: text => text.replaceAll(
+      '{player}',
+      content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || ''
+    )
+  });
+  return {
+    ...result.state,
+    fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx }))
+  };
+}
+
+function clueResult(state, keyEvent, content) {
+  const clue = content.clues.find(entry => `clue:${entry.id}` === keyEvent.id);
+  const placement = state.keyEventAssignments.find(entry => (
+    entry.type === 'artifact' && entry.contentId === clue?.artifactId
+  ));
+  const planet = state.galaxy?.planets.find(entry => entry.id === placement?.planetId);
+  const location = planet?.locations.find(entry => entry.id === placement?.locationId);
+  const destination = location && planet
+    ? ` La pieza está en ${location.name}, en ${planet.name}.`
+    : '';
+  return {
+    ...state,
+    resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id],
+    revealedClues: state.revealedClues.includes(clue.id)
+      ? state.revealedClues
+      : [...state.revealedClues, clue.id],
+    lastResult: `${clue.text}${destination}`
+  };
+}
+
+function beginNextInteraction(state, content) {
+  if (!state.interactionQueue.length) {
+    return { ...state, stage: 'ROOM_RESULT', interaction: null };
+  }
+  const [next, ...interactionQueue] = state.interactionQueue;
+  const base = { ...state, interactionQueue, interaction: null, lastRoll: null };
+  if (next.type === 'key') {
+    const keyEvent = state.keyEventAssignments.find(entry => entry.id === next.keyEventId);
+    if (!keyEvent || state.resolvedKeyEvents.includes(keyEvent.id)) {
+      return beginNextInteraction(base, content);
+    }
+    if (keyEvent.type === 'artifact') {
+      const artifact = content.artifacts.find(entry => entry.id === keyEvent.contentId);
+      if (!artifact || state.collectedArtifacts.includes(artifact.id)) {
+        return beginNextInteraction({
+          ...base,
+          resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id]
+        }, content);
+      }
+      return {
+        ...base,
+        stage: 'ROOM_RESULT',
+        resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id],
+        collectedArtifacts: [...state.collectedArtifacts, artifact.id],
+        artifactScore: (state.artifactScore || 0) + artifact.score,
+        lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} +${artifact.score} puntos para ${content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || 'quien la encuentra'}.`
+      };
+    }
+    const clue = content.clues.find(entry => entry.id === keyEvent.contentId);
+    if (!clue) return beginNextInteraction(base, content);
+    const npc = content.npcs.find(entry => entry.id === clue.npcId);
+    const puzzle = content.puzzles.find(entry => entry.id === clue.riddleId && entry.type === 'riddle');
+    return {
+      ...base,
+      stage: puzzle ? 'ROOM_RIDDLE' : 'ROOM_DIALOGUE',
+      lastResult: '',
+      interaction: {
+        kind: 'clue',
+        keyEventId: keyEvent.id,
+        clueId: clue.id,
+        title: npc?.name || 'Pista',
+        text: `${clue.dialogue}${puzzle ? ` ${puzzle.data.question}` : ` ${clue.text}`}`,
+        puzzleId: puzzle?.id || null
+      }
+    };
+  }
+
+  const event = content.events.find(entry => entry.id === next.eventId);
+  if (!event) return beginNextInteraction(base, content);
+  if (event.type === 'event') {
+    const withEffects = withEffectResult(base, event.effects, content);
+    return {
+      ...withEffects,
+      stage: 'ROOM_RESULT',
+      lastResult: event.description
+    };
+  }
+  const npc = content.npcs.find(entry => entry.id === event.npcId);
+  if (!npc) return beginNextInteraction(base, content);
+  const isFoe = npc.kind === 'foe';
+  return {
+    ...base,
+    stage: isFoe ? 'ROOM_DEFENSE' : 'ROOM_DIALOGUE',
+    lastResult: '',
+    interaction: {
+      kind: isFoe ? 'foe' : 'friend',
+      title: npc.name,
+      text: isFoe ? npc.defenseText : (npc.dialogue[0] || npc.description)
+    }
+  };
+}
+
+function resolveRiddle(state, answer, content) {
+  if (state.stage !== 'ROOM_RIDDLE' || state.interaction?.kind !== 'clue') return state;
+  const puzzle = content.puzzles.find(entry => entry.id === state.interaction.puzzleId);
+  if (!puzzle?.data.choices.includes(answer)) return state;
+  if (answer !== puzzle.data.answer) {
+    return { ...state, lastResult: `¡Casi! ${puzzle.data.hint}` };
+  }
+  const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
+  const resolved = clueResult(state, keyEvent, content);
+  return { ...resolved, stage: 'ROOM_RESULT', interaction: null };
+}
+
+function resolveDefense(state, skill, content) {
+  if (state.stage !== 'ROOM_DEFENSE' || state.interaction?.kind !== 'foe') return state;
+  const rules = content.config.encounters;
+  if (!rules.defenseSkills.includes(skill)) return state;
+  const activePlayer = state.characters.find(player => player.seat === state.activePlayerSeat);
+  const character = content.characters.find(entry => entry.id === activePlayer?.characterId);
+  const classInfo = content.classes.find(entry => entry.id === character?.class);
+  const modifier = character?.bonusSkill === skill || classInfo?.bonusSkill === skill
+    ? rules.bonusModifier
+    : 0;
+  const roll = rollDefense(rules.diceSides);
+  const total = roll + modifier;
+  const success = total >= rules.defenseTarget;
+  const result = withEffectResult(state, success ? rules.successEffects : rules.failureEffects, content);
+  const nextCounter = (state.rollCounter || 0) + 1;
+  return {
+    ...result,
+    stage: 'ROOM_RESULT',
+    interaction: null,
+    rollCounter: nextCounter,
+    lastRoll: {
+      id: nextCounter,
+      roll,
+      modifier,
+      total,
+      target: rules.defenseTarget,
+      success,
+      sides: rules.diceSides,
+      skill
+    },
+    lastResult: success
+      ? '¡Buena defensa! Habéis esquivado el ataque.'
+      : '¡El ataque os ha alcanzado! La tripulación pierde salud.'
   };
 }
 
@@ -93,12 +274,32 @@ function reduceAction(state, action, content) {
           currentPlanetId: null,
           currentLocationId: null,
           visitedPlanets: [],
-          mapNavigation: null
+          mapNavigation: null,
+          collectedArtifacts: [],
+          keyEventAssignments: assignKeyEvents(state.seed, galaxy, content),
+          resolvedKeyEvents: [],
+          revealedClues: []
         };
         return activatePlayer(initializePlayers(initialized), initialized.characters[0]?.seat);
       }
-      if (state.stage === 'ROOM_SCENE') return { ...state, stage: 'ROOM_TURN', turnIndex: 0, travel: null };
-      if (state.stage === 'ROOM_RESULT') return passPlayerTurn(finishPlayerLocation(state, content));
+      if (state.stage === 'ROOM_SCENE') return beginNextInteraction(state, content);
+      if (state.stage === 'ROOM_DIALOGUE') {
+        if (state.interaction?.kind === 'clue') {
+          const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
+          return {
+            ...clueResult(state, keyEvent, content),
+            stage: 'ROOM_RESULT',
+            interaction: null
+          };
+        }
+        return { ...state, stage: 'ROOM_RESULT', interaction: null };
+      }
+      if (state.stage === 'ROOM_RESULT') {
+        if (state.interactionQueue.length) return beginNextInteraction(state, content);
+        const finished = finishPlayerLocation(state, content);
+        return finished.stage === 'MISSION_COMPLETE' ? finished : passPlayerTurn(finished);
+      }
+      if (state.stage === 'MISSION_COMPLETE') return createInitialState(content);
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
 
@@ -250,6 +451,7 @@ function reduceAction(state, action, content) {
         const continuingPlanet = planet.id === state.currentPlanetId;
         const previouslyVisited = state.visitedPlanets.includes(planet.id);
         if (!continuingPlanet && !previouslyVisited && state.fuel < 1) return state;
+        const visit = createVisitQueue(state, content, location.id);
         return {
           ...state,
           stage: 'ROOM_SCENE',
@@ -266,7 +468,11 @@ function reduceAction(state, action, content) {
               : [...state.visitedPlanets, planet.id],
           travel: { type: 'landing', planetId: planet.id, locationId: location.id },
           roomIndex: continuingPlanet ? state.roomIndex : 0,
-          turnIndex: 0
+          turnIndex: 0,
+          lastResult: '',
+          interaction: null,
+          interactionQueue: visit.queue,
+          encounterCounter: visit.encounterCounter
         };
       }
       return state;
@@ -280,20 +486,18 @@ function reduceAction(state, action, content) {
         lastResult: action.skill === 'pass' ? '¡Turno pasado!' : '¡Acción de prueba completada!'
       };
 
+    case 'RESOLVE_RIDDLE':
+      return typeof action.answer === 'string' ? resolveRiddle(state, action.answer, content) : state;
+
+    case 'RESOLVE_DEFENSE':
+      return typeof action.skill === 'string' ? resolveDefense(state, action.skill, content) : state;
+
     case 'RESET':
       return createInitialState(content);
 
     case 'EFFECTS': {
       if (!Array.isArray(action.effects)) return state;
-      const result = applyEffects(state, action.effects, {
-        cargoSlots: state.cargoSlots,
-        maxHull: state.maxHull,
-        narrate: text => text.replaceAll(
-          '{player}',
-          state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId || ''
-        )
-      });
-      return { ...result.state, fx: result.fx.map((fx, index) => ({ id: (state.fx?.length || 0) + index + 1, ...fx })) };
+      return withEffectResult(state, action.effects, content);
     }
 
     case 'DEBUG_ADD_ITEM': {

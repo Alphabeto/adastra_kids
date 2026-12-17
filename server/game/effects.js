@@ -1,7 +1,10 @@
 export const EFFECT_NAMES = new Set([
   'hull',
+  'health',
+  'timeUnits',
   'fuel',
   'stars',
+  'score',
   'giveItem',
   'removeItem',
   'setFlag',
@@ -24,6 +27,10 @@ export function validateEffect(effect, label = 'effect') {
     throw new Error(`${label} debe tener el campo "do" como texto.`);
   }
   if (!EFFECT_NAMES.has(effect.do)) throw new Error(`Efecto desconocido "${effect.do}" en ${label}.`);
+  if (['hull', 'health', 'timeUnits', 'fuel', 'stars', 'score'].includes(effect.do)
+    && !Number.isFinite(Number(effect.delta))) {
+    throw new Error(`${label}.delta debe ser numérico.`);
+  }
   return true;
 }
 
@@ -65,16 +72,36 @@ export function applyEffects(state, effects, ctx = {}) {
         next.hull = Math.max(0, Math.min(maxHull, (next.hull ?? 0) + delta));
         break;
       }
+      case 'health': {
+        const maxHealth = ctx.maxHealth ?? state.maxHealth ?? 4;
+        const delta = Number(effect.delta);
+        if (!Number.isFinite(delta)) throw new Error('health.delta debe ser numérico.');
+        next.health = Math.max(0, Math.min(maxHealth, (next.health ?? maxHealth) + delta));
+        break;
+      }
+      case 'timeUnits': {
+        const delta = Number(effect.delta);
+        if (!Number.isFinite(delta)) throw new Error('timeUnits.delta debe ser numérico.');
+        next.timeUnits = Math.max(0, (next.timeUnits ?? 0) + delta);
+        break;
+      }
       case 'fuel': {
         const delta = Number(effect.delta);
         if (!Number.isFinite(delta)) throw new Error('fuel.delta debe ser numérico.');
-        next.fuel = (next.fuel ?? 0) + delta;
+        const maxFuel = ctx.maxFuel ?? state.maxFuel ?? Number.MAX_SAFE_INTEGER;
+        next.fuel = Math.max(0, Math.min(maxFuel, (next.fuel ?? 0) + delta));
         break;
       }
       case 'stars': {
         const delta = Number(effect.delta);
         if (!Number.isFinite(delta)) throw new Error('stars.delta debe ser numérico.');
         next.stars = (next.stars ?? 0) + delta;
+        break;
+      }
+      case 'score': {
+        const delta = Number(effect.delta);
+        if (!Number.isFinite(delta)) throw new Error('score.delta debe ser numérico.');
+        next.artifactScore = Math.max(0, (next.artifactScore ?? 0) + delta);
         break;
       }
       case 'giveItem': {

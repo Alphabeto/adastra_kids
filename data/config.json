@@ -4,7 +4,16 @@
     "normal": { "rooms": 5 },
     "larga": { "rooms": 5 }
   },
-  "ship": { "hull": 6, "fuel": 6, "cargoSlots": 6 },
+  "ship": { "hull": 6, "fuel": 6, "maxFuel": 9, "cargoSlots": 6 },
+  "player": { "health": 4, "maxHealth": 4 },
+  "encounters": {
+    "diceSides": 6,
+    "defenseTarget": 4,
+    "defenseSkills": ["agilidad", "ingenio", "labia"],
+    "bonusModifier": 1,
+    "successEffects": [],
+    "failureEffects": [{ "do": "health", "delta": -1 }]
+  },
   "skillBonus": 2,
   "dice": "d6"
 }

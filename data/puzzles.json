@@ -1,1 +1,35 @@
-[]
+[
+  {
+    "id": "rocas_puente",
+    "type": "riddle",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "Tengo cuatro patas y no puedo andar. ¿Qué soy?",
+      "choices": ["Una mesa", "Un pez", "Una nube"],
+      "answer": "Una mesa",
+      "hint": "Suele estar en una cocina o en un comedor."
+    }
+  },
+  {
+    "id": "sombra",
+    "type": "riddle",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "Me sigues de día, pero desaparezco en la oscuridad. ¿Qué soy?",
+      "choices": ["Tu sombra", "Una estrella", "Un zapato"],
+      "answer": "Tu sombra",
+      "hint": "Aparezco cuando la luz te ilumina."
+    }
+  },
+  {
+    "id": "eco",
+    "type": "riddle",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "Repito lo que dices, pero no tengo boca. ¿Qué soy?",
+      "choices": ["Un eco", "Un pájaro", "Un reloj"],
+      "answer": "Un eco",
+      "hint": "Puedes oírme en una montaña."
+    }
+  }
+]

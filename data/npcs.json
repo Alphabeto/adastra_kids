@@ -1,4 +1,43 @@
 [
-  { "id": "bip", "name": "BIP", "emoji": "🤖", "description": "", "dialogue": [] },
-  { "id": "navegante_placeholder", "name": "Navegante espacial", "emoji": "🧑‍🚀", "description": "", "dialogue": [] }
+  {
+    "id": "bip",
+    "name": "BIP",
+    "emoji": "🤖",
+    "description": "El robot de a bordo, siempre dispuesto a ayudar.",
+    "dialogue": ["¡BIP! Recordad mirar bien a vuestro alrededor."]
+  },
+  {
+    "id": "luma",
+    "name": "Luma",
+    "emoji": "👩‍🚀",
+    "kind": "friend",
+    "description": "Una cartógrafa espacial simpática y curiosa.",
+    "dialogue": ["¡Hola, exploradores! ¿Os ayudo a buscar?"]
+  },
+  {
+    "id": "tiko",
+    "name": "Tiko",
+    "emoji": "👾",
+    "kind": "friend",
+    "description": "Un pequeño robot explorador que conoce muchos planetas.",
+    "dialogue": ["¡Tiko detecta algo interesante por aquí!"]
+  },
+  {
+    "id": "zorak",
+    "name": "Zorak",
+    "emoji": "🛸",
+    "kind": "foe",
+    "description": "Un pirata espacial que intenta asustar a la tripulación.",
+    "dialogue": ["¡Alto ahí! ¡Este sector es mío!"],
+    "defenseText": "¡Zorak lanza una descarga! Elegid cómo os defendéis."
+  },
+  {
+    "id": "gremlin",
+    "name": "Gremlin",
+    "emoji": "👹",
+    "kind": "foe",
+    "description": "Un gremlin juguetón que dispara chispas desde su escondite.",
+    "dialogue": ["¡Je, je! ¡A ver si esquiváis esto!"],
+    "defenseText": "¡El gremlin lanza una chispa! Elegid cómo os defendéis."
+  }
 ]

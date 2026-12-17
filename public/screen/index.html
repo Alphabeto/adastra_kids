@@ -24,10 +24,12 @@
         <h1 id="gameTitle">Exploradores Estelares</h1>
         <p id="narration">El móvil controla la aventura.</p>
       </div>
-      <section class="ship-resources" aria-label="Días y casco">
+      <section class="ship-resources" aria-label="Días, casco y puntuación">
         <div class="resource" aria-label="Día absoluto"><span class="resource-label">Día absoluto</span><span id="absoluteDay">3546</span></div>
         <div class="resource" aria-label="Día de la aventura"><span class="resource-label">Día de juego</span><span id="gameDay">1</span></div>
         <div class="resource" aria-label="Casco"><span class="resource-label">Casco</span><span id="hull">6</span></div>
+        <div class="resource" aria-label="Salud del jugador"><span class="resource-label">Salud</span><span id="health">4</span></div>
+        <div class="resource" aria-label="Puntos del jugador activo"><span class="resource-label">Puntos</span><span id="artifactScore">0</span></div>
       </section>
     </header>
     <section id="stageArea" class="stage">
@@ -40,6 +42,14 @@
           <span class="location-coordinate" aria-hidden="true">⌖</span>
         </div>
       </section>
+      <section id="encounterOverlay" class="encounter-overlay" aria-live="polite" hidden>
+        <p id="encounterTitle" class="encounter-title"></p>
+        <p id="encounterText" class="encounter-text"></p>
+        <div id="rollDial" class="roll-dial" hidden aria-label="Resultado de la tirada">
+          <span id="rollNumber"></span>
+          <span id="rollDetails" class="roll-details"></span>
+        </div>
+      </section>
     </section>
     <footer class="bottom" aria-label="Estado de la aventura">
       <div class="status-connection">
@@ -49,6 +59,8 @@
       <span class="status-divider" aria-hidden="true"></span>
       <div class="status-turn"><span class="status-label">Turno</span><span id="turnBanner"></span></div>
       <div id="progress" class="status-progress"></div>
+      <div id="artifactProgress" class="status-progress"></div>
+      <div id="teamScores" class="team-scores" aria-label="Puntuación del equipo"></div>
       <div id="seedCode" class="status-seed"></div>
     </footer>
     <aside id="debugPanel" hidden aria-label="Panel de depuración">
