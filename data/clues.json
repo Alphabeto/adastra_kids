@@ -1,6 +1,7 @@
 [
   {
     "id": "pista_nucleo",
+    "order": 1,
     "npcId": "luma",
     "artifactId": "nucleo_azul",
     "dialogue": "¡Hola, exploradores! He visto un brillo azul cerca de las montañas.",
@@ -9,6 +10,7 @@
   },
   {
     "id": "pista_engranaje",
+    "order": 2,
     "npcId": "tiko",
     "artifactId": "engranaje_lunar",
     "dialogue": "¡Eh, tripulación! Oí un clic-clic bajo la arena.",
@@ -17,6 +19,7 @@
   },
   {
     "id": "pista_lente",
+    "order": 3,
     "npcId": "luma",
     "artifactId": "lente_estelar",
     "dialogue": "Anoche vi una luz reflejada en el agua.",
@@ -25,6 +28,7 @@
   },
   {
     "id": "pista_pluma",
+    "order": 4,
     "npcId": "tiko",
     "artifactId": "pluma_cometa",
     "dialogue": "Una pluma cayó del cielo y rodó hacia las colinas.",
@@ -33,6 +37,7 @@
   },
   {
     "id": "pista_brujula",
+    "order": 5,
     "npcId": "luma",
     "artifactId": "brujula_cosmica",
     "dialogue": "Mi mapa marca un lugar lleno de árboles.",

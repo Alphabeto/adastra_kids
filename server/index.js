@@ -119,14 +119,16 @@ io.on('connection', socket => {
       completedLocations: [],
       missionProgress: {},
       visitedPlanets: [],
+      teamVisitedLocations: [],
       roomIndex: 0,
       turnIndex: 0,
       absoluteDay: 3546,
       gameDay: 1,
-      timeUnits: 500
+      timeUnits: content.config.timeUnits.start,
+      position: { systemId: galaxy.homeSystemId, planetId: null, locationId: null }
     };
     gameState = activatePlayer(
-      initializePlayers(regenerated),
+      initializePlayers(regenerated, content.config.timeUnits),
       regenerated.characters[0]?.seat
     );
     publishViews();

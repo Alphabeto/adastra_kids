@@ -141,7 +141,7 @@ test('save with another schema version starts a new game with Spanish notice', (
   const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-'));
   const file = path.join(directory, 'game.json');
   const state = createInitialState(content);
-  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 3 });
+  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 5 });
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.match(loaded.saveMessage, /versión anterior/);

@@ -4,7 +4,7 @@
     "name": "La máquina misteriosa",
     "emoji": "⚙️",
     "objectiveText": "Encontrad las cinco piezas y descubrid qué puede hacer la máquina.",
-    "briefing": "¡Tripulación, tenemos una misión! Cinco piezas misteriosas están escondidas por la galaxia. Explorad los planetas, hablad con sus habitantes y reunidlas para montar la máquina.",
+    "briefing": "¡Tripulación, tenemos una misión! Cinco piezas misteriosas están escondidas por la galaxia. Explorad los planetas, hablad con sus habitantes y reunidlas para montar la máquina. Para empezar, preguntad a los habitantes de vuestro sistema y de los más cercanos.",
     "progressLabel": "Piezas encontradas",
     "finale": "¡Lo habéis conseguido! Las cinco piezas se unen y la máquina misteriosa se enciende. ¡La galaxia está llena de nuevas posibilidades!"
   }

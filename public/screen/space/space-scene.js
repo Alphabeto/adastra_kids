@@ -17,7 +17,12 @@ const SYSTEM_ENTRY_DURATION = 1000;
 const SYSTEM_FOCUS_DURATION = 1250;
 const LOCATION_CAMERA_HEIGHT = 1.8;
 const STAR_SURFACE_TEXTURE = '/screen/space/images/stars/sun_surface.png';
-
+const EMPTY_ARTIFACT_MARKERS = {
+  found: { systemIds: [], planetIds: [], locationIds: [] },
+  hinted: { planetIds: [], locationIds: [] }
+};
+const MARKER_COLORS = { default: 0xf6d67e, found: 0x3ddc84, hinted: 0xb8f5c8 };
+const EMPTY_EXPLORATION = { locationIds: [], planetIds: [], systemIds: [] };
 function loadStarSurfaceTexture(THREE, cache) {
   if (cache.has(STAR_SURFACE_TEXTURE)) return cache.get(STAR_SURFACE_TEXTURE);
   const texture = new THREE.TextureLoader().load(
@@ -79,6 +84,9 @@ export class SpaceScene {
     this.selectedLocation = null;
     this.landingKey = null;
     this.visitedIds = [];
+    this.exploration = EMPTY_EXPLORATION;
+    this.artifactMarkers = EMPTY_ARTIFACT_MARKERS;
+    this.homeSystemRing = null;
     this.travelKey = null;
     this.swooshStartedAt = 0;
     this.swooshDuration = 2500;
@@ -156,6 +164,8 @@ export class SpaceScene {
     }
     this.selectedLocation = params.selectedLocation || null;
     this.visitedIds = params.visitedIds || [];
+    this.exploration = params.exploration || EMPTY_EXPLORATION;
+    this.artifactMarkers = params.artifactMarkers || EMPTY_ARTIFACT_MARKERS;
     const travelKey = params.travel
       ? `${params.travel.planetId}:${params.travel.locationId}`
       : null;
@@ -182,6 +192,10 @@ export class SpaceScene {
           && (previousLevel !== 'planet' || planetSelectionChanged),
         enteringSystemView
       });
+    }
+    if (this.homeSystemRing) this.homeSystemRing.visible = this.navigationLevel === 'system';
+    if (this.navigationLevel === 'location') {
+      this.updateLocationMarkers(this.planetObjects.get(this.selectedPlanetId));
     }
 
     if (enteringSystemView) this.startHyperspace(SYSTEM_ENTRY_DURATION);
@@ -238,6 +252,7 @@ export class SpaceScene {
     this.systemPlanetGroups.clear();
     this.locationMarkers.clear();
     this.labels?.dispose();
+    this.homeSystemRing = null;
     this.geometrySeed = galaxy.seed;
     this.locationMarkerKey = null;
 
@@ -292,7 +307,22 @@ export class SpaceScene {
       }
     }
     const home = this.starObjects.get(galaxy.homeSystemId);
-    if (home) this.keyLight.position.copy(home.position);
+    if (home) {
+      this.keyLight.position.copy(home.position);
+      this.homeSystemRing = new THREE.Mesh(
+        new THREE.RingGeometry(STAR_VISUAL_RADIUS * 2.15, STAR_VISUAL_RADIUS * 2.28, 64),
+        new THREE.MeshBasicMaterial({
+          color: 0xffb52e,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9,
+          depthTest: false,
+          depthWrite: false
+        })
+      );
+      this.homeSystemRing.renderOrder = 5;
+      home.add(this.homeSystemRing);
+    }
     this.labels = createLabels(this.labelsContainer, galaxy);
   }
 
@@ -478,9 +508,16 @@ export class SpaceScene {
     };
   }
 
+  markerState(locationId) {
+    if (this.exploration.locationIds.includes(locationId)) return 'visited';
+    if (this.artifactMarkers.found.locationIds.includes(locationId)) return 'found';
+    if (this.artifactMarkers.hinted.locationIds.includes(locationId)) return 'hinted';
+    return 'default';
+  }
+
   updateLocationMarkers(planet) {
     const key = planet
-      ? `${planet.userData.planetId}:${this.selectedLocationId || ''}:${planet.userData.locations.map(location => location.id).join(',')}`
+      ? `${planet.userData.planetId}:${this.selectedLocationId || ''}:${planet.userData.locations.map(location => `${location.id}${this.markerState(location.id)[0]}`).join(',')}`
       : null;
     if (key === this.locationMarkerKey) return;
     for (const marker of this.locationMarkers.values()) {
@@ -507,7 +544,9 @@ export class SpaceScene {
       marker.position.copy(surface).multiplyScalar(radius * (orbiting ? 1.25 : 1.025));
       marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), surface);
       const size = radius * 0.035;
-      const markerColor = 0xf6d67e;
+      const markerColor = this.markerState(location.id) === 'visited'
+        ? 0x9ca3af
+        : MARKER_COLORS[this.markerState(location.id)];
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(size * 0.72, size * 0.09, 6, 24),
         new THREE.MeshBasicMaterial({
@@ -676,6 +715,7 @@ export class SpaceScene {
         elapsed * this.starfield.points.userData.twinkleSpeed + this.starfield.points.userData.twinkleOffset;
       this.starfield.streaks.material.opacity = jumping ? Math.sin(swooshProgress * Math.PI) * 0.9 : 0;
     }
+    if (this.homeSystemRing) this.homeSystemRing.quaternion.copy(this.camera.quaternion);
     this.renderer.render(this.scene, this.camera);
     if (this.mode === 'space_nav') {
       this.labels?.update(
@@ -684,6 +724,8 @@ export class SpaceScene {
         this.planetObjects,
         this.locationMarkers,
         this.visitedIds,
+        this.artifactMarkers,
+        this.exploration,
         this.container.clientWidth,
         this.container.clientHeight
       );

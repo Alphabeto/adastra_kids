@@ -2,7 +2,9 @@ import { generateGalaxy, moveSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
 import { assignKeyEvents, createVisitQueue, rollDefense } from './encounters.js';
+import { getVisitedLocations } from './exploration.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer } from './state.js';
+import { canAfford, getTravelCost, spendTimeUnits } from './timeUnits.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
 const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
@@ -66,7 +68,7 @@ function withEffectResult(state, effects, content) {
     maxHull: state.maxHull,
     maxHealth: state.maxHealth,
     maxFuel: state.maxFuel,
-    narrate: text => text.replaceAll(
+    maxTimeUnits: content.config.timeUnits.max,: text => text.replaceAll(
       '{player}',
       content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || ''
     )
@@ -116,13 +118,19 @@ function beginNextInteraction(state, content) {
           resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id]
         }, content);
       }
+      const chain = [...content.clues].sort((first, second) => first.order - second.order);
+      const position = chain.findIndex(entry => entry.artifactId === artifact.id);
+      const nextClue = chain[position + 1];
+      const chainHint = nextClue && !state.revealedClues.includes(nextClue.id)
+        ? ` ${content.config.keyEvents.chainHint}`
+        : '';
       return {
         ...base,
         stage: 'ROOM_RESULT',
         resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id],
         collectedArtifacts: [...state.collectedArtifacts, artifact.id],
         artifactScore: (state.artifactScore || 0) + artifact.score,
-        lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} +${artifact.score} puntos para ${content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || 'quien la encuentra'}.`
+        lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} +${artifact.score} puntos para ${content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || 'quien la encuentra'}.${chainHint}`
       };
     }
     const clue = content.clues.find(entry => entry.id === keyEvent.contentId);
@@ -274,15 +282,26 @@ function reduceAction(state, action, content) {
           currentPlanetId: null,
           currentLocationId: null,
           visitedPlanets: [],
+          teamVisitedLocations: [],
           mapNavigation: null,
           collectedArtifacts: [],
           keyEventAssignments: assignKeyEvents(state.seed, galaxy, content),
           resolvedKeyEvents: [],
           revealedClues: []
         };
-        return activatePlayer(initializePlayers(initialized), initialized.characters[0]?.seat);
+        return activatePlayer(
+          initializePlayers({
+            ...initialized,
+            position: { systemId: galaxy.homeSystemId, planetId: null, locationId: null }
+          }, content.config.timeUnits),
+          initialized.characters[0]?.seat
+        );
       }
-      if (state.stage === 'ROOM_SCENE') return beginNextInteraction(state, content);
+      if (state.stage === 'ROOM_SCENE') {
+        const cost = content.config.timeUnits.costs.explore;
+        if (!canAfford(state, cost)) return state;
+        return beginNextInteraction(spendTimeUnits(state, cost), content);
+      }
       if (state.stage === 'ROOM_DIALOGUE') {
         if (state.interaction?.kind === 'clue') {
           const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
@@ -296,15 +315,14 @@ function reduceAction(state, action, content) {
       }
       if (state.stage === 'ROOM_RESULT') {
         if (state.interactionQueue.length) return beginNextInteraction(state, content);
-        const finished = finishPlayerLocation(state, content);
-        return finished.stage === 'MISSION_COMPLETE' ? finished : passPlayerTurn(finished);
+        return finishPlayerLocation(state, content);
       }
       if (state.stage === 'MISSION_COMPLETE') return createInitialState(content);
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
 
     case 'PASS_TURN':
-      return passPlayerTurn(state);
+      return passPlayerTurn(state, content.config.timeUnits);
 
     case 'LEAVE_LOCATION':
       if (!['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage)
@@ -451,13 +469,17 @@ function reduceAction(state, action, content) {
         const continuingPlanet = planet.id === state.currentPlanetId;
         const previouslyVisited = state.visitedPlanets.includes(planet.id);
         if (!continuingPlanet && !previouslyVisited && state.fuel < 1) return state;
+        const travelCost = getTravelCost(state, content, planet, location.id);
+        if (!canAfford(state, travelCost)) return state;
         const visit = createVisitQueue(state, content, location.id);
         return {
-          ...state,
+          ...spendTimeUnits(state, travelCost),
+          position: { systemId: planet.systemId, planetId: planet.id, locationId: location.id },
           stage: 'ROOM_SCENE',
           currentSystemId: planet.systemId,
           currentPlanetId: planet.id,
           currentLocationId: location.id,
+          teamVisitedLocations: [...new Set([...getVisitedLocations(state), location.id])],
           selectedSystemId: planet.systemId,
           selectedLocationId: location.id,
           fuel: continuingPlanet || previouslyVisited ? state.fuel : state.fuel - 1,

@@ -115,6 +115,21 @@ export function validateContent(content) {
   assert(Number.isInteger(config.encounters.bonusModifier), 'config.json.encounters.bonusModifier debe ser un entero.');
   validateEffectList(config.encounters.successEffects, 'config.json.encounters.successEffects');
   validateEffectList(config.encounters.failureEffects, 'config.json.encounters.failureEffects');
+  assertFields(config.keyEvents, ['firstClueMaxSystemDistance', 'chainHint'], 'config.json.keyEvents');
+  assert(
+    Number.isInteger(config.keyEvents.firstClueMaxSystemDistance) && config.keyEvents.firstClueMaxSystemDistance >= 0,
+    'config.json.keyEvents.firstClueMaxSystemDistance debe ser un entero no negativo.'
+  );
+  assertString(config.keyEvents.chainHint, 'config.json.keyEvents.chainHint');
+  assertFields(config.timeUnits, ['start', 'perTurn', 'max', 'minActionCost', 'costs'], 'config.json.timeUnits');
+  for (const key of ['start', 'perTurn', 'max', 'minActionCost']) {
+    assert(Number.isInteger(config.timeUnits[key]) && config.timeUnits[key] >= 0, `config.json.timeUnits.${key} debe ser un entero no negativo.`);
+  }
+  assert(config.timeUnits.start <= config.timeUnits.max, 'config.json.timeUnits.start no puede superar max.');
+  assertFields(config.timeUnits.costs, ['starTravel', 'planetTravel', 'locationTravel', 'explore'], 'config.json.timeUnits.costs');
+  for (const [key, value] of Object.entries(config.timeUnits.costs)) {
+    assert(Number.isInteger(value) && value >= 0, `config.json.timeUnits.costs.${key} debe ser un entero no negativo.`);
+  }
   assert(Number.isInteger(config.skillBonus), 'config.json.skillBonus debe ser un entero.');
   assertString(config.dice, 'config.json.dice');
 
@@ -255,13 +270,20 @@ export function validateContent(content) {
   assert(content.artifacts.length === 5, 'artifacts.json debe contener exactamente cinco piezas.');
   for (const [index, clue] of content.clues.entries()) {
     const label = `clues.json[${index}]`;
-    assertFields(clue, ['npcId', 'artifactId', 'dialogue', 'text', 'riddleId'], label);
+    assertFields(clue, ['order', 'npcId', 'artifactId', 'dialogue', 'text', 'riddleId'], label);
+    assertPositiveInteger(clue.order, `${label}.order`);
     assert(idsByCollection.npcs.has(clue.npcId), `${label} hace referencia al NPC desconocido "${clue.npcId}".`);
     assert(content.npcs.find(entry => entry.id === clue.npcId)?.kind === 'friend', `${label}.npcId debe ser un personaje amistoso.`);
     assert(idsByCollection.artifacts.has(clue.artifactId), `${label} hace referencia a la pieza desconocida "${clue.artifactId}".`);
     for (const field of ['dialogue', 'text']) assertString(clue[field], `${label}.${field}`);
     if (clue.riddleId !== null) assert(idsByCollection.puzzles.has(clue.riddleId), `${label} hace referencia al acertijo desconocido "${clue.riddleId}".`);
   }
+  assert(content.clues.length === content.artifacts.length, 'clues.json debe tener una pista por cada pieza de artifacts.json.');
+  assert(
+    new Set(content.clues.map(clue => clue.artifactId)).size === content.clues.length
+      && new Set(content.clues.map(clue => clue.order)).size === content.clues.length,
+    'clues.json: cada pista debe tener una pieza y un orden únicos.'
+  );
   for (const [index, puzzle] of content.puzzles.entries()) {
     const label = `puzzles.json[${index}]`;
     assertFields(puzzle, ['type', 'difficulty', 'data'], label);

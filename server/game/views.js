@@ -1,4 +1,6 @@
 import { getPlanetLocations } from './locations.js';
+import { getExplorationProgress } from './exploration.js';
+import { canAfford, getTravelCost, mustPassTurn } from './timeUnits.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
@@ -8,9 +10,10 @@ function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
 
-function getPlayerResources(state) {
+function getPlayerResources(state, content) {
   return {
-    timeUnits: state.timeUnits ?? 500,
+    timeUnits: state.timeUnits ?? 0,
+    maxTimeUnits: content.config.timeUnits.max,
     fuel: state.fuel ?? 0,
     stars: state.stars ?? 0,
     items: (state.inventory || []).length,
@@ -68,7 +71,7 @@ export function buildPadView(state, content) {
         controlButton('close_inventory', 'Atrás'),
         controlButton('pass_turn', 'Pasar turno', 'secondary')
       ],
-      resources: getPlayerResources(state)
+      resources: getPlayerResources(state, content)
     };
   }
 
@@ -88,7 +91,7 @@ export function buildPadView(state, content) {
         },
         controlButton('pass_turn', 'Pasar turno', 'secondary')
       ],
-      resources: getPlayerResources(state)
+      resources: getPlayerResources(state, content)
     };
   }
 
@@ -154,23 +157,31 @@ export function buildPadView(state, content) {
     controls = [controlButton(
       'continue',
       state.stage === 'ROOM_RESULT'
-        ? state.interactionQueue?.length ? 'Continuar exploración' : 'Siguiente jugador'
+        ? state.interactionQueue?.length ? 'Continuar exploración' : 'Continuar'
         : state.stage === 'ROOM_SCENE' ? 'Explorar ubicación' : 'Continuar'
     )];
     if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
       controls.unshift(controlButton('leave_location', 'Salir al mapa', 'secondary'));
     }
     if (state.stage === 'ROOM_SCENE') {
+      if (!canAfford(state, content.config.timeUnits.costs.explore)) {
+        controls = controls.filter(control => control.id !== 'continue');
+      }
       controls.push(controlButton('pass_turn', 'Pasar turno', 'secondary'));
     }
   } else if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)) {
     const system = state.galaxy?.systems.find(entry => entry.id === state.selectedSystemId);
     const planet = state.galaxy?.planets.find(entry => entry.id === state.selectedPlanetId);
+    const targetLocation = state.stage === 'LOCATION_MAP' && planet
+      ? getPlanetLocations(planet).find(entry => entry.id === state.selectedLocationId)
+      : null;
+    const cannotAffordTravel = Boolean(targetLocation)
+      && !canAfford(state, getTravelCost(state, content, planet, targetLocation.id));
     const selectDisabled = state.stage === 'GALAXY_MAP'
       ? !system || !system.planets.length
       : state.stage === 'PLANET_MAP'
         ? !planet
-        : !planet || !state.selectedLocationId
+        : !planet || !state.selectedLocationId || cannotAffordTravel
           || (!state.currentPlanetId && !state.visitedPlanets.includes(planet.id) && state.fuel < 1);
     const zoomInDisabled = state.stage === 'LOCATION_MAP' || selectDisabled;
     controls = [{
@@ -199,7 +210,7 @@ export function buildPadView(state, content) {
       prompt,
       character: padCharacter,
       controls,
-      resources: getPlayerResources(state)
+      resources: getPlayerResources(state, content)
     };
   } else if (state.stage === 'ROOM_RIDDLE') {
     const puzzle = content.puzzles.find(entry => entry.id === state.interaction?.puzzleId);
@@ -235,14 +246,42 @@ export function buildPadView(state, content) {
   if (state.stage === 'ROOM_RESULT' && state.interactionQueue?.length) {
     controls = controls.filter(control => control.id !== 'inventory');
   }
+  if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_SCENE'].includes(state.stage) && mustPassTurn(state, content)) {
+    controls = [controlButton('pass_turn', 'Pasar turno', 'secondary')];
+  }
 
   return {
     turn: padCharacter ? padCharacter.name : seatNames[state.characters[state.characters.length - 1]?.seat] || 'Equipo',
     prompt,
     character: padCharacter,
     controls,
-    resources: getPlayerResources(state)
+    resources: getPlayerResources(state, content)
   };
+}
+
+function buildArtifactMarkers(state, content) {
+  const markers = {
+    found: { systemIds: [], planetIds: [], locationIds: [] },
+    hinted: { planetIds: [], locationIds: [] }
+  };
+  const addUnique = (list, id) => { if (!list.includes(id)) list.push(id); };
+  const collected = state.collectedArtifacts || [];
+  const hintedArtifacts = (state.revealedClues || [])
+    .map(clueId => content.clues.find(clue => clue.id === clueId)?.artifactId)
+    .filter(artifactId => artifactId && !collected.includes(artifactId));
+  for (const placement of state.keyEventAssignments || []) {
+    if (placement.type !== 'artifact') continue;
+    if (collected.includes(placement.contentId)) {
+      const planet = state.galaxy?.planets.find(entry => entry.id === placement.planetId);
+      if (planet) addUnique(markers.found.systemIds, planet.systemId);
+      addUnique(markers.found.planetIds, placement.planetId);
+      addUnique(markers.found.locationIds, placement.locationId);
+    } else if (hintedArtifacts.includes(placement.contentId)) {
+      addUnique(markers.hinted.planetIds, placement.planetId);
+      addUnique(markers.hinted.locationIds, placement.locationId);
+    }
+  }
+  return markers;
 }
 
 export function buildScreenView(state, content, padConnected = false) {
@@ -275,6 +314,8 @@ export function buildScreenView(state, content, padConnected = false) {
           selectedLocation,
           focusKey: `${state.activePlayerSeat || ''}:${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
           visitedIds: state.visitedPlanets,
+          exploration: getExplorationProgress(state),
+          artifactMarkers: buildArtifactMarkers(state, content),
           travel: state.travel,
           mission: {
             artifactsFound: (state.collectedArtifacts || []).length,

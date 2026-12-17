@@ -14,6 +14,11 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .planet-label, .planet-label.selected { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .location-label, .location-label.selected { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .location-label { font-size: clamp(11px, .95vw, 15px); }
+.map-label.artifact-found { color: #b6ffd2; text-shadow: 0 0 12px #1fbf6a, 0 1px 3px #000; }
+.map-label.artifact-found::before { content: "✦"; display: block; text-align: center; line-height: 1; margin-bottom: 2px; color: #3ddc84; }
+.map-label.artifact-hint:not(.artifact-found) { color: #e1fbe8; }
+.map-label.artifact-hint:not(.artifact-found)::before { content: "◇"; display: block; text-align: center; line-height: 1; margin-bottom: 2px; color: #b8f5c8; opacity: .85; }
+.map-label.explored, .map-label.explored.selected { color: #aeb5bf; text-shadow: 0 1px 3px #000; }
 #spaceContainer.hyperspace::after { content: ""; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: jump-flash var(--hyperspace-duration, 2.5s) ease-out forwards; }
 @keyframes jump-flash { 0%, 62% { opacity: 0; } 68% { opacity: .8; } 100% { opacity: 0; } }
 .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 68px; padding: 10px clamp(16px, 3vw, 40px); background: linear-gradient(180deg, #090f27e8, #090f2780); }

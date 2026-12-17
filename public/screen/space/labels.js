@@ -51,7 +51,7 @@ export function createLabels(container, galaxy) {
     }
   }
 
-  function update(camera, stars, planets, locations, visitedIds, width, height) {
+  function update(camera, stars, planets, locations, visitedIds, artifactMarkers, exploration, width, height) {
     function place(label, object, verticalOffset, horizontalOffset = 0, localOffset = false) {
       if (!object || !label.classList.contains('selected')) {
         label.hidden = true;
@@ -76,10 +76,17 @@ export function createLabels(container, galaxy) {
       }
     }
 
-    for (const [id, label] of starLabels) place(label, stars.get(id), 0.55);
+    for (const [id, label] of starLabels) {
+      label.classList.toggle('artifact-found', artifactMarkers.found.systemIds.includes(id));
+      label.classList.toggle('explored', exploration.systemIds.includes(id));
+      place(label, stars.get(id), 0.55);
+    }
     for (const [id, label] of planetLabels) {
       const object = planets.get(id);
       label.classList.toggle('visited', visitedIds.includes(id));
+      label.classList.toggle('artifact-found', artifactMarkers.found.planetIds.includes(id));
+      label.classList.toggle('artifact-hint', artifactMarkers.hinted.planetIds.includes(id));
+      label.classList.toggle('explored', exploration.planetIds.includes(id));
       place(
         label,
         object,
@@ -88,7 +95,11 @@ export function createLabels(container, galaxy) {
         true
       );
     }
-    for (const [id, label] of locationLabels) place(label, locations.get(id), 0, 8);
+    for (const [id, label] of locationLabels) {
+      label.classList.toggle('artifact-found', artifactMarkers.found.locationIds.includes(id));
+      label.classList.toggle('artifact-hint', artifactMarkers.hinted.locationIds.includes(id));
+      place(label, locations.get(id), 0, 8);
+    }
   }
 
   function dispose() {
