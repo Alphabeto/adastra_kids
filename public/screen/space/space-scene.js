@@ -10,6 +10,7 @@ import { createLabels } from './labels.js';
 import { createLocationScene } from './location-scene.js';
 import { getPixelRatio, getStarCount } from './quality.js';
 import { getGalaxyOverview, getOverviewCameraPosition, getStarPathPoints } from './star-path.js';
+import { getFocusedStarCameraPosition } from './star-camera.js';
 
 const SYSTEM_SCALE = 0.18;
 const STAR_VISUAL_RADIUS = 0.2;
@@ -50,6 +51,8 @@ export class SpaceScene {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#070b20');
     this.scene.fog = new THREE.FogExp2('#070b20', 0.002);
+    this.backgroundScene = new THREE.Scene();
+    this.backgroundScene.background = new THREE.Color('#070b20');
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.05, 500);
     this.defaultCameraNear = this.camera.near;
     this.camera.position.set(0, 10, 52);
@@ -90,6 +93,7 @@ export class SpaceScene {
     this.starPathKey = null;
     this.overviewCamera = null;
     this.overviewStartedAt = 0;
+    this.starFocusStartedAt = 0;
     this.visitedStars = [];
     this.exploration = EMPTY_EXPLORATION;
     this.artifactMarkers = EMPTY_ARTIFACT_MARKERS;
@@ -137,7 +141,7 @@ export class SpaceScene {
     if (!params?.galaxy) return;
     const returningToMap = this.mode !== 'space_nav';
     this.mode = 'space_nav';
-    this.scene.background.set('#070b20');
+    this.scene.background = null;
     this.scene.fog.color.set('#070b20');
     this.scene.fog.density = 0.002;
     this.ambientLight.intensity = 1.15;
@@ -246,13 +250,14 @@ export class SpaceScene {
       const location = createLocationScene(THREE, params);
       this.locationRoot.add(location.group);
       this.locationKey = key;
-      this.scene.background.set(location.background);
-      this.scene.fog.color.set(location.fog);
-      this.scene.fog.density = params.type === 'interior' ? 0.012 : 0.006;
-      this.ambientLight.intensity = params.type === 'interior' ? 1.8 : 1.25;
-      this.keyLight.intensity = params.type === 'interior' ? 32 : 48;
-      this.keyLight.position.set(-12, 16, 9);
+      this.locationAppearance = { background: location.background, fog: location.fog };
     }
+    this.scene.background = new THREE.Color(this.locationAppearance.background);
+    this.scene.fog.color.set(this.locationAppearance.fog);
+    this.scene.fog.density = params.type === 'interior' ? 0.012 : 0.006;
+    this.ambientLight.intensity = params.type === 'interior' ? 1.8 : 1.25;
+    this.keyLight.intensity = params.type === 'interior' ? 32 : 48;
+    this.keyLight.position.set(-12, 16, 9);
     if (params.landingKey && params.landingKey !== this.landingKey) {
       this.startHyperspace(this.travelDuration);
     }
@@ -272,6 +277,7 @@ export class SpaceScene {
   buildGalaxy(galaxy) {
     this.lastGalaxy = galaxy;
     this.clearGroup(this.starRoot);
+    this.clearGroup(this.backgroundScene);
     this.clearGroup(this.planetRoot);
     this.clearGroup(this.locationRoot);
     this.starObjects.clear();
@@ -281,13 +287,14 @@ export class SpaceScene {
     this.labels?.dispose();
     this.homeSystemRing = null;
     this.geometrySeed = galaxy.seed;
+    this.locationKey = null;
     this.locationMarkerKey = null;
     this.starPathKey = null;
     this.starPathRoot = new THREE.Group();
     this.starRoot.add(this.starPathRoot);
 
     this.starfield = createStarfield(THREE, galaxy.seed, getStarCount());
-    this.starRoot.add(this.starfield.group);
+    this.backgroundScene.add(this.starfield.group);
     const starRandom = createRng(`${galaxy.seed}:twinkle`);
     this.starfield.points.userData.twinkleSpeed = 0.15 + starRandom() * 0.2;
 
@@ -513,7 +520,8 @@ export class SpaceScene {
         }
       } else if (this.navigationLevel === 'system' && selectedSystem) {
         const target = selectedSystem.getWorldPosition(new THREE.Vector3());
-        const position = target.clone().add(new THREE.Vector3(0, 3, STAR_CAMERA_DISTANCE));
+        const position = getFocusedStarCameraPosition(target, STAR_CAMERA_DISTANCE, 0);
+        this.starFocusStartedAt = performance.now() + this.cameraFocusDuration;
         this.beginCameraTransition(
           position,
           target,
@@ -523,7 +531,8 @@ export class SpaceScene {
       }
     } else if (focusedObject) {
       const target = focusedObject.getWorldPosition(new THREE.Vector3());
-      const position = target.clone().add(new THREE.Vector3(0, 3, STAR_CAMERA_DISTANCE));
+      const position = getFocusedStarCameraPosition(target, STAR_CAMERA_DISTANCE, 0);
+      this.starFocusStartedAt = performance.now() + this.cameraFocusDuration;
       this.beginCameraTransition(position, target, this.cameraFocusDuration);
     }
   }
@@ -676,6 +685,13 @@ export class SpaceScene {
     if (this.disposed) return;
     const elapsed = now * 0.001;
     if (this.mode === 'space_nav') {
+      const mapRotation = this.showStarPath
+        ? this.starRoot.rotation.y
+        : Math.sin(elapsed * 0.025) * 0.02;
+      this.starRoot.rotation.y = mapRotation;
+      this.planetRoot.rotation.y = this.navigationLevel === 'location'
+        ? this.locationMapRotation ?? this.planetRoot.rotation.y
+        : mapRotation;
       if (this.navigationLevel === 'planet') {
         const selectedSystemGroup = this.systemPlanetGroups.get(this.selectedSystemId);
         for (const planet of selectedSystemGroup?.children || []) {
@@ -762,32 +778,34 @@ export class SpaceScene {
       this.camera.position.copy(getOverviewCameraPosition(center, galaxyCenter, distance, orbitElapsed));
       this.camera.lookAt(center);
     } else if (this.mode === 'space_nav' && this.navigationLevel === 'system' && !this.showStarPath) {
-      const home = this.starObjects.get(this.selectedSystemId);
-      if (home) {
-        this.camera.position.x = home.position.x + Math.sin(elapsed * 0.035) * 1.2;
-        this.camera.lookAt(home.position);
+      const star = this.starObjects.get(this.selectedSystemId);
+      if (star) {
+        const target = star.getWorldPosition(new THREE.Vector3());
+        const orbitElapsed = Math.max(0, (now - this.starFocusStartedAt) / 1000);
+        this.camera.position.copy(getFocusedStarCameraPosition(target, STAR_CAMERA_DISTANCE, orbitElapsed));
+        this.camera.lookAt(target);
       }
-    }
-    if (this.mode === 'space_nav') {
-      const mapRotation = this.showStarPath
-        ? this.starRoot.rotation.y
-        : Math.sin(elapsed * 0.025) * 0.02;
-      this.starRoot.rotation.y = mapRotation;
-      this.planetRoot.rotation.y = this.navigationLevel === 'location'
-        ? this.locationMapRotation ?? this.planetRoot.rotation.y
-        : mapRotation;
     }
     const swooshProgress = this.swooshStartedAt
       ? Math.min(1, (now - this.swooshStartedAt) / this.swooshDuration)
       : 1;
     const jumping = swooshProgress < 1;
     if (this.starfield && this.mode === 'space_nav') {
+      this.starfield.group.position.copy(this.camera.position);
       this.starfield.points.material.uniforms.uTime.value =
         elapsed * this.starfield.points.userData.twinkleSpeed + this.starfield.points.userData.twinkleOffset;
       this.starfield.streaks.material.opacity = jumping ? Math.sin(swooshProgress * Math.PI) * 0.9 : 0;
     }
     if (this.homeSystemRing) this.homeSystemRing.quaternion.copy(this.camera.quaternion);
-    this.renderer.render(this.scene, this.camera);
+    if (this.mode === 'space_nav') {
+      this.renderer.render(this.backgroundScene, this.camera);
+      this.renderer.autoClear = false;
+      this.renderer.clearDepth();
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.autoClear = true;
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     if (this.mode === 'space_nav') {
       this.labels?.update(
         this.camera,
@@ -825,13 +843,13 @@ export class SpaceScene {
 
   setQuality() {
     if (!this.lastGalaxy || !this.starfield) return;
-    this.starRoot.remove(this.starfield.group);
+    this.backgroundScene.remove(this.starfield.group);
     this.starfield.group.traverse(child => {
       child.geometry?.dispose();
       child.material?.dispose();
     });
     this.starfield = createStarfield(THREE, this.lastGalaxy.seed, getStarCount());
-    this.starRoot.add(this.starfield.group);
+    this.backgroundScene.add(this.starfield.group);
     const random = createRng(`${this.lastGalaxy.seed}:twinkle`);
     this.starfield.points.userData.twinkleSpeed = 0.15 + random() * 0.2;
     this.resize();
@@ -856,6 +874,7 @@ export class SpaceScene {
     this.resizeObserver.disconnect();
     this.labels?.dispose();
     this.clearGroup(this.starRoot);
+    this.clearGroup(this.backgroundScene);
     this.clearGroup(this.planetRoot);
     this.clearGroup(this.locationRoot);
     for (const texture of this.textureCache.values()) texture.dispose();

@@ -165,7 +165,7 @@ test('overview fits every star in the viewport and paths follow visit order', ()
   }
 });
 
-test('route overview zooms toward the track and keeps it visible throughout the 20-degree orbit', () => {
+test('route overview keeps the track visible throughout an inclined circular orbit', () => {
   const systems = [
     { id: 1, position: { x: -100, y: -70, z: -30 } },
     { id: 2, position: { x: 100, y: 70, z: 30 } },
@@ -176,11 +176,10 @@ test('route overview zooms toward the track and keeps it visible throughout the 
     const camera = new THREE.PerspectiveCamera(48, aspect, 0.05, 1000);
     const full = getGalaxyOverview(systems, 1, camera);
     const route = getGalaxyOverview(systems, 1, camera, [3, 4]);
-    assert.ok(route.distance < full.distance);
     assert.ok(route.distance >= full.distance * 0.7);
     assert.ok(route.center.x > full.center.x);
     assert.ok(route.center.y > full.center.y);
-    for (const seconds of [0, 7.5, 15, 22.5, 30]) {
+    for (let seconds = 0; seconds <= 90; seconds += 1.5) {
       camera.position.copy(getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, seconds));
       camera.lookAt(route.center);
       camera.updateMatrixWorld();
@@ -190,13 +189,20 @@ test('route overview zooms toward the track and keeps it visible throughout the 
       }
     }
     const start = getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, 0);
-    const left = getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, 7.5);
-    const right = getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, 22.5);
-    const horizontalOffset = position => position.clone().sub(route.galaxyCenter).setY(0);
-    const leftAngle = horizontalOffset(start).angleTo(horizontalOffset(left));
-    const sweep = horizontalOffset(left).angleTo(horizontalOffset(right));
-    assert.ok(Math.abs(THREE.MathUtils.radToDeg(leftAngle) - 10) < 0.001);
-    assert.ok(Math.abs(THREE.MathUtils.radToDeg(sweep) - 20) < 0.001);
+    const quarter = getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, 22.5);
+    const half = getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, 45);
+    const end = getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, 90);
+    const startOffset = start.clone().sub(route.galaxyCenter);
+    const quarterOffset = quarter.clone().sub(route.galaxyCenter);
+    const halfOffset = half.clone().sub(route.galaxyCenter);
+    assert.ok(Math.abs(startOffset.length() - quarterOffset.length()) < 1e-10);
+    assert.ok(Math.abs(startOffset.angleTo(quarterOffset) - Math.PI / 2) < 1e-10);
+    assert.ok(Math.abs(startOffset.angleTo(halfOffset) - Math.PI) < 1e-10);
+    assert.ok(end.distanceTo(start) < 1e-10);
+    assert.ok(Math.abs(quarter.y - start.y) > 1);
+    const emptyStart = getOverviewCameraPosition(full.center, full.galaxyCenter, full.distance, 0);
+    const emptyHalf = getOverviewCameraPosition(full.center, full.galaxyCenter, full.distance, 45);
+    assert.ok(Math.abs(emptyStart.y - emptyHalf.y) > 1);
     assert.deepEqual(getGalaxyOverview(systems, 1, camera, [999]), full);
   }
 });

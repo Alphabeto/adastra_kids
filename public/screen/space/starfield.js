@@ -1,13 +1,18 @@
-import { createRng } from '/shared/rng.js';
+import { createRng } from '../../../shared/rng.js';
+
+const STARFIELD_RADIUS = 100;
 
 export function createStarfield(THREE, seed, count) {
   const random = createRng(`${seed}:starfield`);
   const positions = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
   for (let index = 0; index < count; index += 1) {
-    positions[index * 3] = (random() - 0.5) * 140;
-    positions[index * 3 + 1] = (random() - 0.5) * 90;
-    positions[index * 3 + 2] = (random() - 0.5) * 100;
+    const y = random() * 2 - 1;
+    const angle = random() * Math.PI * 2;
+    const horizontal = Math.sqrt(1 - y * y);
+    positions[index * 3] = Math.cos(angle) * horizontal * STARFIELD_RADIUS;
+    positions[index * 3 + 1] = y * STARFIELD_RADIUS;
+    positions[index * 3 + 2] = Math.sin(angle) * horizontal * STARFIELD_RADIUS;
     sizes[index] = 0.35 + random() * 1.5;
   }
   const geometry = new THREE.BufferGeometry();
@@ -44,7 +49,10 @@ export function createStarfield(THREE, seed, count) {
     const x = positions[index * 3];
     const y = positions[index * 3 + 1];
     const z = positions[index * 3 + 2];
-    streakPositions.push(x, y, z, x, y, z - 1.4);
+    const horizontal = Math.hypot(x, z);
+    const tangentX = horizontal > 0.001 ? -z / horizontal : 1;
+    const tangentZ = horizontal > 0.001 ? x / horizontal : 0;
+    streakPositions.push(x, y, z, x + tangentX * 1.4, y, z + tangentZ * 1.4);
   }
   const streakGeometry = new THREE.BufferGeometry();
   streakGeometry.setAttribute('position', new THREE.Float32BufferAttribute(streakPositions, 3));

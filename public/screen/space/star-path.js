@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { getInclinedOrbitPosition } from './star-camera.js';
+
+const OVERVIEW_HEIGHT_RATIO = 0.3;
 
 export function getStarPathPoints(systems, visitedStars, scale) {
   const positions = new Map(systems.map(system => [system.id, system.position]));
@@ -26,13 +29,17 @@ export function getGalaxyOverview(systems, scale, camera, visitedStars = []) {
   const pathCenter = new THREE.Box3().setFromPoints(pathPoints).getCenter(new THREE.Vector3());
   const center = galaxyCenter.clone().lerp(pathCenter, 0.5);
   const pathRadius = Math.max(1, ...pathPoints.map(point => point.distanceTo(center)));
-  const orbitAllowance = 2 * center.distanceTo(galaxyCenter) * Math.sin(THREE.MathUtils.degToRad(5));
-  const distance = Math.max(galaxyDistance * 0.7, pathRadius / Math.sin(halfFov) * 1.2 + orbitAllowance);
+  const offset = center.clone().sub(galaxyCenter);
+  const requiredRadius = pathRadius / Math.sin(halfFov) * 1.2 + offset.length();
+  const direction = new THREE.Vector3(0, OVERVIEW_HEIGHT_RATIO, 1);
+  const projection = offset.dot(direction);
+  const safeDistance = (Math.sqrt(projection ** 2
+    + direction.lengthSq() * (requiredRadius ** 2 - offset.lengthSq())) - projection) / direction.lengthSq();
+  const distance = Math.max(galaxyDistance * 0.7, safeDistance);
   return { center, galaxyCenter, distance, radius };
 }
 
 export function getOverviewCameraPosition(center, galaxyCenter, distance, elapsedSeconds) {
-  const angle = THREE.MathUtils.degToRad(10) * Math.sin(elapsedSeconds * Math.PI / 15);
-  const offset = center.clone().add(new THREE.Vector3(0, 0, distance)).sub(galaxyCenter);
-  return galaxyCenter.clone().add(offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle));
+  const offset = center.clone().add(new THREE.Vector3(0, distance * OVERVIEW_HEIGHT_RATIO, distance)).sub(galaxyCenter);
+  return getInclinedOrbitPosition(galaxyCenter, offset, elapsedSeconds);
 }
