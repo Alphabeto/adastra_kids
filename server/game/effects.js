@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export const EFFECT_NAMES = new Set([
   'hull',
   'health',
@@ -27,7 +29,14 @@ export function validateEffect(effect, label = 'effect') {
     throw new Error(`${label} debe tener el campo "do" como texto.`);
   }
   if (!EFFECT_NAMES.has(effect.do)) throw new Error(`Efecto desconocido "${effect.do}" en ${label}.`);
-  if (['hull', 'health', 'timeUnits', 'fuel', 'stars', 'score'].includes(effect.do)
+  const healthRange = effect.do === 'health' && (Object.hasOwn(effect, 'minDelta') || Object.hasOwn(effect, 'maxDelta'));
+  if (healthRange && (Object.hasOwn(effect, 'delta')
+    || !Number.isSafeInteger(effect.minDelta) || !Number.isSafeInteger(effect.maxDelta)
+    || effect.minDelta > effect.maxDelta || effect.maxDelta >= 281474976710655
+    || effect.maxDelta - effect.minDelta >= 281474976710655)) {
+    throw new Error(`${label} debe tener un rango de salud entero válido, sin delta.`);
+  }
+  if (!healthRange && ['hull', 'health', 'timeUnits', 'fuel', 'stars', 'score'].includes(effect.do)
     && !Number.isFinite(Number(effect.delta))) {
     throw new Error(`${label}.delta debe ser numérico.`);
   }
@@ -73,10 +82,14 @@ export function applyEffects(state, effects, ctx = {}) {
         break;
       }
       case 'health': {
-        const maxHealth = ctx.maxHealth ?? state.maxHealth ?? 4;
-        const delta = Number(effect.delta);
+        const maxHealth = Math.min(100, ctx.maxHealth ?? state.maxHealth ?? 100);
+        const delta = Object.hasOwn(effect, 'minDelta')
+          ? (ctx.randomInt || randomInt)(effect.minDelta, effect.maxDelta + 1)
+          : Number(effect.delta);
         if (!Number.isFinite(delta)) throw new Error('health.delta debe ser numérico.');
+        const previousHealth = next.health ?? maxHealth;
         next.health = Math.max(0, Math.min(maxHealth, (next.health ?? maxHealth) + delta));
+        fx.push({ type: 'health_changed', delta: next.health - previousHealth });
         break;
       }
       case 'timeUnits': {

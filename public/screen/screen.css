@@ -36,11 +36,15 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .location-copy h2 { margin: 0; color: #fff; font-size: clamp(30px, 5vw, 64px); line-height: 1.05; }
 .location-planet { margin: 14px 0 0; color: #d3deeb; font-size: clamp(15px, 1.8vw, 21px); letter-spacing: .06em; }
 .location-coordinate { position: absolute; top: 24px; right: 28px; color: #a4eff5; font-size: 34px; text-shadow: 0 0 18px #3cd8e8; }
-.encounter-overlay { position: absolute; z-index: 3; right: clamp(16px, 4vw, 56px); bottom: clamp(20px, 5vh, 60px); width: min(460px, 42vw); padding: 20px 24px; border: 1px solid #8ce7f0; border-radius: 8px; background: #07111be8; box-shadow: 0 0 28px #32bed044; text-align: left; }
+.encounter-overlay { position: absolute; z-index: 3; top: 50%; left: 50%; width: 70%; height: 70%; transform: translate(-50%, -50%); overflow: auto; padding: clamp(16px, 2.5vw, 36px); border: 1px solid #8ce7f0; border-radius: 8px; background: #07111bf2; box-shadow: 0 0 28px #32bed044; text-align: center; }
 .encounter-overlay[hidden] { display: none; }
-.encounter-title { margin: 0 0 8px; color: #8ce7f0; font-size: clamp(16px, 2vw, 24px); font-weight: 700; }
-.encounter-text { margin: 0; color: #fff; font-size: clamp(15px, 1.7vw, 21px); line-height: 1.4; }
-.roll-dial { position: relative; display: grid; width: 116px; height: 116px; place-content: center; margin: 18px auto 0; border: 5px solid #f6d67e; border-radius: 50%; background: conic-gradient(#234c71 0 20deg, #f6d67e 20deg 35deg, #17304d 35deg 65deg, #8ce7f0 65deg 80deg, #234c71 80deg 130deg, #f6d67e 130deg 145deg, #17304d 145deg 190deg, #8ce7f0 190deg 205deg, #234c71 205deg 265deg, #f6d67e 265deg 280deg, #17304d 280deg 330deg, #8ce7f0 330deg 345deg, #234c71 345deg); color: #fff; text-align: center; box-shadow: 0 0 20px #f6d67e66; }
+.encounter-images { display: flex; gap: 8px; }
+.encounter-image { display: block; min-width: 0; width: 100%; height: clamp(90px, 25vh, 300px); margin-bottom: 16px; border-radius: 4px; object-fit: contain; background: #101b30; }
+.encounter-image:not([hidden]) { flex: 1 1 0; }
+.encounter-image[hidden] { display: none; }
+.encounter-title { margin: 0 0 8px; color: #8ce7f0; font-size: clamp(20px, 2.5vw, 36px); font-weight: 700; }
+.encounter-text { margin: 0; color: #fff; font-size: clamp(17px, 2vw, 28px); line-height: 1.4; }
+.roll-dial { position: relative; display: grid; width: 116px; height: 116px; place-content: center; margin: 18px auto 40px; border: 5px solid #f6d67e; border-radius: 50%; background: conic-gradient(#234c71 0 20deg, #f6d67e 20deg 35deg, #17304d 35deg 65deg, #8ce7f0 65deg 80deg, #234c71 80deg 130deg, #f6d67e 130deg 145deg, #17304d 145deg 190deg, #8ce7f0 190deg 205deg, #234c71 205deg 265deg, #f6d67e 265deg 280deg, #17304d 280deg 330deg, #8ce7f0 330deg 345deg, #234c71 345deg); color: #fff; text-align: center; box-shadow: 0 0 20px #f6d67e66; }
 .roll-dial[hidden] { display: none; }
 .roll-dial.spinning { animation: dial-spin 1.4s cubic-bezier(.15,.7,.2,1) both; }
 .roll-dial > span:first-child { font-size: 36px; font-weight: 800; }
@@ -61,6 +65,9 @@ body.space-active .stage > .planet { display: none; }
 .status-seed { color: #8391ab; font-variant-numeric: tabular-nums; }
 .resource { display: flex; align-items: center; gap: 7px; color: #e4e9f3; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .resource > span:last-child { font-size: 15px; font-weight: 600; }
+.health-meter { position: relative; width: clamp(95px, 10vw, 150px); height: 24px; overflow: hidden; border: 1px solid #399765; border-radius: 3px; background: #071d17; box-shadow: inset 0 0 12px #08703c66, 0 0 10px #19c66b33; }
+.health-fill { height: 100%; background: linear-gradient(90deg, #176b3e, #58ed91); transition: width .6s ease; }
+.health-meter span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 8px #000; }
 .overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(4, 8, 24, .92); }
 .overlay.hidden { display: none; }
 button.primary { min-height: 112px; min-width: 360px; border: 0; border-radius: 4px; background: #080d24; color: #171100; font-size: 42px; font-weight: 500; }
@@ -97,7 +104,7 @@ button.primary { min-height: 112px; min-width: 360px; border: 0; border-radius: 
   .status-divider { display: none; }
   .location-screen { padding: 20px; }
   .location-copy { width: 100%; padding: 20px; }
-  .encounter-overlay { right: 12px; bottom: 12px; width: min(460px, calc(100% - 24px)); }
+  .encounter-overlay { width: 90%; height: 85%; }
 }
 @media (max-width: 420px) {
   .status { flex-direction: column; gap: 8px; }

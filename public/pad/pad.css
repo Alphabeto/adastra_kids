@@ -11,6 +11,9 @@ header { display: flex; align-items: center; justify-content: space-between; min
 .tu-meter { display: flex; align-items: center; flex: 1 1 100%; gap: 10px; }
 .tu-track { position: relative; flex: 1; height: 26px; border: 1px solid #4587b7; border-radius: 3px; background: #030E25; box-shadow: inset 0 0 12px #0066a366, 0 0 10px #006cff33; overflow: hidden; }
 .tu-fill { height: 100%; background: linear-gradient(90deg, #095585, #42edf8); box-shadow: 0 0 12px #42edf899; transition: width .6s ease; }
+.health-meter .tu-label { color: #87efb0; }
+.health-meter .tu-track { border-color: #399765; box-shadow: inset 0 0 12px #08703c66, 0 0 10px #19c66b33; }
+.health-fill { background: linear-gradient(90deg, #176b3e, #58ed91); box-shadow: 0 0 12px #58ed9199; }
 .tu-value { position: absolute; inset: 0; display: grid; place-items: center; color: #daf8ff; font-size: 15px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 8px #000; }
 #controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-content: center; gap: 12px; padding: 12px; overflow-y: auto; }
 .control { display: contents; }

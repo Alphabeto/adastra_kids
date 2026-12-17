@@ -187,8 +187,8 @@ test('players can navigate to and revisit a previously visited planet', () => {
     fuel: 0,
     stars: 0,
     items: 0,
-    health: 4,
-    maxHealth: 4,
+    health: 100,
+    maxHealth: 100,
     artifactScore: 0,
     artifactsFound: 0,
     artifactsTotal: 5
@@ -326,8 +326,8 @@ test('players keep independent map, ship, and inventory state while mission prog
     fuel: content.config.ship.fuel,
     stars: 0,
     items: 0,
-    health: 4,
-    maxHealth: 4,
+    health: 100,
+    maxHealth: 100,
     artifactScore: 0,
     artifactsFound: 0,
     artifactsTotal: 5
@@ -351,8 +351,8 @@ test('players keep independent map, ship, and inventory state while mission prog
     fuel: content.config.ship.fuel - 2,
     stars: 8,
     items: 1,
-    health: 4,
-    maxHealth: 4,
+    health: 100,
+    maxHealth: 100,
     artifactScore: 0,
     artifactsFound: 0,
     artifactsTotal: 5

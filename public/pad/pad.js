@@ -67,23 +67,23 @@ function renderCharacter(character) {
   }
 }
 
-function renderTimeUnits(resources) {
-  const max = resources.maxTimeUnits || 1000;
-  const value = Math.max(0, Math.min(max, resources.timeUnits ?? 0));
+function renderMeter(name, labelText, accessibleLabel, value, max) {
+  max = max > 0 ? max : 100;
+  value = Math.max(0, Math.min(max, value ?? 0));
   const meter = document.createElement('div');
-  meter.className = 'tu-meter';
+  meter.className = `tu-meter ${name}-meter`;
   meter.setAttribute('role', 'meter');
-  meter.setAttribute('aria-label', 'Unidades de tiempo');
+  meter.setAttribute('aria-label', accessibleLabel);
   meter.setAttribute('aria-valuemin', '0');
   meter.setAttribute('aria-valuemax', String(max));
   meter.setAttribute('aria-valuenow', String(value));
   const label = document.createElement('strong');
   label.className = 'tu-label';
-  label.textContent = 'TU';
+  label.textContent = labelText;
   const track = document.createElement('div');
   track.className = 'tu-track';
   const fill = document.createElement('div');
-  fill.className = 'tu-fill';
+  fill.className = `tu-fill ${name}-fill`;
   fill.style.width = `${(value / max) * 100}%`;
   const amount = document.createElement('span');
   amount.className = 'tu-value';
@@ -97,24 +97,31 @@ function renderPlayerResources(resources = {}) {
   const values = [
     ['Combustible', resources.fuel ?? 0],
     ['Estrellas', resources.stars ?? 0],
-    ['Salud', `${resources.health ?? 0}/${resources.maxHealth ?? 0}`],
     ['Piezas', `${resources.artifactsFound ?? 0}/${resources.artifactsTotal ?? 0}`],
     ['Puntos', resources.artifactScore ?? 0],
     ['Objetos', resources.items ?? 0]
   ];
-  const previous = playerResources.querySelector('.tu-fill');
-  const meter = renderTimeUnits(resources);
-  const fill = meter.querySelector('.tu-fill');
-  const target = fill.style.width;
-  if (previous) fill.style.width = previous.style.width;
-  playerResources.replaceChildren(meter, ...values.map(([label, value]) => {
+  const meters = [
+    renderMeter('time', 'TU', 'Unidades de tiempo', resources.timeUnits, resources.maxTimeUnits || 1000),
+    renderMeter('health', 'Salud', 'Salud', resources.health, resources.maxHealth || 100)
+  ];
+  const animations = meters.map(meter => {
+    const fill = meter.querySelector('.tu-fill');
+    const previous = playerResources.querySelector(`.${fill.className.split(' ')[1]}`);
+    const target = fill.style.width;
+    if (previous) fill.style.width = previous.style.width;
+    return { fill, target, previous };
+  });
+  playerResources.replaceChildren(...meters, ...values.map(([label, value]) => {
     const entry = document.createElement('span');
     const name = document.createElement('strong');
     name.textContent = `${label}: `;
     entry.append(name, document.createTextNode(String(value)));
     return entry;
   }));
-  if (previous) requestAnimationFrame(() => { fill.style.width = target; });
+  for (const { fill, target, previous } of animations) {
+    if (previous) requestAnimationFrame(() => { fill.style.width = target; });
+  }
 }
 
 function dismissStarPath() {

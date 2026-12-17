@@ -1,5 +1,6 @@
 import { connectSocket } from '/shared/socket.js';
 import { renderControls } from '/shared/controls.js';
+import { renderContentImage } from '/shared/content-images.js';
 
 const socket = connectSocket();
 const padStatus = document.querySelector('#padStatus');
@@ -12,18 +13,13 @@ const renderStats = document.querySelector('#renderStats');
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
 let threeEnabled = new URLSearchParams(window.location.search).get('no3d') !== '1';
 const location3dRequested = new URLSearchParams(window.location.search).get('location3d') === '1';
-const locationImages = [
-  '/img/locations/aurora.jpg',
-  '/img/locations/city001.jpg',
-  '/img/locations/city002.jpg',
-  '/img/locations/pegasus.jpeg'
-];
 let director = null;
 let currentView = null;
 let animatedRollId = null;
 let rollTimer = null;
 let rollInterval = null;
 debugPanel.hidden = !debugEnabled;
+overlay.classList.add('hidden');
 
 function showLocationHtml(view) {
   const isLocationView = [
@@ -46,13 +42,7 @@ function updateLocationScreen(view) {
   locationScreen.hidden = !visible;
   if (!visible) return;
 
-  const locationImage = locationImages[
-    Number.isFinite(Number(view.location.id))
-      ? Math.abs(Math.trunc(Number(view.location.id))) % locationImages.length
-      : 0
-  ];
-  const imageElement = document.querySelector('#locationImage');
-  if (imageElement.getAttribute('src') !== locationImage) imageElement.src = locationImage;
+  renderContentImage(document.querySelector('#locationImage'), view.location.visual);
   document.querySelector('#locationName').textContent = view.location.name;
   document.querySelector('#locationPlanet').textContent = view.location.planet;
 }
@@ -61,6 +51,8 @@ function updateEncounterScreen(view) {
   const encounter = view.encounter;
   const panel = document.querySelector('#encounterOverlay');
   panel.hidden = !encounter;
+  renderContentImage(document.querySelector('#encounterImage'), encounter?.visual);
+  renderContentImage(document.querySelector('#encounterSecondaryImage'), encounter?.secondaryVisual);
   if (!encounter) {
     clearInterval(rollInterval);
     clearTimeout(rollTimer);
@@ -177,6 +169,12 @@ socket.on('screen:view', view => {
   document.querySelector('#narration').textContent = view.narration;
   document.querySelector('#hull').textContent = view.status.hull;
   document.querySelector('#health').textContent = `${view.status.health}/${view.status.maxHealth}`;
+  const healthMeter = document.querySelector('#healthMeter');
+  const healthMax = view.status.maxHealth > 0 ? view.status.maxHealth : 100;
+  const health = Math.max(0, Math.min(healthMax, view.status.health));
+  healthMeter.setAttribute('aria-valuemax', String(healthMax));
+  healthMeter.setAttribute('aria-valuenow', String(health));
+  document.querySelector('#healthFill').style.width = `${health / healthMax * 100}%`;
   document.querySelector('#artifactScore').textContent = view.status.artifactScore;
   document.querySelector('#absoluteDay').textContent = view.time.absoluteDay;
   document.querySelector('#gameDay').textContent = view.time.gameDay;

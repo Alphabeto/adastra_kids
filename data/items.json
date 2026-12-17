@@ -4,7 +4,7 @@
   { "id": "iman", "name": "Imán", "emoji": "🧲", "description": "", "type": "tool", "effects": {}, "tags": ["tool", "magnet"], "uses": null, "consumable": false },
   { "id": "rayo_cosquillas", "name": "Rayo cosquillas", "emoji": "⚡", "description": "", "type": "tool", "effects": {}, "tags": ["tool", "electric"], "uses": null, "consumable": false },
   { "id": "paraguas_espacial", "name": "Paraguas espacial", "emoji": "☂️", "description": "", "type": "equipment", "effects": {}, "tags": ["defensa", "weather"], "uses": null, "consumable": false },
-  { "id": "celda_combustible", "name": "Celda de combustible", "emoji": "🔋", "description": "", "type": "resource", "effects": {}, "tags": ["fuel", "resource"], "uses": 1, "consumable": true },
+  { "id": "celda_combustible", "name": "Celda de combustible", "emoji": "🔋", "description": "", "image": "/img/item/green_pod.png", "type": "resource", "effects": {}, "tags": ["fuel", "resource"], "uses": 1, "consumable": true },
   { "id": "llave_cristal", "name": "Llave de cristal", "emoji": "🗝️", "description": "", "type": "key", "effects": {}, "tags": ["key"], "uses": null, "consumable": false },
   { "id": "tarjeta_acceso", "name": "Tarjeta de acceso", "emoji": "💳", "description": "", "type": "key", "effects": {}, "tags": ["key", "card"], "uses": null, "consumable": false }
 ]

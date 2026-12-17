@@ -36,7 +36,7 @@ test('effects are immutable and produce serializable state', () => {
 test('resource effects clamp health, fuel, TU, and individual score to valid minima', () => {
   const state = createInitialState(content);
   const result = applyEffects(state, [
-    { do: 'health', delta: -20 },
+    { do: 'health', delta: -200 },
     { do: 'fuel', delta: -20 },
     { do: 'timeUnits', delta: -800 },
     { do: 'score', delta: -10 }
@@ -54,6 +54,30 @@ test('resource effects clamp health, fuel, TU, and individual score to valid min
   assert.equal(restored.health, content.config.player.maxHealth);
   assert.equal(restored.fuel, content.config.ship.maxFuel);
   assert.equal(restored.timeUnits, 520);
+});
+
+test('health ranges include both bounds and clamp actual healing to 100', () => {
+  const state = { ...createInitialState(content), health: 50 };
+  for (const [effect, expectedBounds] of [
+    [{ do: 'health', minDelta: -30, maxDelta: -10 }, [-30, -9]],
+    [{ do: 'health', minDelta: 10, maxDelta: 30 }, [10, 31]]
+  ]) {
+    for (const chooseMaximum of [false, true]) {
+      const result = applyEffects(state, [effect], {
+        randomInt: (min, max) => {
+          assert.deepEqual([min, max], expectedBounds);
+          return chooseMaximum ? max - 1 : min;
+        }
+      });
+      assert.equal(result.state.health, 50 + (chooseMaximum ? effect.maxDelta : effect.minDelta));
+    }
+  }
+  const healed = applyEffects({ ...state, health: 95 }, [{ do: 'health', minDelta: 10, maxDelta: 30 }]);
+  assert.equal(healed.state.health, 100);
+  assert.equal(healed.fx[0].delta, 5);
+  assert.throws(() => applyEffects(state, [{ do: 'health', minDelta: 30, maxDelta: 10 }]), /rango de salud/);
+  assert.throws(() => applyEffects(state, [{ do: 'health', minDelta: 10 }]), /rango de salud/);
+  assert.throws(() => applyEffects(state, [{ do: 'health', delta: 1, minDelta: 10, maxDelta: 30 }]), /rango de salud/);
 });
 
 test('invalid effects and conditions throw clear validation errors', () => {
@@ -205,4 +229,39 @@ test('version 4 saves gain stable key-event placements and new player stats', ()
   assert.equal(loaded.characters[0].gameState.maxFuel, content.config.ship.maxFuel);
   assert.equal(loaded.characters[0].gameState.artifactScore, 0);
   rmSync(directory, { recursive: true, force: true });
+});
+
+test('version 6 health is scaled per player and a zero-health player enters recovery', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-v6-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    const galaxy = generateGalaxy('v6-migration', content);
+    const state = {
+      ...createInitialState(content),
+      schemaVersion: 6,
+      galaxy,
+      health: 2,
+      maxHealth: 4,
+      characters: [
+        { seat: 'kid1', gameState: { stage: 'GALAXY_MAP', health: 2, maxHealth: 4 } },
+        { seat: 'kid2', gameState: { stage: 'ROOM_RESULT', health: 0, maxHealth: 4 } }
+      ]
+    };
+    writeSave(file, state);
+    const loaded = loadSave(file, createInitialState, content);
+    assert.equal(loaded.health, 50);
+    assert.equal(loaded.maxHealth, 100);
+    assert.equal(loaded.characters[0].gameState.health, 50);
+    assert.equal(loaded.characters[1].gameState.health, 0);
+    assert.equal(loaded.characters[1].gameState.recoveryTurns, 2);
+    assert.equal(loaded.characters[1].gameState.selectedSystemId, galaxy.homeSystemId);
+    assert.equal('galaxy' in loaded.characters[1].gameState, false);
+
+    writeSave(file, loaded);
+    const reloaded = loadSave(file, createInitialState, content);
+    assert.equal(reloaded.characters[1].gameState.recoveryTurns, 2);
+    assert.equal(reloaded.characters[1].gameState.recoveryPendingStart, true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

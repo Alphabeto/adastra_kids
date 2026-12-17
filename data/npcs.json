@@ -11,7 +11,8 @@
     "name": "Luma",
     "emoji": "👩‍🚀",
     "kind": "friend",
-    "description": "Una cartógrafa espacial simpática y curiosa.",
+    "image": "/img/character/char2.png",
+    "description": "Una cartógrafa alienígena simpática y curiosa.",
     "dialogue": ["¡Hola, exploradores! ¿Os ayudo a buscar?"]
   },
   {
@@ -19,14 +20,16 @@
     "name": "Tiko",
     "emoji": "👾",
     "kind": "friend",
-    "description": "Un pequeño robot explorador que conoce muchos planetas.",
-    "dialogue": ["¡Tiko detecta algo interesante por aquí!"]
+    "image": "/img/character/char3.png",
+    "description": "Un explorador reptiliano que conoce muchos planetas.",
+    "dialogue": ["Este planeta ya no tiene secretos para mí."]
   },
   {
     "id": "zorak",
     "name": "Zorak",
     "emoji": "🛸",
     "kind": "foe",
+    "image": "/img/character/char4.png",
     "description": "Un pirata espacial que intenta asustar a la tripulación.",
     "dialogue": ["¡Alto ahí! ¡Este sector es mío!"],
     "defenseText": "¡Zorak lanza una descarga! Elegid cómo os defendéis."
@@ -36,8 +39,28 @@
     "name": "Gremlin",
     "emoji": "👹",
     "kind": "foe",
-    "description": "Un gremlin juguetón que dispara chispas desde su escondite.",
+    "image": "/img/character/char5.png",
+    "description": "Un travieso alienígena acorazado que dispara chispas desde su escondite.",
     "dialogue": ["¡Je, je! ¡A ver si esquiváis esto!"],
-    "defenseText": "¡El gremlin lanza una chispa! Elegid cómo os defendéis."
+    "defenseText": "Un Alien os lanza un rayo. Eige como defenderte!"
+  },
+  {
+    "id": "bruno",
+    "name": "Bruno",
+    "emoji": "🧑‍🚀",
+    "kind": "friend",
+    "image": "/img/character/char1.png",
+    "description": "Un mecánico espacial que siempre está listo para ayudar.",
+    "dialogue": ["¡Hola, tripulación! Me encanta descubrir lugares nuevos."]
+  },
+  {
+    "id": "centinela",
+    "name": "Centinela",
+    "emoji": "🤖",
+    "kind": "foe",
+    "image": "/img/character/char6.png",
+    "description": "Un guardián acorazado que protege esta zona.",
+    "dialogue": ["Acceso no autorizado."],
+    "defenseText": "¡El centinela activa sus defensas! Elegid cómo os defendéis."
   }
 ]

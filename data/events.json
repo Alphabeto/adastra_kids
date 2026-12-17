@@ -5,8 +5,8 @@
     "emoji": "☄️",
     "type": "event",
     "weight": 3,
-    "description": "¡Una roca os roza durante la lluvia de meteoritos! Perdéis 1 de salud.",
-    "effects": [{ "do": "health", "delta": -1 }]
+    "description": "¡Una roca os roza durante la lluvia de meteoritos!",
+    "effects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }]
   },
   {
     "id": "averia_motor",
@@ -41,8 +41,8 @@
     "emoji": "✨",
     "type": "event",
     "weight": 2,
-    "description": "Encontráis un refugio y recuperáis 1 de salud.",
-    "effects": [{ "do": "health", "delta": 1 }]
+    "description": "Encontráis un refugio donde descansar.",
+    "effects": [{ "do": "health", "minDelta": 10, "maxDelta": 30 }]
   },
   {
     "id": "zona_tranquila",
@@ -83,6 +83,22 @@
     "emoji": "👹",
     "type": "npc",
     "npcId": "gremlin",
+    "weight": 1
+  },
+  {
+    "id": "bruno_aparece",
+    "name": "Bruno aparece",
+    "emoji": "🧑‍🚀",
+    "type": "npc",
+    "npcId": "bruno",
+    "weight": 1
+  },
+  {
+    "id": "centinela_aparece",
+    "name": "El centinela ataca",
+    "emoji": "🤖",
+    "type": "npc",
+    "npcId": "centinela",
     "weight": 1
   }
 ]

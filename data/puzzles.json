@@ -2,6 +2,7 @@
   {
     "id": "rocas_puente",
     "type": "riddle",
+    "image": "/img/item/blue_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "Tengo cuatro patas y no puedo andar. ¿Qué soy?",
@@ -13,6 +14,7 @@
   {
     "id": "sombra",
     "type": "riddle",
+    "image": "/img/item/blue_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "Me sigues de día, pero desaparezco en la oscuridad. ¿Qué soy?",
@@ -24,6 +26,7 @@
   {
     "id": "eco",
     "type": "riddle",
+    "image": "/img/item/blue_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "Repito lo que dices, pero no tengo boca. ¿Qué soy?",

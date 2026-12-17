@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 6;
+export const SAVE_SCHEMA_VERSION = 7;
 
 const playerStateFields = [
   'stage',
@@ -35,9 +35,13 @@ const playerStateFields = [
   'roomIndex',
   'turnIndex',
   'lastResult',
+  'resultVisual',
+  'resultSecondaryVisual',
   'timeUnits',
   'health',
   'maxHealth',
+  'recoveryTurns',
+  'recoveryPendingStart',
   'artifactScore',
   'interactionQueue',
   'interaction',
@@ -87,13 +91,50 @@ export function activatePlayer(state, seat) {
   return {
     ...state,
     ...player.gameState,
+    resultVisual: player.gameState.resultVisual ?? null,
+    resultSecondaryVisual: player.gameState.resultSecondaryVisual ?? null,
+    recoveryTurns: player.gameState.recoveryTurns ?? 0,
+    recoveryPendingStart: player.gameState.recoveryPendingStart ?? false,
     activePlayerSeat: seat
+  };
+}
+
+export function sendPlayerHomeForRecovery(state) {
+  const homeSystemId = state.galaxy.homeSystemId;
+  return {
+    ...state,
+    stage: 'GALAXY_MAP',
+    selectedSystemId: homeSystemId,
+    currentSystemId: null,
+    selectedPlanetId: null,
+    selectedLocationId: null,
+    currentPlanetId: null,
+    currentLocationId: null,
+    position: { systemId: homeSystemId, planetId: null, locationId: null },
+    travel: null,
+    mapNavigation: null,
+    showStarPath: false,
+    inventoryOpen: false,
+    interaction: null,
+    interactionQueue: [],
+    recoveryTurns: 2,
+    recoveryPendingStart: true
   };
 }
 
 export function passPlayerTurn(state, timeConfig = { perTurn: 500, max: 1000 }) {
   if (!state.characters?.length) return state;
-  const savedState = saveActivePlayer(state);
+  let leavingState = state;
+  if (state.recoveryTurns > 0) {
+    const remaining = state.recoveryPendingStart ? state.recoveryTurns : state.recoveryTurns - 1;
+    leavingState = {
+      ...state,
+      recoveryTurns: remaining,
+      recoveryPendingStart: false,
+      ...(remaining === 0 ? { health: Math.min(100, state.maxHealth), stage: 'GALAXY_MAP', lastResult: '', lastRoll: null } : {})
+    };
+  }
+  const savedState = saveActivePlayer(leavingState);
   const currentIndex = savedState.characters.findIndex(player => player.seat === savedState.activePlayerSeat);
   const characters = savedState.characters.map(player => player.seat === savedState.activePlayerSeat
     && player.gameState?.stage === 'ROOM_RESULT'
@@ -158,8 +199,10 @@ export function createInitialState(content, seed = randomUUID()) {
     cargoSlots: content?.config?.ship?.cargoSlots ?? 6,
     hull: content?.config?.ship?.hull ?? 6,
     maxHull: content?.config?.ship?.hull ?? 6,
-    health: content?.config?.player?.health ?? 4,
-    maxHealth: content?.config?.player?.maxHealth ?? 4,
+    health: content?.config?.player?.health ?? 100,
+    maxHealth: content?.config?.player?.maxHealth ?? 100,
+    recoveryTurns: 0,
+    recoveryPendingStart: false,
     stars: 0,
     artifactScore: 0,
     flags: {},
@@ -187,6 +230,8 @@ export function createInitialState(content, seed = randomUUID()) {
     saveMessage: '',
     roomIndex: 0,
     turnIndex: 0,
-    lastResult: ''
+    lastResult: '',
+    resultVisual: null,
+    resultSecondaryVisual: null
   };
 }

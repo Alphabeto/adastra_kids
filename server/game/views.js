@@ -53,6 +53,17 @@ function getPadCharacter(state, content) {
 
 export function buildPadView(state, content) {
   const padCharacter = getPadCharacter(state, content);
+  if (state.recoveryTurns > 0) {
+    return {
+      turn: padCharacter?.name || 'Equipo',
+      prompt: state.recoveryPendingStart
+        ? 'Has regresado al sistema de origen. Pasarás tus próximos 2 turnos recuperándote.'
+        : `Recuperándote en el sistema de origen. Te ${state.recoveryTurns === 1 ? 'queda 1 turno' : `quedan ${state.recoveryTurns} turnos`}.`,
+      character: padCharacter,
+      controls: [controlButton('pass_turn', 'Pasar turno', 'secondary')],
+      resources: getPlayerResources(state, content)
+    };
+  }
   if (state.inventoryOpen) {
     const items = (state.inventory || []).map(itemId => content.items.find(item => item.id === itemId)).filter(Boolean);
     return {
@@ -105,14 +116,12 @@ export function buildPadView(state, content) {
     PLANET_MAP: '',
     LOCATION_MAP: '',
     ROOM_SCENE: 'Preparados para explorar esta ubicación.',
-    ROOM_DIALOGUE: state.interaction?.text || 'Hablad con el personaje.',
-    ROOM_RIDDLE: state.lastResult?.startsWith('¡Casi!')
-      ? state.lastResult
-      : state.interaction?.text || 'Resuelve el acertijo.',
-    ROOM_DEFENSE: state.interaction?.text || '¡Defendeos!',
+    ROOM_DIALOGUE: '',
+    ROOM_RIDDLE: '',
+    ROOM_DEFENSE: '',
     ROOM_TURN: 'Elige qué hacer en esta ubicación.',
-    ROOM_RESULT: state.lastResult || 'No has encontrado nada interesante en esta ubicación.',
-    MISSION_COMPLETE: '¡Habéis reunido las cinco piezas! La máquina misteriosa se ha ensamblado.',
+    ROOM_RESULT: '',
+    MISSION_COMPLETE: '',
     ENDING: '¡Aventura completada!'
   }[state.stage];
 
@@ -239,9 +248,9 @@ export function buildPadView(state, content) {
     controls = [controlButton('continue', 'Jugar otra vez')];
   }
 
-  if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'].includes(state.stage)) {
-    controls = [...controls, controlButton('inventory', 'Mochila', 'secondary')];
-  }
+  // if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'].includes(state.stage)) {
+  //   controls = [...controls, controlButton('inventory', 'Mochila', 'secondary')];
+  // }
   if (['ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)) {
     controls = controls.filter(control => control.id !== 'inventory');
   }
@@ -363,20 +372,20 @@ export function buildScreenView(state, content, padConnected = false) {
     CHARACTER_SELECT: `Elegid vuestros personajes (${state.characters.length}/3).`,
     MISSION_SELECT: 'Escoged una misión para la tripulación.',
     BRIEFING: mission?.briefing || 'La aventura está a punto de comenzar. El texto de introducción se añadirá más adelante.',
-    GALAXY_MAP: 'Elegid un sistema en el mando.',
+    GALAXY_MAP: state.recoveryTurns > 0
+      ? 'El jugador está recuperándose en el sistema de origen.'
+      : 'Elegid un sistema en el mando.',
     PLANET_MAP: 'Elegid un planeta en el mando.',
     LOCATION_MAP: selectedLocation
       ? `Ubicación seleccionada: ${selectedLocation.name}.`
       : 'Elegid una ubicación en el mando.',
     ROOM_SCENE: `${planet?.name || 'Planeta'} · ${roomLabel}`,
-    ROOM_DIALOGUE: state.interaction?.text || state.lastResult || 'Un personaje quiere hablar con vosotros.',
-    ROOM_RIDDLE: state.lastResult?.startsWith('¡Casi!')
-      ? state.lastResult
-      : state.interaction?.text || 'Resuelve el acertijo.',
-    ROOM_DEFENSE: state.interaction?.text || '¡Defendeos!',
+    ROOM_DIALOGUE: '',
+    ROOM_RIDDLE: '',
+    ROOM_DEFENSE: '',
     ROOM_TURN: `${roomLabel} · turno de ${activeCharacter?.name || 'la tripulación'}.`,
-    ROOM_RESULT: state.lastResult,
-    MISSION_COMPLETE: mission?.finale || '¡Habéis completado la misión!',
+    ROOM_RESULT: '',
+    MISSION_COMPLETE: '',
     ENDING: '¡Fin de la aventura de prueba!'
   }[state.stage];
 
@@ -409,16 +418,32 @@ export function buildScreenView(state, content, padConnected = false) {
           : player.gameState?.artifactScore ?? 0
       };
     }),
-    encounter: inRoom
+    encounter: state.recoveryPendingStart
+      ? {
+          title: 'Recuperación',
+          text: state.lastResult,
+          roll: state.lastRoll,
+          visual: state.resultVisual || null,
+          secondaryVisual: state.resultSecondaryVisual || null
+        }
+      : inRoom
       ? state.stage === 'MISSION_COMPLETE'
         ? { title: mission?.name || 'Misión completada', text: mission?.finale || '¡Habéis completado la misión!', roll: null }
         : state.stage === 'ROOM_RESULT'
-          ? { title: state.lastRoll ? 'Defensa' : 'Exploración', text: state.lastResult || '', roll: state.lastRoll }
+          ? {
+              title: state.lastRoll ? 'Defensa' : 'Exploración',
+              text: state.lastResult || 'No has encontrado nada interesante en esta ubicación.',
+              roll: state.lastRoll,
+              visual: state.resultVisual || null,
+              secondaryVisual: state.resultSecondaryVisual || null
+            }
         : state.interaction
           ? {
               title: state.interaction.title,
+              visual: state.interaction.visual || null,
+              secondaryVisual: state.interaction.secondaryVisual || null,
               text: state.stage === 'ROOM_RIDDLE' && state.lastResult?.startsWith('¡Casi!')
-                ? state.lastResult
+                ? `${state.interaction.text} ${state.lastResult}`
                 : state.interaction.text,
               roll: null
             }
@@ -432,7 +457,12 @@ export function buildScreenView(state, content, padConnected = false) {
       ? {
           planet: planet.name,
           name: selectedLocation?.name || 'Elige ubicación',
-          id: selectedLocation?.id ?? null
+          id: selectedLocation?.id ?? null,
+          visual: {
+            category: 'location',
+            id: selectedLocation?.id,
+            image: content.adastra_locations.find(entry => entry.id === selectedLocation?.id)?.image
+          }
         }
       : null,
     seed: state.galaxy ? state.seed : '',

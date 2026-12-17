@@ -3,7 +3,8 @@
     "id": "nucleo_azul",
     "name": "Núcleo azul",
     "emoji": "🔷",
-    "description": "Un cristal que late con luz propia.",
+    "description": "Una esfera azul que late con luz propia.",
+    "image": "/img/item/blue_orb.png",
     "score": 10
   },
   {
@@ -31,7 +32,8 @@
     "id": "brujula_cosmica",
     "name": "Brújula cósmica",
     "emoji": "🧭",
-    "description": "Una aguja que señala algo más allá de las estrellas.",
+    "description": "Un dispositivo que señala algo más allá de las estrellas.",
+    "image": "/img/item/star_scanner.png",
     "score": 10
   }
 ]

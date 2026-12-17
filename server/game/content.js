@@ -101,6 +101,7 @@ export function validateContent(content) {
   assertFields(config.player, ['health', 'maxHealth'], 'config.json.player');
   assert(Number.isInteger(config.player.health) && config.player.health >= 0, 'config.json.player.health debe ser un entero no negativo.');
   assert(Number.isInteger(config.player.maxHealth) && config.player.maxHealth > 0, 'config.json.player.maxHealth debe ser un entero positivo.');
+  assert(config.player.maxHealth <= 100, 'config.json.player.maxHealth no puede superar 100.');
   assert(config.player.health <= config.player.maxHealth, 'config.json.player.health no puede superar maxHealth.');
   assert(config.ship.fuel <= config.ship.maxFuel, 'config.json.ship.fuel no puede superar maxFuel.');
   assertFields(config.encounters, [

@@ -3,7 +3,7 @@ import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
 import { assignKeyEvents, createVisitQueue, rollDefense } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
-import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer } from './state.js';
+import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getTravelCost, spendTimeUnits } from './timeUnits.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
@@ -80,6 +80,14 @@ function withEffectResult(state, effects, content) {
   };
 }
 
+function healthChangeText(fx) {
+  return fx.filter(effect => effect.type === 'health_changed').map(effect => (
+    effect.delta < 0
+      ? `Pierdes ${-effect.delta} de salud.`
+      : `Recuperas ${effect.delta} de salud.`
+  )).join(' ');
+}
+
 function clueResult(state, keyEvent, content) {
   const clue = content.clues.find(entry => `clue:${entry.id}` === keyEvent.id);
   const placement = state.keyEventAssignments.find(entry => (
@@ -105,7 +113,7 @@ function beginNextInteraction(state, content) {
     return { ...state, stage: 'ROOM_RESULT', interaction: null };
   }
   const [next, ...interactionQueue] = state.interactionQueue;
-  const base = { ...state, interactionQueue, interaction: null, lastRoll: null };
+  const base = { ...state, interactionQueue, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
   if (next.type === 'key') {
     const keyEvent = state.keyEventAssignments.find(entry => entry.id === next.keyEventId);
     if (!keyEvent || state.resolvedKeyEvents.includes(keyEvent.id)) {
@@ -131,6 +139,7 @@ function beginNextInteraction(state, content) {
         resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id],
         collectedArtifacts: [...state.collectedArtifacts, artifact.id],
         artifactScore: (state.artifactScore || 0) + artifact.score,
+        resultVisual: { category: 'item', id: artifact.id, image: artifact.image },
         lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} +${artifact.score} puntos para ${content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || 'quien la encuentra'}.${chainHint}`
       };
     }
@@ -146,6 +155,10 @@ function beginNextInteraction(state, content) {
         kind: 'clue',
         keyEventId: keyEvent.id,
         clueId: clue.id,
+        visual: puzzle
+          ? { category: 'riddle', id: puzzle.id, image: puzzle.image }
+          : { category: 'npc', id: npc?.id, image: npc?.image },
+        secondaryVisual: puzzle ? { category: 'npc', id: npc?.id, image: npc?.image } : null,
         title: npc?.name || 'Pista',
         text: `${clue.dialogue}${puzzle ? ` ${puzzle.data.question}` : ` ${clue.text}`}`,
         puzzleId: puzzle?.id || null
@@ -160,7 +173,14 @@ function beginNextInteraction(state, content) {
     return {
       ...withEffects,
       stage: 'ROOM_RESULT',
-      lastResult: event.description
+      resultVisual: (() => {
+        const gained = withEffects.fx.find(effect => effect.type === 'item_gained');
+        const item = content.items.find(entry => entry.id === gained?.itemId);
+        return item
+          ? { category: 'item', id: item.id, image: item.image }
+          : { category: 'encounter', id: event.id, image: event.image };
+      })(),
+      lastResult: [event.description, healthChangeText(withEffects.fx)].filter(Boolean).join(' ')
     };
   }
   const npc = content.npcs.find(entry => entry.id === event.npcId);
@@ -172,6 +192,7 @@ function beginNextInteraction(state, content) {
     lastResult: '',
     interaction: {
       kind: isFoe ? 'foe' : 'friend',
+      visual: { category: 'npc', id: npc.id, image: event.image || npc.image },
       title: npc.name,
       text: isFoe ? npc.defenseText : (npc.dialogue[0] || npc.description)
     }
@@ -187,7 +208,13 @@ function resolveRiddle(state, answer, content) {
   }
   const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
   const resolved = clueResult(state, keyEvent, content);
-  return { ...resolved, stage: 'ROOM_RESULT', interaction: null };
+  return {
+    ...resolved,
+    stage: 'ROOM_RESULT',
+    resultVisual: state.interaction.visual,
+    resultSecondaryVisual: state.interaction.secondaryVisual,
+    interaction: null
+  };
 }
 
 function resolveDefense(state, skill, content) {
@@ -208,6 +235,7 @@ function resolveDefense(state, skill, content) {
   return {
     ...result,
     stage: 'ROOM_RESULT',
+    resultVisual: state.interaction.visual,
     interaction: null,
     rollCounter: nextCounter,
     lastRoll: {
@@ -220,18 +248,27 @@ function resolveDefense(state, skill, content) {
       sides: rules.diceSides,
       skill
     },
-    lastResult: success
-      ? '¡Buena defensa! Habéis esquivado el ataque.'
-      : '¡El ataque os ha alcanzado! La tripulación pierde salud.'
+    lastResult: [
+      success ? '¡Buena defensa! Habéis esquivado el ataque.' : '¡El ataque os ha alcanzado!',
+      healthChangeText(result.fx)
+    ].filter(Boolean).join(' ')
   };
 }
 
 export function reduce(state, action, content) {
+  if (state.recoveryTurns > 0 && !['PASS_TURN', 'RESET'].includes(action.type)) return state;
   const baseState = state.showStarPath && action.type !== 'TOGGLE_STAR_PATH'
     ? { ...state, showStarPath: false }
     : state;
-  const nextState = reduceAction(baseState, action, content);
+  let nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
+  if (state.activePlayerSeat && state.galaxy && (state.health ?? 0) > 0
+    && nextState.activePlayerSeat === state.activePlayerSeat && nextState.health === 0) {
+    nextState = sendPlayerHomeForRecovery({
+      ...nextState,
+      lastResult: `${nextState.lastResult || 'Te has quedado sin salud.'} Regresas al sistema de origen para recuperarte durante dos turnos.`
+    });
+  }
   return nextState.activePlayerSeat === state.activePlayerSeat
     ? saveActivePlayer(nextState)
     : nextState;
@@ -314,10 +351,11 @@ function reduceAction(state, action, content) {
           return {
             ...clueResult(state, keyEvent, content),
             stage: 'ROOM_RESULT',
+            resultVisual: state.interaction.visual,
             interaction: null
           };
         }
-        return { ...state, stage: 'ROOM_RESULT', interaction: null };
+        return { ...state, stage: 'ROOM_RESULT', resultVisual: state.interaction?.visual, interaction: null };
       }
       if (state.stage === 'ROOM_RESULT') {
         if (state.interactionQueue.length) return beginNextInteraction(state, content);
@@ -510,6 +548,8 @@ function reduceAction(state, action, content) {
           roomIndex: continuingPlanet ? state.roomIndex : 0,
           turnIndex: 0,
           lastResult: '',
+          resultVisual: null,
+          resultSecondaryVisual: null,
           interaction: null,
           interactionQueue: visit.queue,
           encounterCounter: visit.encounterCounter
@@ -523,6 +563,8 @@ function reduceAction(state, action, content) {
       return {
         ...state,
         stage: 'ROOM_RESULT',
+        resultVisual: null,
+        resultSecondaryVisual: null,
         lastResult: action.skill === 'pass' ? '¡Turno pasado!' : '¡Acción de prueba completada!'
       };
 

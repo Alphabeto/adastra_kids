@@ -5,14 +5,14 @@
     "larga": { "rooms": 5 }
   },
   "ship": { "hull": 6, "fuel": 6, "maxFuel": 9, "cargoSlots": 6 },
-  "player": { "health": 4, "maxHealth": 4 },
+  "player": { "health": 100, "maxHealth": 100 },
   "encounters": {
     "diceSides": 6,
     "defenseTarget": 4,
     "defenseSkills": ["agilidad", "ingenio", "labia"],
     "bonusModifier": 1,
     "successEffects": [],
-    "failureEffects": [{ "do": "health", "delta": -1 }]
+    "failureEffects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }]
   },
   "keyEvents": {
     "firstClueMaxSystemDistance": 1,
@@ -23,7 +23,7 @@
     "perTurn": 500,
     "max": 1000,
     "minActionCost": 50,
-    "costs": { "starTravel": 500, "planetTravel": 100, "locationTravel": 50, "explore": 100 }
+    "costs": { "starTravel": 400, "planetTravel": 100, "locationTravel": 50, "explore": 100 }
   },
   "skillBonus": 2,
   "dice": "d6"
