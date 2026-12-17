@@ -12,7 +12,6 @@ const qualitySelect = document.querySelector('#debugQuality');
 const renderStats = document.querySelector('#renderStats');
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
 let threeEnabled = new URLSearchParams(window.location.search).get('no3d') !== '1';
-const location3dRequested = new URLSearchParams(window.location.search).get('location3d') === '1';
 let director = null;
 let currentView = null;
 let animatedRollId = null;
@@ -26,7 +25,7 @@ function showLocationHtml(view) {
     'ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'
   ].includes(view?.stage)
     && Boolean(view.location);
-  return isLocationView && (!location3dRequested || !threeEnabled);
+  return isLocationView;
 }
 
 function updateDirector(view) {
@@ -163,11 +162,8 @@ socket.on('connect', () => {
 });
 socket.on('screen:view', view => {
   currentView = view;
-  document.body.classList.toggle('space-active', ['space_nav', 'planet_location'].includes(view.scene?.name));
+  document.body.classList.toggle('space-active', view.scene?.name === 'space_nav');
   updateLocationScreen(view);
-  document.querySelector('#gameTitle').textContent = view.title;
-  document.querySelector('#narration').textContent = view.narration;
-  document.querySelector('#hull').textContent = view.status.hull;
   document.querySelector('#health').textContent = `${view.status.health}/${view.status.maxHealth}`;
   const healthMeter = document.querySelector('#healthMeter');
   const healthMax = view.status.maxHealth > 0 ? view.status.maxHealth : 100;
@@ -175,8 +171,21 @@ socket.on('screen:view', view => {
   healthMeter.setAttribute('aria-valuemax', String(healthMax));
   healthMeter.setAttribute('aria-valuenow', String(health));
   document.querySelector('#healthFill').style.width = `${health / healthMax * 100}%`;
-  document.querySelector('#artifactScore').textContent = view.status.artifactScore;
-  document.querySelector('#absoluteDay').textContent = view.time.absoluteDay;
+  const timeMeter = document.querySelector('#timeMeter');
+  const timeMax = view.status.maxTimeUnits > 0 ? view.status.maxTimeUnits : 1000;
+  const timeUnits = Math.max(0, Math.min(timeMax, view.status.timeUnits));
+  document.querySelector('#timeUnits').textContent = `${timeUnits}/${timeMax}`;
+  timeMeter.setAttribute('aria-valuemax', String(timeMax));
+  timeMeter.setAttribute('aria-valuenow', String(timeUnits));
+  document.querySelector('#timeFill').style.width = `${timeUnits / timeMax * 100}%`;
+  const activeCharacterBadge = document.querySelector('#activeCharacterBadge');
+  const activeCharacterImage = document.querySelector('#activeCharacterImage');
+  activeCharacterBadge.hidden = !view.activePlayer?.image;
+  if (view.activePlayer?.image) {
+    activeCharacterImage.src = view.activePlayer.image;
+    activeCharacterImage.alt = view.activePlayer.name;
+    activeCharacterBadge.style.setProperty('--character-color', view.activePlayer.color || '#54c8e8');
+  }
   document.querySelector('#gameDay').textContent = view.time.gameDay;
   document.querySelector('#turnBanner').textContent = view.activePlayer
     ? view.activePlayer.name
@@ -191,7 +200,6 @@ socket.on('screen:view', view => {
     score.textContent = `${player.name}: ${player.score}`;
     return score;
   }));
-  document.querySelector('#seedCode').textContent = view.seed ? `Semilla ${view.seed}` : '';
   padStatus.textContent = view.padConnected ? 'Mando conectado' : 'Esperando al mando';
   connectionIndicator.classList.toggle('connected', view.padConnected);
   updateDirector(view);

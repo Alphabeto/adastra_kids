@@ -234,7 +234,10 @@ test('event and NPC visuals follow the active encounter and survive player state
     interactionQueue: [{ type: 'random', eventId: 'meteoritos' }]
   };
   assert.deepEqual(buildScreenView(state, content).location.visual, {
-    category: 'location', id: location.id, image: undefined
+    category: 'location',
+    id: location.id,
+    image: undefined,
+    locationType: location.type
   });
   state = control(state, 'continue');
   assert.equal(buildScreenView(state, content).encounter.visual.id, 'meteoritos');

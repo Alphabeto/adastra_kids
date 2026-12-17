@@ -67,7 +67,7 @@ function disableAfterFailure(error) {
 export function update(view) {
   if (view) lastView = view;
   const sceneName = lastView?.scene?.name;
-  const hasScene = sceneName === 'space_nav' || sceneName === 'planet_location';
+  const hasScene = sceneName === 'space_nav';
   if (container) container.hidden = !hasScene || !enabled || !available;
   if (hasScene && enabled && available && scene) {
     try {

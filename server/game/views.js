@@ -4,8 +4,6 @@ import { canAfford, getTravelCost, mustPassTurn } from './timeUnits.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
-// DEPRECATED: the location scene is kept only until stage 5 replaces the legacy flow.
-
 function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
@@ -303,8 +301,7 @@ export function buildScreenView(state, content, padConnected = false) {
   const planet = state.galaxy?.planets.find(entry => entry.id === focusedPlanetId);
   const planetLocations = planet ? getPlanetLocations(planet) : [];
   const selectedLocation = planetLocations.find(location => location.id === state.selectedLocationId) || null;
-  const interiorType = ['room', 'hangar', 'building'][Math.floor(state.roomIndex / 2) % 3];
-  const locationType = state.roomIndex % 2 === 0 ? 'exterior' : 'interior';
+  const selectedLocationRecord = content.adastra_locations.find(entry => entry.id === selectedLocation?.id) || null;
   const scene = mapStages.includes(state.stage)
     ? {
         name: 'space_nav',
@@ -336,29 +333,6 @@ export function buildScreenView(state, content, padConnected = false) {
           }
         }
       }
-    : inRoom
-      ? {
-          name: 'planet_location',
-          params: {
-            seed: `${state.seed}:${planet.id}:${selectedLocation?.id || 'location'}:room-${state.roomIndex}`,
-            planetId: planet.id,
-            planetName: planet.name,
-            biomeId: planet.biomeId,
-            palette: planet.palette,
-            locationName: selectedLocation?.name || 'Ubicación',
-            locationId: selectedLocation?.id || '',
-            roomIndex: state.roomIndex,
-            type: locationType,
-            interiorType,
-            landingKey: state.travel?.type === 'landing'
-              ? `${state.travel.planetId}:${state.travel.locationId}:${state.roomIndex}`
-              : null,
-            interaction: state.interaction,
-            lastRoll: state.lastRoll,
-            artifactsFound: (state.collectedArtifacts || []).length,
-            artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0
-          }
-        }
       : { name: 'none' };
   const activeCharacterEntry = state.characters.find(player => player.seat === state.activePlayerSeat)
     || state.characters.find(player => player.seat === ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]);
@@ -395,12 +369,15 @@ export function buildScreenView(state, content, padConnected = false) {
     narration: stageText,
     activePlayer: activeCharacter ? {
       name: activeCharacter.name,
-      color: activeCharacter.color
+      color: activeCharacter.color,
+      image: activeCharacter.image
     } : null,
     status: {
       hull: state.hull ?? content.config.ship.hull,
       health: state.health ?? content.config.player.health,
       maxHealth: state.maxHealth ?? content.config.player.maxHealth,
+      timeUnits: state.timeUnits ?? content.config.timeUnits.start,
+      maxTimeUnits: content.config.timeUnits.max,
       artifactScore: state.artifactScore ?? 0
     },
     missionProgress: {
@@ -461,7 +438,8 @@ export function buildScreenView(state, content, padConnected = false) {
           visual: {
             category: 'location',
             id: selectedLocation?.id,
-            image: content.adastra_locations.find(entry => entry.id === selectedLocation?.id)?.image
+            image: selectedLocationRecord?.image,
+            locationType: selectedLocationRecord?.type
           }
         }
       : null,

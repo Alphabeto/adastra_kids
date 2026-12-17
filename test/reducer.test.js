@@ -128,7 +128,6 @@ test('pad navigates systems, planets, and source locations without showing their
   assert.equal(state.currentLocationId, selectedLocation.id);
   assert.equal(state.fuel, content.config.ship.fuel - 1);
   assert.deepEqual(state.visitedPlanets, [selectedPlanet.id]);
-  assert.ok(buildScreenView(state, content).scene.params.landingKey);
   assert.equal(buildScreenView(state, content).location.name, selectedLocation.name);
 });
 
@@ -336,6 +335,9 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'fuel'), false);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'stars'), false);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'cargo'), false);
+  assert.equal(secondPlayerScreen.status.timeUnits, 500);
+  assert.equal(secondPlayerScreen.status.maxTimeUnits, content.config.timeUnits.max);
+  assert.equal(secondPlayerScreen.activePlayer.image, content.characters.find(character => character.name === 'Leia').image);
   assert.equal(Object.hasOwn(secondPlayerScreen.time, 'timeUnits'), false);
 
   state = passTurn(state);
@@ -383,7 +385,7 @@ test('turn changes restore a player location scene and refresh shared pad contro
   assert.equal(state.stage, 'ROOM_SCENE');
   assert.equal(state.currentPlanetId, playerPlanetId);
   assert.equal(state.currentLocationId, playerLocationId);
-  assert.equal(buildScreenView(state, content).scene.name, 'planet_location');
+  assert.equal(buildScreenView(state, content).scene.name, 'none');
   assert.equal(buildScreenView(state, content).location.id, playerLocationId);
   assert.equal(buildPadView(state, content).controls.some(control => control.id === 'leave_location'), true);
 });

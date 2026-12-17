@@ -7,14 +7,13 @@ import {
 } from './planet-factory.js';
 import { createStarfield } from './starfield.js';
 import { createLabels } from './labels.js';
-import { createLocationScene } from './location-scene.js';
 import { getPixelRatio, getStarCount } from './quality.js';
 import { getGalaxyOverview, getOverviewCameraPosition, getStarPathPoints } from './star-path.js';
 import { getFocusedStarCameraPosition } from './star-camera.js';
 
 const SYSTEM_SCALE = 0.18;
 const STAR_VISUAL_RADIUS = 0.2;
-const STAR_CAMERA_DISTANCE = 10;
+const STAR_CAMERA_DISTANCE = 5;
 const SYSTEM_ENTRY_DURATION = 1000;
 const SYSTEM_FOCUS_DURATION = 1250;
 const LOCATION_CAMERA_HEIGHT = 1.8;
@@ -70,13 +69,10 @@ export class SpaceScene {
     this.starfield = null;
     this.planetRoot = new THREE.Group();
     this.scene.add(this.planetRoot);
-    this.locationRoot = new THREE.Group();
-    this.scene.add(this.locationRoot);
     this.mode = 'space_nav';
     this.navigationLevel = 'system';
     this.locationMapRotation = null;
     this.systemPlanetGroups = new Map();
-    this.locationKey = null;
     this.starObjects = new Map();
     this.planetObjects = new Map();
     this.locationMarkers = new Map();
@@ -86,7 +82,6 @@ export class SpaceScene {
     this.selectedPlanetId = null;
     this.selectedLocationId = null;
     this.selectedLocation = null;
-    this.landingKey = null;
     this.visitedIds = [];
     this.showStarPath = false;
     this.starPathRoot = null;
@@ -133,10 +128,6 @@ export class SpaceScene {
   }
 
   update(sceneView) {
-    if (sceneView?.name === 'planet_location') {
-      this.updateLocation(sceneView.params);
-      return;
-    }
     const params = sceneView?.name === 'space_nav' ? sceneView.params : null;
     if (!params?.galaxy) return;
     const returningToMap = this.mode !== 'space_nav';
@@ -147,7 +138,6 @@ export class SpaceScene {
     this.ambientLight.intensity = 1.15;
     this.keyLight.intensity = 65;
     this.starRoot.visible = true;
-    this.locationRoot.visible = false;
     this.labelsContainer.hidden = false;
     const galaxyChanged = this.geometrySeed !== params.galaxy.seed;
     if (galaxyChanged) this.buildGalaxy(params.galaxy);
@@ -232,46 +222,6 @@ export class SpaceScene {
     if (travelStarted) {
       this.startHyperspace(this.travelDuration);
     }
-    this.landingKey = null;
-  }
-
-  updateLocation(params) {
-    if (!params) return;
-    this.mode = 'planet_location';
-    this.starRoot.visible = false;
-    this.planetRoot.visible = false;
-    this.selectionHalo.visible = false;
-    this.labelsContainer.hidden = true;
-    if (this.starPathRoot) this.starPathRoot.visible = false;
-    this.locationRoot.visible = true;
-    const key = `${params.seed}:${params.type}:${params.interiorType || ''}`;
-    if (key !== this.locationKey) {
-      this.clearGroup(this.locationRoot);
-      const location = createLocationScene(THREE, params);
-      this.locationRoot.add(location.group);
-      this.locationKey = key;
-      this.locationAppearance = { background: location.background, fog: location.fog };
-    }
-    this.scene.background = new THREE.Color(this.locationAppearance.background);
-    this.scene.fog.color.set(this.locationAppearance.fog);
-    this.scene.fog.density = params.type === 'interior' ? 0.012 : 0.006;
-    this.ambientLight.intensity = params.type === 'interior' ? 1.8 : 1.25;
-    this.keyLight.intensity = params.type === 'interior' ? 32 : 48;
-    this.keyLight.position.set(-12, 16, 9);
-    if (params.landingKey && params.landingKey !== this.landingKey) {
-      this.startHyperspace(this.travelDuration);
-    }
-    this.landingKey = params.landingKey || null;
-    this.travelKey = null;
-    this.cameraTransition = null;
-    this.systemFocus = null;
-    this.systemFocusTarget = null;
-    this.systemFocusTransition = null;
-    this.systemEntryTransition = null;
-    this.systemRotationTransition = null;
-    this.camera.position.set(0, params.type === 'interior' ? 6.4 : 7, params.type === 'interior' ? 17 : 18);
-    this.lookTarget.set(0, params.type === 'interior' ? 2.5 : 1.4, params.type === 'interior' ? -5 : -8);
-    this.camera.lookAt(this.lookTarget);
   }
 
   buildGalaxy(galaxy) {
@@ -279,7 +229,6 @@ export class SpaceScene {
     this.clearGroup(this.starRoot);
     this.clearGroup(this.backgroundScene);
     this.clearGroup(this.planetRoot);
-    this.clearGroup(this.locationRoot);
     this.starObjects.clear();
     this.planetObjects.clear();
     this.systemPlanetGroups.clear();
@@ -287,7 +236,6 @@ export class SpaceScene {
     this.labels?.dispose();
     this.homeSystemRing = null;
     this.geometrySeed = galaxy.seed;
-    this.locationKey = null;
     this.locationMarkerKey = null;
     this.starPathKey = null;
     this.starPathRoot = new THREE.Group();
@@ -876,7 +824,6 @@ export class SpaceScene {
     this.clearGroup(this.starRoot);
     this.clearGroup(this.backgroundScene);
     this.clearGroup(this.planetRoot);
-    this.clearGroup(this.locationRoot);
     for (const texture of this.textureCache.values()) texture.dispose();
     this.textureCache.clear();
     this.selectionHalo.geometry.dispose();

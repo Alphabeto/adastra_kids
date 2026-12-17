@@ -20,16 +20,11 @@
       <button id="startButton" class="primary">Empezar</button>
     </div>
     <header class="status">
-      <div class="screen-context">
-        <h1 id="gameTitle">Ad Astra K</h1>
-        <p id="narration">El móvil controla la aventura.</p>
-      </div>
-      <section class="ship-resources" aria-label="Días, casco y puntuación">
-        <div class="resource" aria-label="Día absoluto"><span class="resource-label">Día absoluto</span><span id="absoluteDay">3546</span></div>
-        <div class="resource" aria-label="Día de la aventura"><span class="resource-label">Día de juego</span><span id="gameDay">1</span></div>
-        <div class="resource" aria-label="Casco"><span class="resource-label">Casco</span><span id="hull">6</span></div>
+      <section class="ship-resources" aria-label="Personaje y recursos del jugador">
+        <div id="activeCharacterBadge" class="active-character" hidden><img id="activeCharacterImage" alt=""></div>
+        <div class="resource"><span class="resource-label">Tiempo</span><div id="timeMeter" class="time-meter" role="meter" aria-label="Unidades de tiempo" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="500"><div id="timeFill" class="time-fill"></div><span id="timeUnits">500/1000</span></div></div>
         <div class="resource"><span class="resource-label">Salud</span><div id="healthMeter" class="health-meter" role="meter" aria-label="Salud del jugador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="healthFill" class="health-fill"></div><span id="health">100/100</span></div></div>
-        <div class="resource" aria-label="Puntos del jugador activo"><span class="resource-label">Puntos</span><span id="artifactScore">0</span></div>
+        <div class="resource" aria-label="Día de juego"><span class="resource-label">Día de juego</span><span id="gameDay">1</span></div>
       </section>
     </header>
     <section id="stageArea" class="stage">
@@ -65,7 +60,6 @@
       <div id="progress" class="status-progress"></div>
       <div id="artifactProgress" class="status-progress"></div>
       <div id="teamScores" class="team-scores" aria-label="Puntuación del equipo"></div>
-      <div id="seedCode" class="status-seed"></div>
     </footer>
     <aside id="debugPanel" hidden aria-label="Panel de depuración">
       <header class="debug-header">
