@@ -89,7 +89,11 @@ export function applyEffects(state, effects, ctx = {}) {
         if (!Number.isFinite(delta)) throw new Error('health.delta debe ser numérico.');
         const previousHealth = next.health ?? maxHealth;
         next.health = Math.max(0, Math.min(maxHealth, (next.health ?? maxHealth) + delta));
-        fx.push({ type: 'health_changed', delta: next.health - previousHealth });
+        fx.push({
+          type: 'health_changed',
+          delta: next.health - previousHealth,
+          ...(delta > 0 && previousHealth === maxHealth ? { healingAtFullHealth: true } : {})
+        });
         break;
       }
       case 'timeUnits': {

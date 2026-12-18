@@ -13,7 +13,6 @@ const contentFiles = [
   'planets',
   'rooms',
   'items',
-  'creatures',
   'npcs',
   'events',
   'puzzles',
@@ -71,7 +70,7 @@ function assertStringArray(value, label) {
 export function validateContent(content) {
   const collectionFields = [
     'characters', 'classes', 'missions', 'planets', 'rooms', 'items',
-    'creatures', 'npcs', 'events', 'puzzles', 'artifacts', 'clues'
+     'npcs', 'events', 'puzzles', 'artifacts', 'clues'
   ];
   assertFields(content, [...collectionFields, 'config', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
@@ -204,14 +203,12 @@ export function validateContent(content) {
     assertFields(character.ability, ['id', 'name', 'description'], `${label}.ability`);
   }
 
-  const biomeIds = idsByCollection.planets;
   for (const [index, biome] of content.planets.entries()) {
     const label = `planets.json[${index}]`;
-    assertFields(biome, ['name', 'emoji', 'description', 'roomTypes', 'creatures', 'npcs', 'palette'], label);
-    for (const field of ['name', 'emoji', 'description']) assertString(biome[field], `${label}.${field}`);
+    assertFields(biome, ['name',  'description', 'roomTypes', 'npcs', 'palette'], label);
+    for (const field of ['name', 'description']) assertString(biome[field], `${label}.${field}`);
     assertStringArray(biome.roomTypes, `${label}.roomTypes`);
     for (const type of biome.roomTypes) assert(roomTypes.has(type), `${label} contiene un tipo de sala desconocido "${type}".`);
-    for (const creatureId of biome.creatures) assert(idsByCollection.creatures.has(creatureId), `${label} hace referencia a la criatura desconocida "${creatureId}".`);
     for (const npcId of biome.npcs) assert(idsByCollection.npcs.has(npcId), `${label} hace referencia al personaje desconocido "${npcId}".`);
     assert(Array.isArray(biome.palette) && biome.palette.length === 3, `${label}.palette debe contener tres colores.`);
     for (const color of biome.palette) assert(typeof color === 'string' && /^#[\da-f]{6}$/i.test(color), `${label}.palette contiene un color hexadecimal no válido.`);
@@ -222,15 +219,13 @@ export function validateContent(content) {
     assertFields(room, ['type', 'title', 'description', 'biomes', 'options'], label);
     assert(roomTypes.has(room.type), `${label}.type no es válido.`);
     for (const field of ['title', 'description']) assertString(room[field], `${label}.${field}`);
-    assertStringArray(room.biomes, `${label}.biomes`);
-    for (const biomeId of room.biomes) assert(biomeIds.has(biomeId), `${label} hace referencia al bioma desconocido "${biomeId}".`);
-    assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
+assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
   }
 
   for (const [index, item] of content.items.entries()) {
     const label = `items.json[${index}]`;
-    assertFields(item, ['name', 'emoji', 'description', 'type', 'effects', 'tags', 'uses', 'consumable'], label);
-    for (const field of ['name', 'emoji', 'description', 'type']) assertString(item[field], `${label}.${field}`);
+    assertFields(item, ['name','description', 'type', 'effects', 'tags', 'uses', 'consumable'], label);
+    for (const field of ['name', 'description', 'type']) assertString(item[field], `${label}.${field}`);
     if (Array.isArray(item.effects)) validateEffectList(item.effects, `${label}.effects`);
     else assertFields(item.effects, [], `${label}.effects`);
     assert(Array.isArray(item.tags), `${label}.tags debe ser una lista.`);
@@ -239,11 +234,11 @@ export function validateContent(content) {
     assert(typeof item.consumable === 'boolean', `${label}.consumable debe ser booleano.`);
   }
 
-  for (const field of ['creatures', 'npcs']) {
+  for (const field of ['npcs']) {
     for (const [index, entry] of content[field].entries()) {
       const label = `${field}.json[${index}]`;
-      assertFields(entry, ['name', 'emoji', 'description', 'dialogue'], label);
-      for (const key of ['name', 'emoji', 'description']) assertString(entry[key], `${label}.${key}`);
+      assertFields(entry, ['name', 'description', 'dialogue'], label);
+      for (const key of ['name', 'description']) assertString(entry[key], `${label}.${key}`);
       assert(Array.isArray(entry.dialogue), `${label}.dialogue debe ser una lista.`);
       assert(entry.dialogue.every(line => typeof line === 'string'), `${label}.dialogue debe contener textos.`);
       if (field === 'npcs' && entry.kind !== undefined) {
@@ -255,13 +250,13 @@ export function validateContent(content) {
 
   for (const [index, mission] of content.missions.entries()) {
     const label = `missions.json[${index}]`;
-    assertFields(mission, ['name', 'emoji', 'objectiveText', 'briefing', 'progressLabel', 'finale'], label);
-    for (const key of ['name', 'emoji', 'objectiveText', 'briefing', 'progressLabel', 'finale']) assertString(mission[key], `${label}.${key}`);
+    assertFields(mission, ['name', 'objectiveText', 'briefing', 'progressLabel', 'finale'], label);
+    for (const key of ['name', 'objectiveText', 'briefing', 'progressLabel', 'finale']) assertString(mission[key], `${label}.${key}`);
   }
   for (const [index, artifact] of content.artifacts.entries()) {
     const label = `artifacts.json[${index}]`;
-    assertFields(artifact, ['name', 'emoji', 'description', 'score'], label);
-    for (const field of ['name', 'emoji', 'description']) assertString(artifact[field], `${label}.${field}`);
+    assertFields(artifact, ['name', 'description', 'score'], label);
+    for (const field of ['name', 'description']) assertString(artifact[field], `${label}.${field}`);
     assert(Number.isInteger(artifact.score) && artifact.score >= 0, `${label}.score debe ser un entero no negativo.`);
   }
   assert(content.artifacts.length === 5, 'artifacts.json debe contener exactamente cinco piezas.');
@@ -296,8 +291,8 @@ export function validateContent(content) {
   }
   for (const [index, event] of content.events.entries()) {
     const label = `events.json[${index}]`;
-    assertFields(event, ['name', 'emoji', 'type', 'weight'], label);
-    for (const key of ['name', 'emoji']) assertString(event[key], `${label}.${key}`);
+    assertFields(event, ['name', 'type', 'weight'], label);
+    for (const key of ['name']) assertString(event[key], `${label}.${key}`);
     assert(['event', 'npc'].includes(event.type), `${label}.type debe ser "event" o "npc".`);
     assert(Number.isInteger(event.weight) && event.weight > 0, `${label}.weight debe ser un entero positivo.`);
     if (event.type === 'event') {

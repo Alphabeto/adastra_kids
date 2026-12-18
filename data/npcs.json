@@ -2,14 +2,12 @@
   {
     "id": "bip",
     "name": "BIP",
-    "emoji": "🤖",
     "description": "El robot de a bordo, siempre dispuesto a ayudar.",
     "dialogue": ["¡BIP! Recordad mirar bien a vuestro alrededor."]
   },
   {
     "id": "luma",
     "name": "Luma",
-    "emoji": "👩‍🚀",
     "kind": "friend",
     "image": "/img/character/char2.png",
     "description": "Una cartógrafa alienígena simpática y curiosa.",
@@ -18,7 +16,6 @@
   {
     "id": "tiko",
     "name": "Tiko",
-    "emoji": "👾",
     "kind": "friend",
     "image": "/img/character/char3.png",
     "description": "Un explorador reptiliano que conoce muchos planetas.",
@@ -27,7 +24,6 @@
   {
     "id": "zorak",
     "name": "Zorak",
-    "emoji": "🛸",
     "kind": "foe",
     "image": "/img/character/char4.png",
     "description": "Un pirata espacial que intenta asustar a la tripulación.",
@@ -37,7 +33,6 @@
   {
     "id": "gremlin",
     "name": "Gremlin",
-    "emoji": "👹",
     "kind": "foe",
     "image": "/img/character/char5.png",
     "description": "Un travieso alienígena acorazado que dispara chispas desde su escondite.",
@@ -47,7 +42,6 @@
   {
     "id": "bruno",
     "name": "Bruno",
-    "emoji": "🧑‍🚀",
     "kind": "friend",
     "image": "/img/character/char1.png",
     "description": "Un mecánico espacial que siempre está listo para ayudar.",
@@ -56,7 +50,6 @@
   {
     "id": "centinela",
     "name": "Centinela",
-    "emoji": "🤖",
     "kind": "foe",
     "image": "/img/character/char6.png",
     "description": "Un guardián acorazado que protege esta zona.",

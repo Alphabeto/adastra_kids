@@ -82,9 +82,11 @@ function withEffectResult(state, effects, content) {
 
 function healthChangeText(fx) {
   return fx.filter(effect => effect.type === 'health_changed').map(effect => (
-    effect.delta < 0
-      ? `Pierdes ${-effect.delta} de salud.`
-      : `Recuperas ${effect.delta} de salud.`
+    effect.healingAtFullHealth
+      ? 'Ya tienes la salud al máximo.'
+      : effect.delta < 0
+        ? `Pierdes ${-effect.delta} de salud.`
+        : `Recuperas ${effect.delta} de salud.`
   )).join(' ');
 }
 

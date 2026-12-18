@@ -446,7 +446,8 @@ test('health events display the actual random change and respect the maximum', (
   for (const [eventId, initialHealth, minHealth, maxHealth, message] of [
     ['meteoritos', 100, 70, 90, /Pierdes (?:1\d|2\d|30) de salud/],
     ['refugio_calido', 50, 60, 80, /Recuperas (?:1\d|2\d|30) de salud/],
-    ['refugio_calido', 99, 100, 100, /Recuperas 1 de salud/]
+    ['refugio_calido', 99, 100, 100, /Recuperas 1 de salud/],
+    ['refugio_calido', 100, 100, 100, /^Encontráis un refugio donde descansar\. Ya tienes la salud al máximo\.$/]
   ]) {
     let state = startGame(`health-${eventId}-${initialHealth}`);
     const planet = state.galaxy.planets[0];

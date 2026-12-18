@@ -31,6 +31,7 @@ test('categories resolve IDs, explicit artwork and existing fallbacks', () => {
   assert.equal(contentImageSources({ category: 'location', id: 17, image: '/img/locations/city001.jpg' }).primary, '/img/locations/city001.jpg');
   assert.equal(contentImageSources({ category: 'location', id: 1508 }).primary, '/img/locations/aurora.jpg');
   assert.equal(contentImageSources({ category: 'location', id: 1996, image: 'aurora' }).primary, '/img/locations/aurora.jpg');
+  assert.equal(contentImageSources({ category: 'location', id: 1997, image: 'pegasus' }).primary, '/img/locations/pegasus.jpeg');
   assert.equal(contentImageSources({ category: 'location', id: 1, locationType: 'Orbit' }).primary, '/img/locations/orbit.jpeg');
   assert.ok(['/img/locations/city001.jpg', '/img/locations/city002.jpg'].includes(
     contentImageSources({ category: 'location', id: 2, locationType: 'city' }).primary

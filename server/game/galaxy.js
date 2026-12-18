@@ -1,19 +1,6 @@
 import { createRng } from '../../shared/rng.js';
 
-export const SYSTEM_NEIGHBORHOOD_SIZE = 20;
-
-const BIOME_BY_BODY_TYPE = {
-  planet_frozen: 'hielo',
-  planet_jungle: 'selva',
-  planet_earthlike: 'selva',
-  planet_ocean: 'cuevas_cristal',
-  planet_gas_giant: 'cuevas_cristal',
-  planet_desert: 'desierto_dos_soles',
-  planet_lava: 'desierto_dos_soles',
-  planet_dust: 'desierto_dos_soles',
-  planet_rocky: 'chatarreria',
-  planet_city: 'chatarreria'
-};
+export const SYSTEM_NEIGHBORHOOD_SIZE = 10;
 
 const TEXTURE_BY_BODY_TYPE = {
   planet_frozen: 'Planet_Ice.jpg',
@@ -47,7 +34,7 @@ function starColor(value) {
 }
 
 export function generateGalaxy(seed, content) {
-  const { adastra_systems: sourceSystems, adastra_bodies: sourceBodies, adastra_locations: sourceLocations, planets: biomes } = content;
+  const { adastra_systems: sourceSystems, adastra_bodies: sourceBodies, adastra_locations: sourceLocations} = content;
   if (!Array.isArray(sourceSystems) || !Array.isArray(sourceBodies) || !Array.isArray(sourceLocations)) {
     throw new TypeError('Ad Astra system, body, and location data must be loaded before generating a map.');
   }
@@ -67,19 +54,13 @@ export function generateGalaxy(seed, content) {
 
   const bodiesBySystem = new Map();
   for (const body of sourceBodies) {
-    const biomeId = BIOME_BY_BODY_TYPE[body.type] || 'luna_caramelo';
-    const biome = biomes.find(entry => entry.id === biomeId);
-    if (!biome) throw new RangeError(`No biome palette is available for source body type "${body.type || 'unknown'}".`);
-    const planet = {
+      const planet = {
       id: body.id,
       systemId: body.system,
       name: body.name || `Body ${body.id}`,
       type: body.type || null,
       position: sourcePosition(body),
       radius: body.radius,
-      biomeId,
-      emoji: biome.emoji,
-      palette: [...biome.palette],
       texture: TEXTURE_BY_BODY_TYPE[body.type] || 'Planet_Rocky.jpg',
       locations: locationsByBody.get(body.id) || []
     };

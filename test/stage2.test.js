@@ -75,6 +75,14 @@ test('health ranges include both bounds and clamp actual healing to 100', () => 
   const healed = applyEffects({ ...state, health: 95 }, [{ do: 'health', minDelta: 10, maxDelta: 30 }]);
   assert.equal(healed.state.health, 100);
   assert.equal(healed.fx[0].delta, 5);
+  const fullHealth = applyEffects({ ...state, health: 80, maxHealth: 80 }, [
+    { do: 'health', delta: 10 },
+    { do: 'health', delta: -10 }
+  ]);
+  assert.deepEqual(fullHealth.fx, [
+    { type: 'health_changed', delta: 0, healingAtFullHealth: true },
+    { type: 'health_changed', delta: -10 }
+  ]);
   assert.throws(() => applyEffects(state, [{ do: 'health', minDelta: 30, maxDelta: 10 }]), /rango de salud/);
   assert.throws(() => applyEffects(state, [{ do: 'health', minDelta: 10 }]), /rango de salud/);
   assert.throws(() => applyEffects(state, [{ do: 'health', delta: 1, minDelta: 10, maxDelta: 30 }]), /rango de salud/);

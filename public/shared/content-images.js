@@ -1,27 +1,21 @@
+const locationImagesRoot = '/img/locations/';
+const locationTypeImages = {
+  orbit: ['orbit.jpeg'],
+  city: ['city001.jpg', 'city002.jpg'],
+  forest: ['forest.png', 'jungle1.jpg'],
+  sea: ['sea1.jpg'],
+  mountain: ['mountain1.jpg', 'mountain2.jpg'],
+  aurora: ['aurora.jpg'],
+  pegasus: ['pegasus.jpeg']
+};
+
 const categories = {
   item: { directory: 'item', fallback: '/img/fallbacks/item.svg' },
   encounter: { directory: 'encounter', fallback: '/img/fallbacks/encounter.svg' },
   npc: { directory: 'npc', fallback: '/img/fallbacks/npc.svg' },
   riddle: { directory: 'riddle', fallback: '/img/fallbacks/riddle.svg' },
-  location: { directory: 'locations', fallback: '/img/locations/aurora.jpg' },
+  location: { directory: 'locations', fallback: `${locationImagesRoot}${locationTypeImages.aurora[0]}` },
   room: { directory: 'room', fallback: '/img/fallbacks/room.svg' }
-};
-
-const locationTypeImages = {
-  orbit: ['/img/locations/orbit.jpeg'],
-  city: ['/img/locations/city001.jpg', '/img/locations/city002.jpg'],
-  forest: ['/img/locations/forest.png', '/img/locations/jungle1.jpg'],
-  sea: ['/img/locations/pegasus.jpeg']
-};
-
-const locationImageFiles = {
-  aurora: '/img/locations/aurora.jpg',
-  city001: '/img/locations/city001.jpg',
-  city002: '/img/locations/city002.jpg',
-  forest: '/img/locations/forest.png',
-  jungle1: '/img/locations/jungle1.jpg',
-  orbit: '/img/locations/orbit.jpeg',
-  pegasus: '/img/locations/pegasus.jpeg'
 };
 
 function stableLocationIndex(value, length) {
@@ -38,9 +32,12 @@ export function contentImageSources(visual) {
   if (!category) return null;
   let image = null;
   if (typeof visual.image === 'string') {
+    const locationImage = Object.values(locationTypeImages)
+      .flat()
+      .find(file => file === visual.image || file.slice(0, file.lastIndexOf('.')) === visual.image);
     const explicitImage = visual.image.startsWith('/img/')
       ? visual.image
-      : locationImageFiles[visual.image];
+      : locationImage ? `${locationImagesRoot}${locationImage}` : null;
     if (/^\/img\/(?:[\w-]+\/)*[\w-]+\.(?:png|jpe?g|webp|svg)$/i.test(explicitImage || '')) {
       image = explicitImage;
     }
@@ -49,7 +46,7 @@ export function contentImageSources(visual) {
     const type = String(visual.locationType || '').toLowerCase();
     const options = locationTypeImages[type];
     if (options?.length) {
-      image = options[stableLocationIndex(visual.id, options.length)];
+      image = `${locationImagesRoot}${options[stableLocationIndex(visual.id, options.length)]}`;
     }
   }
   const id = String(visual.id ?? '');
