@@ -78,6 +78,32 @@ function restoreStarVisits(save) {
   };
 }
 
+function migrateScoringHistory(save) {
+  const planets = save.galaxy?.planets || [];
+  function migratePlayer(playerState) {
+    const locations = [...new Set([...(playerState.completedLocations || []),
+      ...(playerState.currentLocationId != null ? [playerState.currentLocationId] : [])])];
+    const knownLocations = new Set(locations);
+    const planetIds = new Set([...(playerState.visitedPlanets || []),
+      ...(playerState.position?.planetId != null ? [playerState.position.planetId] : []),
+      ...(playerState.currentPlanetId != null ? [playerState.currentPlanetId] : [])]);
+    for (const planet of planets) {
+      if ((planet.locations || []).some(location => knownLocations.has(location.id))) planetIds.add(planet.id);
+    }
+    const systemIds = new Set(playerState.visitedStars || []);
+    for (const planet of planets) {
+      if (planetIds.has(planet.id)) systemIds.add(planet.systemId);
+    }
+    return { ...playerState, personalVisitedLocations: locations, scoredPlanets: [...planetIds], scoredSystems: [...systemIds] };
+  }
+  return {
+    ...migratePlayer(save),
+    characters: (save.characters || []).map(player => player.gameState
+      ? { ...player, gameState: migratePlayer(player.gameState) }
+      : player)
+  };
+}
+
 function migrateShip(save, content) {
   const defaults = content.config.ship;
   const migratePlayer = playerState => {
@@ -87,12 +113,17 @@ function migrateShip(save, content) {
       : defaults.hull;
     return {
       ...rest,
-      ship: playerState.ship ?? {
+      serviceMenuOpen: playerState.serviceMenuOpen ?? false,
+      upgradeMenuOpen: playerState.upgradeMenuOpen ?? false,
+      ship: {
+        hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0,
+        ...(playerState.ship ?? {
         hull: legacyHull,
         hullMax: defaults.hullMax,
         fuelMax: Math.max(defaults.fuelMax, maxFuel ?? 0, playerState.fuel ?? 0),
         engineLevel: defaults.engineLevel,
         credits: defaults.credits
+        })
       }
     };
   };
@@ -105,8 +136,8 @@ function migrateShip(save, content) {
 }
 
 function migrateSave(save, content) {
-  if (![3, 4, 5, 6, 7, 8, 9].includes(save?.schemaVersion)) return null;
-  if ([5, 6, 7, 8, 9].includes(save.schemaVersion)) return { ...save, schemaVersion: SAVE_SCHEMA_VERSION };
+  if (![3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(save?.schemaVersion)) return null;
+  if ([5, 6, 7, 8, 9, 10, 11, 12].includes(save.schemaVersion)) return { ...save, schemaVersion: SAVE_SCHEMA_VERSION };
   const keyEventAssignments = save.keyEventAssignments?.length
     ? save.keyEventAssignments
     : (save.galaxy ? assignKeyEvents(save.seed, save.galaxy, content) : []);
@@ -207,7 +238,7 @@ export function loadSave(filePath, createInitialState, content) {
     const migrated = migrateSave(migrateShip(save, content), content);
     if (migrated) {
       const withHealth = save.schemaVersion >= 8 ? migrated : migrateHealth(migrated, content);
-      return migrateArtifactIds(restoreStarVisits({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 }), content);
+      return migrateArtifactIds(migrateScoringHistory(restoreStarVisits({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 })), content);
     }
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };
   } catch {

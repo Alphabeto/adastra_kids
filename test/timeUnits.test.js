@@ -128,8 +128,10 @@ test('unaffordable actions are rejected while service controls respect their own
   assert.equal(pad(state).includes('pass_turn'), true);
 
   state = { ...state, timeUnits: content.config.timeUnits.minActionCost - 1 };
-  assert.deepEqual(pad(state), ['leave_location', 'repair', 'refuel', 'emergency_repair', 'pass_turn']);
-  assert.ok(buildPadView(state, content).controls.filter(control => ['repair', 'refuel', 'emergency_repair'].includes(control.id))
+  assert.deepEqual(pad(state), ['leave_location', 'open_services', 'open_upgrades', 'pass_turn']);
+  const action = resolvePadAction(state, content, { type: 'control', payload: { controlId: 'open_services', value: true } });
+  const services = reduce(state, action, content);
+  assert.ok(buildPadView(services, content).controls.filter(control => ['repair', 'refuel', 'emergency_repair'].includes(control.id))
     .every(control => control.disabled));
   state = { ...state, stage: 'GALAXY_MAP' };
   assert.deepEqual(pad(state), ['pass_turn']);

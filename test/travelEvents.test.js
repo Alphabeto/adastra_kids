@@ -108,7 +108,7 @@ test('jump costs are atomic and outcome resources do not prevent an already paid
   assert.equal(next.jumpCounter, 1);
   assert.deepEqual(next.position, state.position);
   assert.equal(next.timeUnits, 600);
-  assert.equal(next.fuel, 5);
+  assert.equal(next.fuel, state.fuel - 1);
   assert.equal(next.visitedPlanets.includes(planet.id), false);
   assert.equal(resolvePadAction(next, content, { type: 'control', payload: { controlId: 'travel_choice', value: 'falso' } }), null);
   assert.equal(reduce(next, { type: 'PASS_TURN' }, content), next);
@@ -117,10 +117,10 @@ test('jump costs are atomic and outcome resources do not prevent an already paid
   assert.equal(result.stage, 'TRAVEL_RESULT');
   assert.equal(result.fuel, 0);
   assert.equal(result.timeUnits, 0);
-  assert.equal(result.ship.credits, 7);
-  assert.equal(result.artifactScore, 5);
+  assert.equal(result.ship.credits, state.ship.credits + 7);
+  assert.equal(result.artifactScore, 5 + content.config.scoring.safeTravel);
   assert.equal(result.flags.ayuda, true);
-  assert.equal(buildScreenView(result, content).encounter.text, 'El viaje continúa.');
+  assert.match(buildScreenView(result, content).encounter.text, /El viaje continúa\..*\+5 puntos por el encuentro de viaje.*puntos por viajar sin daños/);
   const landed = control(result, content, 'continue');
   assert.equal(landed.stage, 'ROOM_SCENE');
   assert.equal(landed.position.systemId, planet.systemId);
@@ -143,7 +143,7 @@ test('hull damage clamps and adrift shows a result before requiring pass turn', 
   assert.match(result.lastResult, /a la deriva/);
   assert.equal(result.ship.hull, content.config.travel.adrift.hull);
   assert.equal(result.timeUnits, 500);
-  assert.equal(result.fuel, 4);
+  assert.equal(result.fuel, state.fuel - 2);
   assert.equal(result.position.systemId, result.galaxy.homeSystemId);
   assert.equal(result.visitedPlanets.includes(planet.id), false);
   assert.equal(result.recoveryTurns, 0);
@@ -162,6 +162,18 @@ test('hull damage clamps and adrift shows a result before requiring pass turn', 
   assert.equal(saved.position.systemId, nextPlayer.galaxy.homeSystemId);
   assert.equal(saved.ship.hull, content.config.travel.adrift.hull);
   assert.equal(saved.recoveryTurns, 0);
+});
+
+test('shields reduce seeded travel damage and round remaining damage upwards', () => {
+  const content = fixture({ text: 'Una roca alcanza la nave.', hullDamage: true, effects: [] });
+  content.config.travel.hullDamage = { min: 21, max: 21 };
+  for (const [level, expectedDamage] of [[0, 21], [1, 16], [2, 11]]) {
+    const state = startGame(content, 'shield-test');
+    const upgraded = { ...state, ship: { ...state.ship, shieldsLevel: level } };
+    const result = control(selectJump(upgraded, content).next, content, 'travel_choice', 'actuar');
+    assert.equal(result.ship.hull, 100 - expectedDamage);
+    assert.match(result.lastResult, new RegExp(`pierde ${expectedDamage} de casco`));
+  }
 });
 
 test('hull damage outside a jump also sends the player adrift without health recovery', () => {

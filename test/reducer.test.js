@@ -349,7 +349,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.equal(state.selectedSystemId, firstSystemId);
   assert.equal(state.fuel, content.config.ship.fuel);
-  assert.deepEqual(state.ship, { hull: 100, hullMax: 100, fuelMax: 6, engineLevel: 0, credits: 0 });
+  assert.deepEqual(state.ship, { hull: 100, hullMax: 100, fuelMax: 6, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 0 });
   assert.deepEqual(state.inventory, []);
   assert.equal(state.missionProgress.fragmentos, 1);
   assert.equal(buildPadView(state, content).character.name, 'Leia');
@@ -391,7 +391,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.activePlayerSeat, 'kid1');
   assert.equal(state.selectedSystemId, firstPlayerSystemId);
   assert.equal(state.fuel, content.config.ship.fuel - 2);
-  assert.deepEqual(state.ship, { hull: 70, hullMax: 120, fuelMax: 8, engineLevel: 2, credits: 7 });
+  assert.deepEqual(state.ship, { hull: 70, hullMax: 120, fuelMax: 8, engineLevel: 2, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 7 });
   assert.equal(state.stars, 8);
   assert.deepEqual(state.inventory, ['lampara_brillante']);
   assert.deepEqual(buildPadView(state, content).resources, {

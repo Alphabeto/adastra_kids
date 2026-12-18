@@ -8,6 +8,11 @@ const buttonActions = {
   repair: { type: 'SHIP_SERVICE', serviceId: 'repair' },
   refuel: { type: 'SHIP_SERVICE', serviceId: 'refuel' },
   emergency_repair: { type: 'SHIP_SERVICE', serviceId: 'emergency_repair' },
+  open_services: { type: 'OPEN_SERVICES' },
+  close_services: { type: 'CLOSE_SERVICES' },
+  open_upgrades: { type: 'OPEN_UPGRADES' },
+  close_upgrades: { type: 'CLOSE_UPGRADES' },
+  help_friend: { type: 'HELP_FRIEND' },
   skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },
   skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
   skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },
@@ -20,7 +25,8 @@ const choiceActions = {
   drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value }),
   riddle_answer: (value) => ({ type: 'RESOLVE_RIDDLE', answer: value }),
   defense: (value) => ({ type: 'RESOLVE_DEFENSE', skill: value }),
-  travel_choice: (value) => ({ type: 'RESOLVE_TRAVEL', choiceId: value })
+  travel_choice: (value) => ({ type: 'RESOLVE_TRAVEL', choiceId: value }),
+  upgrade: (value) => ({ type: 'BUY_UPGRADE', upgradeId: value })
 };
 
 const inventoryActions = {
@@ -52,7 +58,7 @@ export function resolvePadAction(state, content, message) {
   }
 
   if (control.type === 'choice') {
-    if (!control.options.some(option => option.id === value)) return null;
+    if (!control.options.some(option => option.id === value && !option.disabled)) return null;
     return choiceActions[controlId]?.(value) || null;
   }
 

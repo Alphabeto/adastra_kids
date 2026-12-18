@@ -67,7 +67,10 @@ function renderControl(control, submit) {
     }
     wrapper.append(levelControls);
   } else if (control.type === 'button' || control.type === 'dice') {
-    const button = makeButton(control.label || (control.type === 'dice' ? '🎲 Tirar dado' : 'Continuar'));
+    const label = control.label || (control.type === 'dice' ? '🎲 Tirar dado' : 'Continuar');
+    const rich = control.icon || control.description || control.detail;
+    const button = makeButton(rich ? '' : label);
+    if (rich) appendButtonText(button, { ...control, label });
     button.classList.toggle('secondary', control.style === 'secondary');
     button.disabled = Boolean(control.disabled);
     button.addEventListener('click', () => submit(control.id, true));
@@ -75,6 +78,7 @@ function renderControl(control, submit) {
   } else if (control.type === 'choice') {
     for (const option of control.options || []) {
       const button = makeButton('');
+      button.disabled = Boolean(option.disabled);
       if (option.image) {
         const image = document.createElement('img');
         image.src = option.image;
@@ -82,9 +86,7 @@ function renderControl(control, submit) {
         image.className = 'choice-image';
         button.append(image);
       }
-      const label = document.createElement('span');
-      label.textContent = option.label || String(option.id);
-      button.append(label);
+      appendButtonText(button, { ...option, label: option.label || String(option.id) });
       button.classList.toggle('selected', Boolean(option.selected));
       if (option.color) {
         button.style.setProperty('--choice-color', option.color);
@@ -129,4 +131,43 @@ function makeButton(label) {
   button.type = 'button';
   button.textContent = label;
   return button;
+}
+
+const buttonIcons = {
+  tools: '<path d="M14.5 6.5a5 5 0 0 0-6.4 6.4l-4.6 4.6a2.1 2.1 0 0 0 3 3l4.6-4.6a5 5 0 0 0 6.4-6.4l-3.1 3.1-3-3z"/>',
+  gear: '<path d="M9.8 3.1h4.4l.5 2.2 1.7.7 1.9-1.2 3.1 3.1-1.2 1.9.7 1.7 2.1.5v4.4l-2.1.5-.7 1.7 1.2 1.9-3.1 3.1-1.9-1.2-1.7.7-.5 2.1H9.8l-.5-2.1-1.7-.7-1.9 1.2-3.1-3.1 1.2-1.9-.7-1.7-2.1-.5v-4.4l2.1-.5.7-1.7-1.2-1.9 3.1-3.1 1.9 1.2 1.7-.7z" transform="translate(2 2) scale(.83)"/><circle cx="12" cy="12" r="3"/>',
+  fuel: '<path d="M5 21V4h10v17M3 21h14M5 8h10M7 6h6M15 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3"/>'
+};
+
+function appendButtonText(button, data) {
+  if (!data.icon && !data.description && !data.detail) {
+    const label = document.createElement('span');
+    label.textContent = data.label;
+    button.append(label);
+    return;
+  }
+  button.classList.add('rich-control');
+  if (Object.hasOwn(buttonIcons, data.icon)) {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.classList.add('control-icon');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '1.7');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.innerHTML = buttonIcons[data.icon];
+    button.append(icon);
+  }
+  const copy = document.createElement('span');
+  copy.className = 'control-copy';
+  for (const [field, className] of [['label', 'control-title'], ['description', 'control-description'], ['detail', 'control-detail']]) {
+    if (!data[field]) continue;
+    const text = document.createElement('span');
+    text.className = className;
+    text.textContent = data[field];
+    copy.append(text);
+  }
+  button.append(copy);
 }

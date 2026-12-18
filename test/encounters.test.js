@@ -6,6 +6,7 @@ import { reduce } from '../server/game/reducer.js';
 import { activatePlayer, createInitialState } from '../server/game/state.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { resolvePadAction } from '../server/game/actions.js';
+import { createRng } from '../shared/rng.js';
 
 const loadedContent = loadContent();
 const content = {
@@ -131,14 +132,17 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
     found: false
   })));
   state = reduce(locateEvent(state, keyEvent), { type: 'SELECT_MAP_TARGET' }, content);
+  const scoreBeforeArtifact = state.artifactScore;
+  const creditsBeforeArtifact = state.ship.credits;
   state = control(state, 'continue');
 
   assert.equal(state.stage, 'ROOM_RESULT');
   assert.deepEqual(state.collectedArtifacts, [artifact.id]);
-  assert.equal(state.artifactScore, artifact.score);
-  assert.equal(state.characters.find(player => player.seat === 'kid1').gameState.artifactScore, artifact.score);
+  assert.equal(state.artifactScore, scoreBeforeArtifact + artifact.score);
+  assert.equal(state.ship.credits, creditsBeforeArtifact + content.config.scoring.artifactCredits);
+  assert.equal(state.characters.find(player => player.seat === 'kid1').gameState.artifactScore, state.artifactScore);
   assert.equal(buildPadView(state, content).resources.artifactsFound, 1);
-  assert.equal(buildPadView(state, content).resources.artifactScore, artifact.score);
+  assert.equal(buildPadView(state, content).resources.artifactScore, state.artifactScore);
   assert.equal(buildScreenView(state, content).missionProgress.artifactsFound, 1);
   assert.deepEqual(collection(state).filter(entry => entry.found).map(entry => entry.id), [artifact.id]);
   assert.equal(buildScreenView(state, content).encounter.visual.id, artifact.id);
@@ -224,8 +228,26 @@ test('enemy defense is validated on the server and returns a display-only dial r
   assert.equal(defenseControl.id, 'defense');
 
   const skill = 'agilidad';
-  state = control(state, 'defense', skill);
+  const defenseRules = content.config.encounters;
+  const scoredContent = {
+    ...content,
+    config: {
+      ...content.config,
+      encounters: {
+        ...defenseRules,
+        successEffects: [...defenseRules.successEffects, { do: 'score', delta: 3 }],
+        failureEffects: [...defenseRules.failureEffects, { do: 'score', delta: 3 }]
+      }
+    }
+  };
+  const action = resolvePadAction(state, scoredContent, {
+    type: 'control',
+    payload: { controlId: 'defense', value: skill }
+  });
+  assert.ok(action);
+  state = reduce(state, action, scoredContent);
   assert.equal(state.stage, 'ROOM_RESULT');
+  assert.match(state.lastResult, /\+3 puntos por la defensa/);
   assert.equal(state.lastRoll.modifier, 1);
   assert.equal(state.lastRoll.total, state.lastRoll.roll + state.lastRoll.modifier);
   assert.ok(state.lastRoll.roll >= 1 && state.lastRoll.roll <= content.config.encounters.diceSides);
@@ -527,6 +549,30 @@ test('roughly one third of visits offer a bonus clue for an undiscovered artifac
   assert.ok(clues / trials > 0.31 && clues / trials < 0.35, `${clues}/${trials}`);
   assert.ok(exact / clues > 0.03 && exact / clues < 0.07, `${exact}/${clues}`);
   const noTargets = { ...state, collectedArtifacts: content.artifacts.map(artifact => artifact.id) };
+  assert.equal(createVisitQueue(noTargets, content, locationId).queue.some(entry => entry.type === 'bonusClue'), false);
+});
+
+test('scanner levels increase seeded extra clue chances without changing event draws', () => {
+  const state = startGame('scanner-chance');
+  const locationId = state.galaxy.planets[0].locations[0].id;
+  const counts = [0, 0, 0];
+  for (let encounterCounter = 0; encounterCounter < 300; encounterCounter += 1) {
+    let events;
+    for (let level = 0; level <= 2; level += 1) {
+      const visitState = { ...state, encounterCounter, ship: { ...state.ship, scannerLevel: level } };
+      const visit = createVisitQueue(visitState, content, locationId);
+      const actual = visit.queue.some(entry => entry.type === 'bonusClue');
+      const random = createRng(`${state.seed}:${state.activePlayerSeat}:${locationId}:clue:${encounterCounter}`);
+      const bonus = level ? content.upgrades.scanner[level - 1].effects.clueChanceBonus : 0;
+      assert.equal(actual, random() < 1 / 3 + bonus);
+      if (actual) counts[level] += 1;
+      const drawn = visit.queue.filter(entry => entry.type === 'random');
+      if (events) assert.deepEqual(drawn, events);
+      events = drawn;
+    }
+  }
+  assert.ok(counts[0] < counts[1] && counts[1] < counts[2]);
+  const noTargets = { ...state, ship: { ...state.ship, scannerLevel: 2 }, collectedArtifacts: content.artifacts.map(entry => entry.id) };
   assert.equal(createVisitQueue(noTargets, content, locationId).queue.some(entry => entry.type === 'bonusClue'), false);
 });
 

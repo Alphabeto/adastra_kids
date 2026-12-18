@@ -38,6 +38,9 @@ export function validateEffect(effect, label = 'effect') {
     throw new Error(`${label} debe tener un rango de salud entero válido, sin delta.`);
   }
   const shipResource = ['hull', 'fuel', 'credits'].includes(effect.do);
+  if (effect.do === 'score' && !Number.isSafeInteger(effect.delta)) {
+    throw new Error(`${label}.delta debe ser un entero válido.`);
+  }
   if (!healthRange && ['hull', 'health', 'timeUnits', 'fuel', 'credits', 'stars', 'score'].includes(effect.do)
     && (shipResource
       ? typeof effect.delta !== 'number' || !Number.isFinite(effect.delta)
@@ -123,9 +126,11 @@ export function applyEffects(state, effects, ctx = {}) {
         break;
       }
       case 'score': {
-        const delta = Number(effect.delta);
-        if (!Number.isFinite(delta)) throw new Error('score.delta debe ser numérico.');
-        next.artifactScore = Math.max(0, (next.artifactScore ?? 0) + delta);
+        const previous = next.artifactScore ?? 0;
+        const score = Math.max(0, previous + effect.delta);
+        if (!Number.isSafeInteger(score)) throw new RangeError('La puntuación supera el máximo permitido.');
+        next.artifactScore = score;
+        fx.push({ type: 'score_changed', delta: score - previous });
         break;
       }
       case 'giveItem': {

@@ -6,7 +6,8 @@ import { getVisitedLocations } from './exploration.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getFuelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
 import { createRng, int } from '../../shared/rng.js';
-import { getShipServices } from './services.js';
+import { getShipServices, isServiceLocation } from './services.js';
+import { getNextUpgrades, getOwnedUpgrade } from './upgrades.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
 const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
@@ -14,8 +15,22 @@ const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
 function completeLanding(state, content, planet, locationId) {
   const continuingPlanet = planet.id === state.currentPlanetId;
   const visit = createVisitQueue(state, content, locationId);
+  const before = new Set(state.personalVisitedLocations);
+  const after = new Set([...before, locationId]);
+  const system = state.galaxy.systems.find(entry => entry.id === planet.systemId);
+  const planets = system.planets.filter(entry => entry.locations.length);
+  const complete = (entry, visited) => entry.locations.every(location => visited.has(location.id));
+  const awards = [];
+  const rules = content.config.scoring;
+  if (!state.scoredPlanets.includes(planet.id)) awards.push([rules.firstPlanet, 'visitar un planeta nuevo']);
+  if (!state.scoredSystems.includes(system.id)) awards.push([rules.firstSystem, 'visitar un sistema nuevo']);
+  if (!complete(planet, before) && complete(planet, after)) awards.push([rules.completePlanet, 'explorar todo el planeta']);
+  if (planets.length && !planets.every(entry => complete(entry, before))
+    && planets.every(entry => complete(entry, after))) awards.push([rules.completeSystem, 'explorar todo el sistema']);
+  const points = awards.reduce((total, [amount]) => total + amount, 0);
+  const scored = applyEffects(state, [{ do: 'score', delta: points }]).state;
   return {
-    ...state,
+    ...scored,
     position: { systemId: planet.systemId, planetId: planet.id, locationId },
     stage: 'ROOM_SCENE',
     currentSystemId: planet.systemId,
@@ -23,6 +38,9 @@ function completeLanding(state, content, planet, locationId) {
     currentLocationId: locationId,
     teamVisitedLocations: [...new Set([...getVisitedLocations(state), locationId])],
     visitedStars: [...new Set([...(state.visitedStars || []), planet.systemId])],
+    personalVisitedLocations: [...after],
+    scoredPlanets: [...new Set([...state.scoredPlanets, planet.id])],
+    scoredSystems: [...new Set([...state.scoredSystems, system.id])],
     selectedSystemId: planet.systemId,
     selectedPlanetId: planet.id,
     selectedLocationId: locationId,
@@ -30,13 +48,28 @@ function completeLanding(state, content, planet, locationId) {
     travel: { type: 'landing', planetId: planet.id, locationId },
     roomIndex: continuingPlanet ? state.roomIndex : 0,
     turnIndex: 0,
-    lastResult: '',
+    lastResult: awards.map(([amount, reason]) => pointsText(amount, reason)).filter(Boolean).join(' '),
     resultVisual: null,
     resultSecondaryVisual: null,
     interaction: null,
+    serviceMenuOpen: false,
+    upgradeMenuOpen: false,
     interactionQueue: visit.queue,
     encounterCounter: visit.encounterCounter
   };
+}
+
+function pointsText(amount, reason) {
+  return amount > 0 ? `+${amount} puntos por ${reason}.` : '';
+}
+
+function scoreEffectText(fx, reason) {
+  return fx.filter(entry => entry.type === 'score_changed')
+    .map(entry => pointsText(entry.delta, reason)).filter(Boolean).join(' ');
+}
+
+function awardScore(state, amount) {
+  return applyEffects(state, [{ do: 'score', delta: amount }]).state;
 }
 
 function sendShipAdrift(state, content) {
@@ -57,6 +90,8 @@ function sendShipAdrift(state, content) {
     mapNavigation: null,
     showStarPath: false,
     inventoryOpen: false,
+    serviceMenuOpen: false,
+    upgradeMenuOpen: false,
     interaction: null,
     interactionQueue: [],
     travel: { type: 'adrift' },
@@ -226,13 +261,13 @@ function beginNextInteraction(state, content) {
         ? ` ${content.config.keyEvents.chainHint}`
         : '';
       return {
-        ...base,
+        ...awardScore(base, artifact.score),
+        ship: { ...base.ship, credits: base.ship.credits + content.config.scoring.artifactCredits },
         stage: 'ROOM_RESULT',
         resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id],
         collectedArtifacts: [...state.collectedArtifacts, artifact.id],
-        artifactScore: (state.artifactScore || 0) + artifact.score,
         resultVisual: { category: 'item', id: artifact.id, image: artifact.image, celebration: 'artifact' },
-        lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} +${artifact.score} puntos para ${content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || 'quien la encuentra'}.${chainHint}`
+        lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} ${pointsText(artifact.score, 'encontrar una pieza')} Ganáis ${content.config.scoring.artifactCredits} créditos.${chainHint}`
       };
     }
     const clue = content.clues.find(entry => entry.id === keyEvent.contentId);
@@ -272,7 +307,7 @@ function beginNextInteraction(state, content) {
           ? { category: 'item', id: item.id, image: item.image }
           : { category: 'encounter', id: event.id, image: event.image };
       })(),
-      lastResult: [event.description, healthChangeText(withEffects.fx)].filter(Boolean).join(' ')
+      lastResult: [event.description, healthChangeText(withEffects.fx), scoreEffectText(withEffects.fx, event.name.toLowerCase())].filter(Boolean).join(' ')
     };
   }
   const npc = content.npcs.find(entry => entry.id === event.npcId);
@@ -300,8 +335,10 @@ function resolveRiddle(state, answer, content) {
   }
   const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
   const resolved = clueResult(state, keyEvent, content);
+  const points = content.config.scoring.riddlePerDifficulty * Math.max(...Object.values(puzzle.difficulty));
   return {
-    ...resolved,
+    ...awardScore(resolved, points),
+    lastResult: [resolved.lastResult, pointsText(points, 'resolver el acertijo')].filter(Boolean).join(' '),
     stage: 'ROOM_RESULT',
     resultVisual: state.interaction.visual,
     resultSecondaryVisual: state.interaction.secondaryVisual,
@@ -325,7 +362,7 @@ function resolveDefense(state, skill, content) {
   const result = withEffectResult(state, success ? rules.successEffects : rules.failureEffects, content);
   const nextCounter = (state.rollCounter || 0) + 1;
   return {
-    ...result,
+    ...awardScore(result, success ? content.config.scoring.defense : 0),
     stage: 'ROOM_RESULT',
     resultVisual: state.interaction.visual,
     interaction: null,
@@ -342,7 +379,9 @@ function resolveDefense(state, skill, content) {
     },
     lastResult: [
       success ? '¡Buena defensa! Habéis esquivado el ataque.' : '¡El ataque os ha alcanzado!',
-      healthChangeText(result.fx)
+      healthChangeText(result.fx),
+      scoreEffectText(result.fx, 'la defensa'),
+      success ? pointsText(content.config.scoring.defense, 'ganar la defensa') : ''
     ].filter(Boolean).join(' ')
   };
 }
@@ -363,22 +402,26 @@ function resolveTravelChoice(state, choiceId, content) {
   const total = roll + modifier;
   const success = total >= rules.defenseTarget;
   const outcome = success ? choice.success : choice.failure;
-  const damage = outcome.hullDamage
+  const rawDamage = outcome.hullDamage
     ? int(random, content.config.travel.hullDamage.min, content.config.travel.hullDamage.max) : 0;
+  const shield = getOwnedUpgrade(state.ship, content, 'shields');
+  const damage = Math.ceil(rawDamage * (1 - (shield?.effects.damageReduction ?? 0)));
   const result = withEffectResult(state, [
     ...(damage ? [{ do: 'hull', delta: -damage }] : []),
     ...outcome.effects
   ], content);
   const hullLost = Math.max(0, state.ship.hull - result.ship.hull);
+  const safePoints = hullLost === 0 ? content.config.scoring.safeTravel : 0;
   const nextCounter = (state.rollCounter || 0) + 1;
   return {
-    ...result,
+    ...awardScore(result, safePoints),
     stage: 'TRAVEL_RESULT',
     resultVisual: state.interaction.visual,
     interaction: null,
     rollCounter: nextCounter,
     lastRoll: { id: nextCounter, roll, modifier, total, target: rules.defenseTarget, success, sides: rules.diceSides, skill: choice.skill },
-    lastResult: [outcome.text, hullLost ? `La nave pierde ${hullLost} de casco.` : ''].filter(Boolean).join(' ')
+    lastResult: [outcome.text, hullLost ? `La nave pierde ${hullLost} de casco.` : '',
+      scoreEffectText(result.fx, 'el encuentro de viaje'), pointsText(safePoints, 'viajar sin daños')].filter(Boolean).join(' ')
   };
 }
 
@@ -472,6 +515,9 @@ function reduceAction(state, action, content) {
           currentLocationId: null,
           visitedPlanets: [],
           visitedStars: [],
+          personalVisitedLocations: [],
+          scoredPlanets: [],
+          scoredSystems: [],
           showStarPath: false,
           teamVisitedLocations: [],
           mapNavigation: null,
@@ -527,7 +573,20 @@ function reduceAction(state, action, content) {
         ? { ...state, stage: 'GALAXY_MAP', travel: null, lastResult: '', lastRoll: null, resultVisual: null }
         : state, content.config.timeUnits);
 
+    case 'HELP_FRIEND': {
+      if (state.stage !== 'ROOM_DIALOGUE' || state.interaction?.kind !== 'friend') return state;
+      const points = content.config.scoring.friendlyNpc;
+      return {
+        ...awardScore(state, points),
+        stage: 'ROOM_RESULT',
+        lastResult: ['¡Gracias por ayudar!', pointsText(points, 'ayudar a un amigo')].filter(Boolean).join(' '),
+        resultVisual: state.interaction.visual,
+        interaction: null
+      };
+    }
+
     case 'SHIP_SERVICE': {
+      if (!state.serviceMenuOpen || state.upgradeMenuOpen) return state;
       const service = getShipServices(state, content).find(entry => entry.id === action.serviceId);
       if (!service || service.disabled) return state;
       const refuel = service.id === 'refuel';
@@ -540,6 +599,39 @@ function reduceAction(state, action, content) {
         },
         fuel: state.fuel + (refuel ? service.amount : 0),
         lastResult: `${service.label}: recuperas ${service.amount} de ${refuel ? 'combustible' : 'casco'}. Gastas ${service.credits} créditos y ${service.timeUnits} TU.`
+      };
+    }
+
+    case 'OPEN_SERVICES':
+      if (state.serviceMenuOpen || state.upgradeMenuOpen || !isServiceLocation(state, content)) return state;
+      return { ...state, serviceMenuOpen: true };
+
+    case 'CLOSE_SERVICES':
+      if (!state.serviceMenuOpen || state.stage !== 'ROOM_SCENE') return state;
+      return { ...state, serviceMenuOpen: false };
+
+    case 'OPEN_UPGRADES':
+      if (state.upgradeMenuOpen || state.serviceMenuOpen || !isServiceLocation(state, content)) return state;
+      return { ...state, upgradeMenuOpen: true };
+
+    case 'CLOSE_UPGRADES':
+      if (!state.upgradeMenuOpen || state.stage !== 'ROOM_SCENE') return state;
+      return { ...state, upgradeMenuOpen: false };
+
+    case 'BUY_UPGRADE': {
+      if (!state.upgradeMenuOpen || state.serviceMenuOpen) return state;
+      const upgrade = getNextUpgrades(state, content).find(entry => entry.id === action.upgradeId);
+      if (!upgrade || upgrade.disabled) return state;
+      return {
+        ...state,
+        ship: {
+          ...state.ship,
+          [`${upgrade.track}Level`]: upgrade.level,
+          hullMax: state.ship.hullMax + (upgrade.effects.hullMaxIncrease ?? 0),
+          fuelMax: state.ship.fuelMax + (upgrade.effects.fuelMaxIncrease ?? 0),
+          credits: state.ship.credits - upgrade.cost
+        },
+        lastResult: `¡Mejora instalada: ${upgrade.name}! ${upgrade.description} Gastas ${upgrade.cost} créditos.`
       };
     }
 
@@ -567,6 +659,8 @@ function reduceAction(state, action, content) {
         travel: null,
         mapNavigation: null,
         interaction: null,
+        serviceMenuOpen: false,
+        upgradeMenuOpen: false,
         interactionQueue: []
       };
 

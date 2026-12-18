@@ -54,6 +54,38 @@
     "effects": [{ "do": "timeUnits", "delta": 20 }]
   },
   {
+    "id": "descubrimiento_cientifico",
+    "name": "Descubrimiento científico",
+    "type": "event",
+    "weight": 1,
+    "description": "Descubrís unos minerales que brillan en la oscuridad.",
+    "effects": [{ "do": "score", "delta": 10 }, { "do": "credits", "delta": 10 }]
+  },
+  {
+    "id": "rescate_espacial",
+    "name": "Rescate espacial",
+    "type": "event",
+    "weight": 1,
+    "description": "Ayudáis a una nave que se había quedado atrapada.",
+    "effects": [{ "do": "score", "delta": 15 }, { "do": "credits", "delta": 20 }]
+  },
+  {
+    "id": "comercio_amistoso",
+    "name": "Intercambio amistoso",
+    "type": "event",
+    "weight": 1,
+    "description": "Una comerciante os agradece vuestra ayuda con unos créditos.",
+    "effects": [{ "do": "score", "delta": 5 }, { "do": "credits", "delta": 15 }]
+  },
+  {
+    "id": "animales_espaciales",
+    "name": "Animales espaciales",
+    "type": "event",
+    "weight": 1,
+    "description": "Observáis a unos animales espaciales sin molestarlos.",
+    "effects": [{ "do": "score", "delta": 5 }]
+  },
+  {
     "id": "luma_aparece",
     "name": "Luma aparece",
     "emoji": "👩‍🚀",

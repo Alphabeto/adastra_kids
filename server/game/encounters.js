@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { createRng, int, shuffle } from '../../shared/rng.js';
+import { getOwnedUpgrade } from './upgrades.js';
 
 export function travelEventChance(distance, config) {
   if (distance < config.minDistance) return 0;
@@ -128,7 +129,8 @@ export function createVisitQueue(state, content, locationId) {
     && !(state.revealedClues || []).includes(clue.id)
     && (state.clueLevels?.[clue.artifactId] ?? -1) < 3
   ));
-  const bonusClue = clues.length && clueRandom() < 1 / 3
+  const scanner = getOwnedUpgrade(state.ship, content, 'scanner');
+  const bonusClue = clues.length && clueRandom() < 1 / 3 + (scanner?.effects.clueChanceBonus ?? 0)
     ? [{ type: 'bonusClue', clueId: clues[int(clueRandom, 0, clues.length - 1)].id,
       roll: int(clueRandom, 1, 100) }]
     : [];

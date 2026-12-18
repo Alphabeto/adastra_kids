@@ -4,7 +4,8 @@
       "id": "engine_1",
       "level": 1,
       "name": "Motor de exploración",
-      "description": "Un motor listo para comenzar la aventura.",
+      "description": "Mantiene el consumo actual de los viajes.",
+      "icon": "🚀",
       "cost": 100,
       "effects": { "timeMultiplier": 1, "fuelMultiplier": 1 }
     },
@@ -12,7 +13,8 @@
       "id": "engine_2",
       "level": 2,
       "name": "Motor veloz",
-      "description": "Viaja entre estrellas en menos tiempo.",
+      "description": "Reduce hasta un 25 % el coste de los viajes entre estrellas.",
+      "icon": "🚀",
       "cost": 200,
       "effects": { "timeMultiplier": 0.75, "fuelMultiplier": 0.75 }
     },
@@ -20,9 +22,26 @@
       "id": "engine_3",
       "level": 3,
       "name": "Motor estelar",
-      "description": "Cruza las estrellas aún más deprisa.",
+      "description": "Reduce hasta un 45 % el coste de los viajes entre estrellas.",
+      "icon": "🚀",
       "cost": 400,
       "effects": { "timeMultiplier": 0.55, "fuelMultiplier": 0.55 }
     }
+  ],
+  "hull": [
+    { "id": "hull_1", "level": 1, "name": "Casco reforzado", "description": "Añade 20 puntos a la capacidad del casco.", "icon": "🔧", "cost": 80, "effects": { "hullMaxIncrease": 20 } },
+    { "id": "hull_2", "level": 2, "name": "Casco resistente", "description": "Añade 30 puntos más a la capacidad del casco.", "icon": "🔧", "cost": 160, "effects": { "hullMaxIncrease": 30 } }
+  ],
+  "tank": [
+    { "id": "tank_1", "level": 1, "name": "Depósito grande", "description": "Añade 2 unidades a la capacidad de combustible.", "icon": "⛽", "cost": 80, "effects": { "fuelMaxIncrease": 2 } },
+    { "id": "tank_2", "level": 2, "name": "Depósito enorme", "description": "Añade 2 unidades más a la capacidad de combustible.", "icon": "⛽", "cost": 160, "effects": { "fuelMaxIncrease": 2 } }
+  ],
+  "shields": [
+    { "id": "shields_1", "level": 1, "name": "Escudo protector", "description": "Reduce un 25 % el daño de los viajes.", "icon": "🛡️", "cost": 100, "effects": { "damageReduction": 0.25 } },
+    { "id": "shields_2", "level": 2, "name": "Escudo estelar", "description": "Reduce un 50 % el daño de los viajes.", "icon": "🛡️", "cost": 200, "effects": { "damageReduction": 0.5 } }
+  ],
+  "scanner": [
+    { "id": "scanner_1", "level": 1, "name": "Escáner de pistas", "description": "Aumenta al 50 % la probabilidad de una pista extra.", "icon": "🔍", "cost": 100, "effects": { "clueChanceBonus": 0.16666666666666666 } },
+    { "id": "scanner_2", "level": 2, "name": "Escáner avanzado", "description": "Da dos de cada tres posibilidades de hallar una pista extra.", "icon": "🔍", "cost": 200, "effects": { "clueChanceBonus": 0.3333333333333333 } }
   ]
 }

@@ -6,6 +6,7 @@ import { reduce } from '../server/game/reducer.js';
 import { resolvePadAction } from '../server/game/actions.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { loadSave, writeSave } from '../server/game/save.js';
+import { getTravelCost } from '../server/game/timeUnits.js';
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -40,11 +41,49 @@ function padAction(state, controlId, value = true) {
   return resolvePadAction(state, content, { type: 'control', payload: { controlId, value } });
 }
 
+function openServices(state, rules = content) {
+  const action = resolvePadAction(state, rules, { type: 'control', payload: { controlId: 'open_services', value: true } });
+  assert.ok(action);
+  return reduce(state, action, rules);
+}
+
+test('repair and upgrade menus are separate and return to the location controls', () => {
+  const initial = landed();
+  const initialView = buildPadView(initial, content);
+  assert.deepEqual(initialView.controls.map(entry => entry.id),
+    ['leave_location', 'continue', 'open_services', 'open_upgrades', 'pass_turn']);
+  assert.equal(initialView.controls.find(entry => entry.id === 'open_services').icon, 'tools');
+  assert.equal(initialView.controls.find(entry => entry.id === 'open_upgrades').icon, 'gear');
+  assert.equal(padAction(initial, 'repair'), null);
+  assert.equal(reduce(initial, { type: 'SHIP_SERVICE', serviceId: 'repair' }, content), initial);
+  const services = openServices(initial);
+  assert.deepEqual(buildPadView(services, content).controls.map(entry => entry.id),
+    ['repair', 'refuel', 'emergency_repair', 'close_services']);
+  assert.equal(buildPadView(services, content).controls.find(entry => entry.id === 'refuel').icon, 'fuel');
+  assert.equal(padAction(services, 'open_upgrades'), null);
+  assert.equal(reduce(services, { type: 'OPEN_UPGRADES' }, content), services);
+  const left = reduce(services, { type: 'LEAVE_LOCATION' }, content);
+  assert.equal(left.stage, 'LOCATION_MAP');
+  assert.equal(left.serviceMenuOpen, false);
+  const adrift = reduce(services, { type: 'EFFECTS', effects: [{ do: 'hull', delta: -1000 }] }, content);
+  assert.equal(adrift.stage, 'TRAVEL_RESULT');
+  assert.equal(adrift.serviceMenuOpen, false);
+  const closed = reduce(services, padAction(services, 'close_services'), content);
+  assert.equal(closed.serviceMenuOpen, false);
+  assert.deepEqual(buildPadView(closed, content).controls, initialView.controls);
+  const upgrades = reduce(closed, padAction(closed, 'open_upgrades'), content);
+  assert.equal(padAction(upgrades, 'open_services'), null);
+  assert.equal(reduce(upgrades, { type: 'OPEN_SERVICES' }, content), upgrades);
+});
+
 test('services charge credits and time, show results and preserve the encounter queue', () => {
   for (const type of ['Orbit', 'city']) {
-    const state = landed(type);
+    const state = openServices(landed(type));
     const repair = buildPadView(state, content).controls.find(entry => entry.id === 'repair');
-    assert.match(repair.label, /10.*20 créditos.*10 TU/);
+    assert.equal(repair.label, 'Reparar casco');
+    assert.equal(repair.description, 'Recupera 10 de casco.');
+    assert.equal(repair.detail, '20 créditos · 10 TU');
+    assert.equal(repair.icon, 'tools');
     const repaired = reduce(state, padAction(state, 'repair'), content);
     assert.equal(repaired.ship.hull, 90);
     assert.equal(repaired.ship.credits, 30);
@@ -61,7 +100,7 @@ test('services charge credits and time, show results and preserve the encounter 
 });
 
 test('affordability, time and capacity are enforced by both pad and reducer', () => {
-  const initial = landed();
+  const initial = openServices(landed());
   for (const [serviceId, state] of [
     ['repair', { ...initial, ship: { ...initial.ship, credits: 19 } }],
     ['refuel', { ...initial, ship: { ...initial.ship, credits: 9 } }],
@@ -81,7 +120,7 @@ test('affordability, time and capacity are enforced by both pad and reducer', ()
 });
 
 test('partial repairs cost only the points restored and emergency repairs are free', () => {
-  const initial = landed();
+  const initial = openServices(landed());
   const almostFull = { ...initial, ship: { ...initial.ship, hull: 97, credits: 6 }, timeUnits: 10 };
   const repaired = reduce(almostFull, padAction(almostFull, 'repair'), content);
   assert.equal(repaired.ship.hull, 100);
@@ -99,7 +138,7 @@ test('service amounts, prices and time follow configuration', () => {
   const custom = structuredClone(content);
   custom.config.services.refuel = { amount: 3, creditsPerUnit: 4, timeUnits: 25 };
   validateContent(custom);
-  const initial = { ...landed(), fuel: 4, timeUnits: 25, ship: { ...landed().ship, credits: 8 } };
+  const initial = openServices({ ...landed(), fuel: 4, timeUnits: 25, ship: { ...landed().ship, credits: 8 } }, custom);
   const action = resolvePadAction(initial, custom, { type: 'control', payload: { controlId: 'refuel', value: true } });
   const result = reduce(initial, action, custom);
   assert.equal(result.fuel, 6);
@@ -108,20 +147,43 @@ test('service amounts, prices and time follow configuration', () => {
 });
 
 test('serviced resources survive saving and switching players', () => {
-  const initial = landed();
+  const initial = openServices(landed());
   const repaired = reduce(initial, padAction(initial, 'repair'), content);
   const directory = mkdtempSync(path.join(tmpdir(), 'adastra-services-'));
   const file = path.join(directory, 'game.json');
   try {
     writeSave(file, repaired);
     let restored = loadSave(file, createInitialState, content);
+    assert.equal(restored.serviceMenuOpen, true);
     assert.equal(restored.ship.hull, 90);
     assert.equal(restored.ship.credits, 30);
     assert.match(buildScreenView(restored, content).encounter.text, /Reparar casco/);
-    for (let turn = 0; turn < 3; turn += 1) restored = reduce(restored, { type: 'PASS_TURN' }, content);
+    restored = reduce(restored, { type: 'PASS_TURN' }, content);
+    assert.equal(restored.serviceMenuOpen, false);
+    for (let turn = 0; turn < 2; turn += 1) restored = reduce(restored, { type: 'PASS_TURN' }, content);
     assert.equal(restored.activePlayerSeat, repaired.activePlayerSeat);
     assert.equal(restored.ship.hull, 90);
     assert.equal(restored.ship.credits, 30);
+    assert.equal(restored.serviceMenuOpen, true);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(directory);
+  }
+});
+
+test('version 11 saves preserve player data and default the repair menu to closed', () => {
+  const old = landed();
+  old.schemaVersion = 11;
+  for (const playerState of [old, ...old.characters.map(player => player.gameState)]) delete playerState.serviceMenuOpen;
+  const directory = mkdtempSync(path.join(tmpdir(), 'adastra-service-menu-old-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    writeSave(file, old);
+    const restored = loadSave(file, createInitialState, content);
+    assert.equal(restored.schemaVersion, 13);
+    assert.equal(restored.serviceMenuOpen, false);
+    assert.deepEqual(restored.ship, old.ship);
+    assert.ok(restored.characters.every(player => player.gameState.serviceMenuOpen === false));
   } finally {
     rmSync(file, { force: true });
     rmdirSync(directory);
@@ -140,9 +202,12 @@ test('services require an actual eligible location, not a selected or forged one
     { ...initial, inventoryOpen: true }
   ];
   for (const state of invalidStates) {
+    assert.equal(padAction(state, 'open_services'), null);
+    assert.equal(reduce(state, { type: 'OPEN_SERVICES' }, content), state);
     for (const serviceId of ['repair', 'refuel', 'emergency_repair']) {
       assert.equal(padAction(state, serviceId), null);
-      assert.equal(reduce(state, { type: 'SHIP_SERVICE', serviceId }, content), state);
+      const forged = { ...state, serviceMenuOpen: true };
+      assert.equal(reduce(forged, { type: 'SHIP_SERVICE', serviceId }, content), forged);
     }
   }
 });
@@ -171,5 +236,147 @@ test('service configuration validates types, required fields and prices', () => 
     const invalid = structuredClone(content);
     change(invalid.config.services);
     assert.throws(() => validateContent(invalid), /config\.json\.services/);
+  }
+});
+
+test('upgrade menu sells only the next level and applies individual capacity changes', () => {
+  const initial = { ...landed(), ship: { ...landed().ship, credits: 1000 } };
+  assert.equal(reduce(initial, { type: 'BUY_UPGRADE', upgradeId: 'hull_1' }, content), initial);
+  let state = reduce(initial, padAction(initial, 'open_upgrades'), content);
+  const options = buildPadView(state, content).controls.find(entry => entry.id === 'upgrade').options;
+  assert.deepEqual(options.map(option => option.id), ['engine_1', 'hull_1', 'tank_1', 'shields_1', 'scanner_1']);
+  assert.equal(options[1].label, 'Casco reforzado');
+  assert.equal(options[1].detail, '80 créditos');
+  assert.match(options[1].description, /20 puntos/);
+  assert.equal(options[1].icon, 'gear');
+  assert.equal(padAction(state, 'upgrade', 'hull_2'), null);
+  assert.equal(reduce(state, { type: 'BUY_UPGRADE', upgradeId: 'hull_2' }, content), state);
+  state = reduce(state, padAction(state, 'upgrade', 'hull_1'), content);
+  assert.equal(state.ship.hullLevel, 1);
+  assert.equal(state.ship.hullMax, 120);
+  assert.equal(state.ship.hull, initial.ship.hull);
+  assert.equal(state.ship.credits, 920);
+  assert.equal(state.timeUnits, initial.timeUnits);
+  assert.match(buildScreenView(state, content).encounter.text, /Casco reforzado/);
+  assert.deepEqual(buildScreenView(state, content).status.upgrades.map(upgrade => upgrade.id), ['hull_1']);
+  assert.equal(padAction(state, 'upgrade', 'hull_1'), null);
+  assert.equal(reduce(state, { type: 'BUY_UPGRADE', upgradeId: 'hull_1' }, content), state);
+  state = reduce(state, padAction(state, 'upgrade', 'hull_2'), content);
+  assert.equal(state.ship.hullMax, 150);
+  assert.equal(buildPadView(state, content).controls[0].options.some(option => option.id.startsWith('hull_')), false);
+  state = reduce(state, padAction(state, 'upgrade', 'tank_1'), content);
+  assert.equal(state.ship.fuelMax, 8);
+  assert.equal(state.fuel, initial.fuel);
+  assert.equal(state.ship.tankLevel, 1);
+  state = reduce(state, padAction(state, 'upgrade', 'engine_1'), content);
+  assert.equal(state.ship.engineLevel, 1);
+  const destination = state.galaxy.planets.find(planet => planet.systemId !== state.position.systemId);
+  const previousCost = getTravelCost(state, content, destination, destination.locations[0].id);
+  state = reduce(state, padAction(state, 'upgrade', 'engine_2'), content);
+  assert.equal(getTravelCost(state, content, destination, destination.locations[0].id), Math.round(previousCost * 0.75));
+  state = reduce(state, padAction(state, 'upgrade', 'scanner_1'), content);
+  state = reduce(state, padAction(state, 'upgrade', 'shields_1'), content);
+  assert.deepEqual(buildScreenView(state, content).status.upgrades.map(upgrade => upgrade.id),
+    ['engine_2', 'hull_2', 'tank_1', 'shields_1', 'scanner_1']);
+  assert.ok(buildScreenView(state, content).status.upgrades.every(upgrade => upgrade.icon && upgrade.name));
+  state = reduce(state, padAction(state, 'close_upgrades'), content);
+  assert.equal(state.upgradeMenuOpen, false);
+  assert.ok(buildPadView(state, content).controls.some(entry => entry.id === 'open_services'));
+});
+
+test('upgrade purchases reject insufficient credits and invalid locations', () => {
+  const poor = landed();
+  const menu = reduce(poor, padAction(poor, 'open_upgrades'), content);
+  const option = buildPadView(menu, content).controls[0].options.find(entry => entry.id === 'hull_1');
+  assert.equal(option.disabled, true);
+  assert.equal(padAction(menu, 'upgrade', 'hull_1'), null);
+  assert.equal(reduce(menu, { type: 'BUY_UPGRADE', upgradeId: 'hull_1' }, content), menu);
+  const exact = { ...menu, ship: { ...menu.ship, credits: 80 } };
+  assert.equal(reduce(exact, padAction(exact, 'upgrade', 'hull_1'), content).ship.credits, 0);
+  for (const invalid of [
+    landed(null),
+    { ...poor, stage: 'LOCATION_MAP' },
+    { ...poor, position: { ...poor.position, locationId: null } },
+    { ...poor, inventoryOpen: true }
+  ]) {
+    assert.equal(padAction(invalid, 'open_upgrades'), null);
+    assert.equal(reduce(invalid, { type: 'OPEN_UPGRADES' }, content), invalid);
+    const forged = { ...invalid, upgradeMenuOpen: true, ship: { ...invalid.ship, credits: 1000 } };
+    assert.equal(reduce(forged, { type: 'BUY_UPGRADE', upgradeId: 'hull_1' }, content), forged);
+  }
+});
+
+test('upgrade levels and open menu survive saving and player switches', () => {
+  let state = { ...landed(), ship: { ...landed().ship, credits: 100 } };
+  state = reduce(state, padAction(state, 'open_upgrades'), content);
+  state = reduce(state, padAction(state, 'upgrade', 'shields_1'), content);
+  const directory = mkdtempSync(path.join(tmpdir(), 'adastra-upgrades-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    writeSave(file, state);
+    let restored = loadSave(file, createInitialState, content);
+    assert.equal(restored.ship.shieldsLevel, 1);
+    assert.equal(restored.upgradeMenuOpen, true);
+    assert.equal(restored.characters[0].gameState.ship.shieldsLevel, 1);
+    restored = reduce(restored, { type: 'PASS_TURN' }, content);
+    assert.equal(restored.ship.shieldsLevel, 0);
+    assert.deepEqual(buildScreenView(restored, content).status.upgrades, []);
+    restored = reduce(restored, { type: 'PASS_TURN' }, content);
+    restored = reduce(restored, { type: 'PASS_TURN' }, content);
+    assert.equal(restored.ship.shieldsLevel, 1);
+    assert.equal(restored.upgradeMenuOpen, true);
+    assert.deepEqual(buildScreenView(restored, content).status.upgrades.map(upgrade => upgrade.id), ['shields_1']);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(directory);
+  }
+});
+
+test('version 10 saves add zero upgrade levels to each ship without changing resources', () => {
+  const old = landed();
+  old.schemaVersion = 10;
+  delete old.upgradeMenuOpen;
+  for (const playerState of [old, ...old.characters.map(player => player.gameState)]) {
+    delete playerState.upgradeMenuOpen;
+    for (const field of ['hullLevel', 'tankLevel', 'shieldsLevel', 'scannerLevel']) delete playerState.ship[field];
+  }
+  old.ship.engineLevel = 2;
+  old.characters[0].gameState.ship.engineLevel = 2;
+  const directory = mkdtempSync(path.join(tmpdir(), 'adastra-upgrades-old-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    writeSave(file, old);
+    const loaded = loadSave(file, createInitialState, content);
+    assert.equal(loaded.schemaVersion, 13);
+    for (const playerState of [loaded, ...loaded.characters.map(player => player.gameState)]) {
+      assert.equal(playerState.upgradeMenuOpen, false);
+      for (const field of ['hullLevel', 'tankLevel', 'shieldsLevel', 'scannerLevel']) assert.equal(playerState.ship[field], 0);
+    }
+    assert.equal(loaded.ship.engineLevel, 2);
+    assert.equal(loaded.ship.hull, old.ship.hull);
+    assert.equal(loaded.ship.credits, old.ship.credits);
+    assert.equal(loaded.characters[0].gameState.ship.engineLevel, 2);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(directory);
+  }
+});
+
+test('upgrade catalog validates every track and its effects', () => {
+  for (const change of [
+    upgrades => { delete upgrades.tank; },
+    upgrades => { upgrades.hull[1].id = upgrades.engine[0].id; },
+    upgrades => { upgrades.tank[0].level = 2; },
+    upgrades => { upgrades.hull[0].effects.hullMaxIncrease = -1; },
+    upgrades => { upgrades.tank[0].effects.fuelMaxIncrease = 1.5; },
+    upgrades => { upgrades.shields[0].effects.damageReduction = 1.1; },
+    upgrades => { upgrades.shields[1].effects.damageReduction = 0.1; },
+    upgrades => { upgrades.scanner[0].effects.clueChanceBonus = 0.7; },
+    upgrades => { upgrades.hull[0].effects.fuelMaxIncrease = 100; },
+    upgrades => { delete upgrades.scanner[0].icon; }
+  ]) {
+    const invalid = structuredClone(content);
+    change(invalid.upgrades);
+    assert.throws(() => validateContent(invalid), /upgrades\.json/);
   }
 });

@@ -225,6 +225,15 @@ socket.on('screen:view', view => {
     activeCharacterImage.alt = view.activePlayer.name;
     activeCharacterBadge.style.setProperty('--character-color', view.activePlayer.color || '#54c8e8');
   }
+  document.querySelector('#shipUpgrades').replaceChildren(...view.status.upgrades.map(upgrade => {
+    const icon = document.createElement('span');
+    icon.className = 'ship-upgrade';
+    icon.textContent = `${upgrade.icon} ${upgrade.level}`;
+    icon.title = `${upgrade.name} · nivel ${upgrade.level}`;
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', icon.title);
+    return icon;
+  }));
   document.querySelector('#gameDay').textContent = view.time.gameDay;
   const nextArtifactCollectionKey = JSON.stringify(view.artifacts);
   if (nextArtifactCollectionKey !== artifactCollectionKey) {

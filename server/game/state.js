@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 10;
+export const SAVE_SCHEMA_VERSION = 13;
 
 const playerStateFields = [
   'stage',
@@ -14,6 +14,9 @@ const playerStateFields = [
   'ship',
   'visitedPlanets',
   'visitedStars',
+  'personalVisitedLocations',
+  'scoredPlanets',
+  'scoredSystems',
   'currentPlanetId',
   'inventory',
   'cargoSlots',
@@ -26,6 +29,8 @@ const playerStateFields = [
   'clearedPlanets',
   'focusId',
   'inventoryOpen',
+  'serviceMenuOpen',
+  'upgradeMenuOpen',
   'currentLocationId',
   'lockedPlanetId',
   'fx',
@@ -114,6 +119,8 @@ export function sendPlayerHomeForRecovery(state) {
     mapNavigation: null,
     showStarPath: false,
     inventoryOpen: false,
+    serviceMenuOpen: false,
+    upgradeMenuOpen: false,
     interaction: null,
     interactionQueue: [],
     recoveryTurns: 2,
@@ -189,6 +196,10 @@ export function createInitialState(content, seed = randomUUID()) {
       hullMax: content?.config.ship.hullMax ?? 100,
       fuelMax: content?.config.ship.fuelMax ?? 6,
       engineLevel: content?.config.ship.engineLevel ?? 0,
+      hullLevel: 0,
+      tankLevel: 0,
+      shieldsLevel: 0,
+      scannerLevel: 0,
       credits: content?.config.ship.credits ?? 0
     },
     timeUnits: content?.config.timeUnits?.start ?? 500,
@@ -197,6 +208,9 @@ export function createInitialState(content, seed = randomUUID()) {
     gameDay: 1,
     visitedPlanets: [],
     visitedStars: [],
+    personalVisitedLocations: [],
+    scoredPlanets: [],
+    scoredSystems: [],
     showStarPath: false,
     teamVisitedLocations: [],
     currentPlanetId: null,
@@ -222,6 +236,8 @@ export function createInitialState(content, seed = randomUUID()) {
     clearedPlanets: [],
     focusId: null,
     interaction: null,
+    serviceMenuOpen: false,
+    upgradeMenuOpen: false,
     interactionQueue: [],
     encounterCounter: 0,
     rollCounter: 0,

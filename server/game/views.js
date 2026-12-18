@@ -3,6 +3,7 @@ import { getExplorationProgress } from './exploration.js';
 import { canAfford, getFuelCost, getTravelCost, mustPassTurn } from './timeUnits.js';
 import { getClueDestination } from './encounters.js';
 import { getShipServices } from './services.js';
+import { getNextUpgrades, getOwnedUpgrade, UPGRADE_TRACKS } from './upgrades.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
@@ -113,6 +114,51 @@ export function buildPadView(state, content) {
     };
   }
 
+  if (state.serviceMenuOpen && state.stage === 'ROOM_SCENE') {
+    const services = getShipServices(state, content);
+    return {
+      turn: padCharacter?.name || 'Equipo',
+      prompt: 'Elige un servicio para la nave.',
+      character: padCharacter,
+      controls: [
+        ...services.map(service => ({
+          ...controlButton(service.id, service.label, 'secondary'),
+          icon: service.id === 'refuel' ? 'fuel' : 'tools',
+          description: `Recupera ${service.amount} de ${service.id === 'refuel' ? 'combustible' : 'casco'}.`,
+          detail: `${service.credits} créditos · ${service.timeUnits} TU`,
+          disabled: service.disabled
+        })),
+        controlButton('close_services', 'Atrás', 'secondary')
+      ],
+      resources: getPlayerResources(state, content)
+    };
+  }
+
+  if (state.upgradeMenuOpen && state.stage === 'ROOM_SCENE') {
+    const upgrades = getNextUpgrades(state, content);
+    return {
+      turn: padCharacter?.name || 'Equipo',
+      prompt: upgrades.length ? 'Elige una mejora para la nave.' : 'Ya tienes todas las mejoras.',
+      character: padCharacter,
+      controls: [
+        ...(upgrades.length ? [{
+          type: 'choice',
+          id: 'upgrade',
+          options: upgrades.map(upgrade => ({
+            id: upgrade.id,
+            label: upgrade.name,
+            icon: 'gear',
+            description: upgrade.description,
+            detail: `${upgrade.cost} créditos`,
+            disabled: upgrade.disabled
+          }))
+        }] : []),
+        controlButton('close_upgrades', 'Atrás', 'secondary')
+      ],
+      resources: getPlayerResources(state, content)
+    };
+  }
+
   let prompt = {
     TITLE: '¡La aventura está a punto de empezar!',
     CHARACTER_SELECT: 'Elige personaje',
@@ -173,10 +219,11 @@ export function buildPadView(state, content) {
       controls.unshift(controlButton('leave_location', 'Salir al mapa', 'secondary'));
     }
     if (state.stage === 'ROOM_SCENE') {
-      controls.push(...getShipServices(state, content).map(service => ({
-        ...controlButton(service.id, `${service.label} (+${service.amount}: ${service.credits} créditos, ${service.timeUnits} TU)`, 'secondary'),
-        disabled: service.disabled
-      })));
+      const services = getShipServices(state, content);
+      if (services.length) {
+        controls.push({ ...controlButton('open_services', 'Reparar y repostar', 'secondary'), icon: 'tools' });
+        controls.push({ ...controlButton('open_upgrades', 'Mejorar nave', 'secondary'), icon: 'gear' });
+      }
       if (!canAfford(state, content.config.timeUnits.costs.explore)) {
         controls = controls.filter(control => control.id !== 'continue');
       }
@@ -259,6 +306,7 @@ export function buildPadView(state, content) {
     }];
   } else if (state.stage === 'ROOM_DIALOGUE') {
     controls = [controlButton('continue', 'Continuar')];
+    if (state.interaction?.kind === 'friend') controls.unshift(controlButton('help_friend', 'Ayudar', 'secondary'));
   } else if (state.stage === 'MISSION_COMPLETE') {
     controls = [controlButton('continue', 'Jugar otra vez')];
   } else if (state.stage === 'ENDING') {
@@ -442,6 +490,10 @@ export function buildScreenView(state, content, padConnected = false) {
       fuel: state.fuel,
       fuelMax: state.ship.fuelMax,
       credits: state.ship.credits,
+      upgrades: UPGRADE_TRACKS.flatMap(track => {
+        const upgrade = getOwnedUpgrade(state.ship, content, track);
+        return upgrade ? [{ id: upgrade.id, icon: upgrade.icon, name: upgrade.name, level: upgrade.level }] : [];
+      }),
       health: state.health ?? content.config.player.health,
       maxHealth: state.maxHealth ?? content.config.player.maxHealth,
       timeUnits: state.timeUnits ?? content.config.timeUnits.start,
@@ -486,7 +538,7 @@ export function buildScreenView(state, content, padConnected = false) {
       ? state.stage === 'MISSION_COMPLETE'
         ? { title: mission?.name || 'Misión completada', text: mission?.finale || '¡Habéis completado la misión!', roll: null }
         : state.stage === 'ROOM_SCENE' && state.lastResult
-          ? { title: 'Servicios de la nave', text: state.lastResult, roll: null }
+          ? { title: state.lastResult.startsWith('+') ? 'Exploración' : 'Servicios de la nave', text: state.lastResult, roll: null }
         : state.stage === 'ROOM_RESULT'
           ? {
               title: state.resultVisual?.celebration === 'artifact'

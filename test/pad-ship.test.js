@@ -39,6 +39,7 @@ test('pad ship page follows server resources and returns to the controls', () =>
     createTextNode(text) { return { textContent: text }; }
   };
   document.querySelector('#headerPoints').append(element('strong'));
+  document.querySelector('#headerCredits').append(element('strong'));
   const listeners = {};
   const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
   const source = readFileSync(new URL('../public/pad/pad.js', import.meta.url), 'utf8')
@@ -58,14 +59,16 @@ test('pad ship page follows server resources and returns to the controls', () =>
     prompt: '', controls: [], character: { name: 'Leia', image: '/img/character/leia.jpg' },
     resources: { ...resources, ...values }
   });
-  update({});
+  update({ artifactScore: 42 });
   const meters = document.querySelector('#playerResources').children.slice(0, 4);
   assert.deepEqual(meters.map(meter => meter.className), [
     'tu-meter time-meter', 'tu-meter hull-meter', 'tu-meter health-meter', 'tu-meter fuel-meter'
   ]);
   assert.deepEqual(document.querySelector('#headerResources').children.map(entry => entry.children[0].textContent), [
-    'Créditos: ', 'Estrellas: ', 'Piezas: ', 'Objetos: '
+    'Estrellas: ', 'Piezas: ', 'Objetos: '
   ]);
+  assert.equal(document.querySelector('#headerCredits').querySelector('strong').textContent, '5');
+  assert.equal(document.querySelector('#headerPoints').querySelector('strong').textContent, '42');
   assert.equal(document.querySelector('#playerResources').children.length, 4);
   assert.equal(document.querySelector('#headerShipImage').src, resources.shipImage);
   document.querySelector('#shipSummary').click();
@@ -79,6 +82,7 @@ test('pad ship page follows server resources and returns to the controls', () =>
     'engine-segment filled', 'engine-segment', 'engine-segment'
   ]);
   update({ engineLevel: 3, hull: 35, credits: 9 });
+  assert.equal(document.querySelector('#headerCredits').querySelector('strong').textContent, '9');
   assert.equal(stats.children[0].attributes['aria-valuenow'], '35');
   assert.equal(stats.children[2].attributes['aria-valuenow'], '3');
   assert.equal(stats.children[2].children[1].children.filter(segment => segment.className.includes('filled')).length, 3);
@@ -88,4 +92,11 @@ test('pad ship page follows server resources and returns to the controls', () =>
   assert.equal(document.querySelector('#controls').hidden, false);
   assert.equal(document.querySelector('#playerResources').hidden, false);
   assert.equal(document.querySelector('#headerResources').hidden, false);
+});
+
+test('pad displays credits and points together with accessible SVG icons', () => {
+  const html = readFileSync(new URL('../public/pad/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="headerCredits"[^>]*aria-label="Créditos"[^>]*>[\s\S]*?<svg/);
+  assert.match(html, /id="headerPoints"[^>]*aria-label="Puntos"[^>]*>[\s\S]*?<svg/);
+  assert.ok(html.indexOf('id="headerCredits"') < html.indexOf('id="headerPoints"'));
 });

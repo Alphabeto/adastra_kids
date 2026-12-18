@@ -1,14 +1,18 @@
 import { canAfford } from './timeUnits.js';
 
-export function getShipServices(state, content) {
-  if (state.stage !== 'ROOM_SCENE' || state.inventoryOpen || state.interaction) return [];
+export function isServiceLocation(state, content) {
+  if (state.stage !== 'ROOM_SCENE' || state.inventoryOpen || state.interaction) return false;
   const position = state.position;
   const location = content.adastra_locations.find(entry => entry.id === position?.locationId && entry.body === position?.planetId);
   const planet = state.galaxy?.planets.find(entry => entry.id === position?.planetId && entry.systemId === position?.systemId);
   if (!location || !planet?.locations.some(entry => entry.id === location.id)
     || state.currentLocationId !== location.id || state.currentPlanetId !== planet.id
-    || !content.config.services.locationTypes.includes(location.type)) return [];
+    || !content.config.services.locationTypes.includes(location.type)) return false;
+  return true;
+}
 
+export function getShipServices(state, content) {
+  if (!isServiceLocation(state, content)) return [];
   const rules = content.config.services;
   return [
     { id: 'repair', label: 'Reparar casco', amount: Math.max(0, Math.min(rules.repair.amount, state.ship.hullMax - state.ship.hull)), price: rules.repair.creditsPerPoint, timeUnits: rules.repair.timeUnits },

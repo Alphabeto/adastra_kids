@@ -21,6 +21,7 @@ const characterFacts = document.querySelector('#characterFacts');
 const controlsContainer = document.querySelector('#controls');
 const headerPoints = document.querySelector('#headerPoints');
 const headerPointsValue = headerPoints.querySelector('strong');
+const headerCreditsValue = document.querySelector('#headerCredits').querySelector('strong');
 let showingDetails = null;
 let socket;
 let showingStarPath = false;
@@ -109,12 +110,12 @@ function renderMeter(name, labelText, accessibleLabel, value, max) {
 
 function renderPlayerResources(resources = {}) {
   const values = [
-    ['Créditos', resources.credits ?? 0],
     ['Estrellas', resources.stars ?? 0],
     ['Piezas', `${resources.artifactsFound ?? 0}/${resources.artifactsTotal ?? 0}`],
     ['Objetos', resources.items ?? 0]
   ];
   headerPointsValue.textContent = String(resources.artifactScore ?? 0);
+  headerCreditsValue.textContent = String(resources.credits ?? 0);
   const meters = [
     renderMeter('time', 'Tiempo', 'Unidades de tiempo', resources.timeUnits, resources.maxTimeUnits || 1000),
     renderMeter('hull', 'Nave', 'Casco de la nave', resources.hull, resources.hullMax),
