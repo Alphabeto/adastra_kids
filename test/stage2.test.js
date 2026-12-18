@@ -129,7 +129,6 @@ test('inventory is limited to cargo slots and full pickup creates a drop interac
 test('character selection stores senior, junior and adult age tiers', () => {
   let state = createInitialState(content);
   state = reduce(state, { type: 'START_GAME' }, content);
-  state = reduce(state, { type: 'SET_LENGTH', length: 'corta' }, content);
   state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 1 }, content);
   state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 3 }, content);
   state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 9 }, content);
@@ -165,7 +164,7 @@ test('save with another schema version starts a new game with Spanish notice', (
   const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-'));
   const file = path.join(directory, 'game.json');
   const state = createInitialState(content);
-  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 5 });
+  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 6 });
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.match(loaded.saveMessage, /versión anterior/);
@@ -261,6 +260,23 @@ test('version 6 health is scaled per player and a zero-health player enters reco
     const reloaded = loadSave(file, createInitialState, content);
     assert.equal(reloaded.characters[1].gameState.recoveryTurns, 2);
     assert.equal(reloaded.characters[1].gameState.recoveryPendingStart, true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('version 7 saves migrate without the removed mission length setting', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-v7-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    writeSave(file, {
+      ...createInitialState(content),
+      schemaVersion: 7,
+      length: 'legacy'
+    });
+    const loaded = loadSave(file, createInitialState, content);
+    assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
+    assert.equal(Object.hasOwn(loaded, 'length'), false);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

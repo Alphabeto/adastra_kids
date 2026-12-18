@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { createRng } from '/shared/rng.js';
 import {
   createPlanet,
-  getSystemPlanetRenderData,
-  loadPlanetTexture
+  getSystemPlanetRenderData
 } from './planet-factory.js';
 import { createStarfield } from './starfield.js';
 import { createLabels } from './labels.js';

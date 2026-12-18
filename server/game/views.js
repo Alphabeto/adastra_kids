@@ -106,7 +106,6 @@ export function buildPadView(state, content) {
 
   const prompt = {
     TITLE: '¡La aventura está a punto de empezar!',
-    LOBBY: '¿Cuánto queréis que dure la aventura?',
     CHARACTER_SELECT: 'Elige personaje',
     MISSION_SELECT: '¿Qué misión vais a realizar?',
     BRIEFING: 'BIP tiene algo que contaros.',
@@ -126,15 +125,6 @@ export function buildPadView(state, content) {
   let controls = [];
   if (state.stage === 'TITLE') {
     controls = [controlButton('start', 'Empezar')];
-  } else if (state.stage === 'LOBBY') {
-    controls = [{
-      type: 'choice',
-      id: 'length',
-      options: Object.keys(content.config.lengths).map(id => ({
-        id,
-        label: { corta: 'Corta', normal: 'Normal', larga: 'Larga' }[id]
-      }))
-    }];
   } else if (state.stage === 'CHARACTER_SELECT') {
     const seat = ['kid1', 'kid2', 'captain'][state.characters.length];
     const usedIds = new Set(state.characters.map(player => player.characterId));
@@ -342,7 +332,6 @@ export function buildScreenView(state, content, padConnected = false) {
     : '';
   const stageText = state.saveMessage ? state.saveMessage : {
     TITLE: 'Preparad el móvil y poneos cómodos.',
-    LOBBY: `Duración elegida: ${state.length ? { corta: 'corta', normal: 'normal', larga: 'larga' }[state.length] : 'por elegir'}.`,
     CHARACTER_SELECT: `Elegid vuestros personajes (${state.characters.length}/3).`,
     MISSION_SELECT: 'Escoged una misión para la tripulación.',
     BRIEFING: mission?.briefing || 'La aventura está a punto de comenzar. El texto de introducción se añadirá más adelante.',

@@ -11,7 +11,7 @@ const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
 
 function finishPlayerLocation(state, content) {
   const roomIndex = state.roomIndex + 1;
-  const roomsPerPlanet = content.config.lengths[state.length]?.rooms ?? 1;
+  const roomsPerPlanet = content.config.roomsPerPlanet;
   const currentPlanet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
   const completedLocations = state.currentLocationId
     ? [...new Set([...(state.completedLocations || []), state.currentLocationId])]
@@ -278,11 +278,7 @@ function reduceAction(state, action, content) {
   switch (action.type) {
     case 'START_GAME':
       if (state.stage !== 'TITLE') return state;
-      return { ...state, stage: 'LOBBY' };
-
-    case 'SET_LENGTH':
-      if (state.stage !== 'LOBBY' || !content.config.lengths[action.length]) return state;
-      return { ...state, length: action.length, stage: 'CHARACTER_SELECT', characters: [] };
+      return { ...state, stage: 'CHARACTER_SELECT' };
 
     case 'SELECT_CHARACTER': {
       if (state.stage !== 'CHARACTER_SELECT') return state;

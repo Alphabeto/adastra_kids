@@ -1,9 +1,5 @@
 {
-  "lengths": {
-    "corta": { "rooms": 4 },
-    "normal": { "rooms": 5 },
-    "larga": { "rooms": 5 }
-  },
+  "roomsPerPlanet": 5,
   "ship": { "hull": 6, "fuel": 6, "maxFuel": 9, "cargoSlots": 6 },
   "player": { "health": 100, "maxHealth": 100 },
   "encounters": {

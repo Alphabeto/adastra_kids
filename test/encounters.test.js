@@ -13,7 +13,6 @@ function startGame(seed = 'encounter-seed') {
   let state = createInitialState(content, seed);
   for (const action of [
     { type: 'START_GAME' },
-    { type: 'SET_LENGTH', length: 'corta' },
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },

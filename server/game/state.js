@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 7;
+export const SAVE_SCHEMA_VERSION = 8;
 
 const playerStateFields = [
   'stage',
@@ -172,7 +172,6 @@ export function createInitialState(content, seed = randomUUID()) {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     stage: 'TITLE',
-    length: null,
     characters: [],
     activePlayerSeat: null,
     selectedMissionId: null,

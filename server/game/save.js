@@ -7,6 +7,8 @@ export { SAVE_SCHEMA_VERSION };
 export const OLD_SAVE_MESSAGE = 'La partida guardada es de una versión anterior. Empezamos una nueva.';
 
 function restoreStarVisits(save) {
+  const currentSave = { ...save };
+  delete currentSave.length;
   const planets = save.galaxy?.planets || [];
   function visits(playerState) {
     if (Array.isArray(playerState.visitedStars)) return playerState.visitedStars;
@@ -21,7 +23,7 @@ function restoreStarVisits(save) {
     return [...new Set(orderedPlanets.map(planet => planet.systemId))];
   }
   return {
-    ...save,
+    ...currentSave,
     visitedStars: visits(save),
     showStarPath: false,
     characters: (save.characters || []).map(player => player.gameState
@@ -31,8 +33,8 @@ function restoreStarVisits(save) {
 }
 
 function migrateSave(save, content) {
-  if (![3, 4, 5, 6].includes(save?.schemaVersion)) return null;
-  if ([5, 6].includes(save.schemaVersion)) return { ...save, schemaVersion: SAVE_SCHEMA_VERSION };
+  if (![3, 4, 5, 6, 7].includes(save?.schemaVersion)) return null;
+  if ([5, 6, 7].includes(save.schemaVersion)) return { ...save, schemaVersion: SAVE_SCHEMA_VERSION };
   const keyEventAssignments = save.keyEventAssignments?.length
     ? save.keyEventAssignments
     : (save.galaxy ? assignKeyEvents(save.seed, save.galaxy, content) : []);

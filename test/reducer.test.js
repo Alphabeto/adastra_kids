@@ -9,11 +9,18 @@ import { getPlanetLocations } from '../server/game/locations.js';
 
 const content = loadContent();
 
+test('starting skips the removed duration-selection step', () => {
+  let state = createInitialState(content);
+  state = reduce(state, { type: 'START_GAME' }, content);
+  assert.equal(state.stage, 'CHARACTER_SELECT');
+  assert.equal(buildPadView(state, content).controls[0].id, 'character');
+  assert.equal(Object.hasOwn(state, 'length'), false);
+});
+
 function startMap(seed = 'test-map-seed') {
   let state = createInitialState(content, seed);
   for (const action of [
     { type: 'START_GAME' },
-    { type: 'SET_LENGTH', length: 'corta' },
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
@@ -50,7 +57,7 @@ function passTurn(state) {
 
 function completeCurrentPlanet(state) {
   const playerSeat = state.activePlayerSeat;
-  const rooms = content.config.lengths[state.length].rooms;
+  const rooms = content.config.roomsPerPlanet;
   for (let index = 0; index < rooms; index += 1) {
     let turns = 0;
     while (state.activePlayerSeat !== playerSeat && turns < state.characters.length * 2) {
@@ -257,7 +264,7 @@ test('repeating the same arrow cycles through every system and planet', () => {
   assert.equal(planetIds.size, system.planets.length);
 });
 
-test('adventure length tracks each player location progress independently', () => {
+test('location progress is tracked independently for each player', () => {
   const firstSystemMap = startMap('repeatable-seed');
   const secondSystemMap = startMap('repeatable-seed');
   assert.deepEqual(firstSystemMap.galaxy, secondSystemMap.galaxy);
@@ -275,7 +282,7 @@ test('adventure length tracks each player location progress independently', () =
   assert.equal(firstPlayer.currentPlanetId, null);
   assert.equal(firstPlayer.selectedSystemId, firstSystem.id);
   assert.equal(state.activePlayerSeat, 'kid2');
-  assert.equal(content.config.lengths.corta.rooms, 4);
+  assert.equal(content.config.roomsPerPlanet, 5);
 });
 
 test('a player ends their own exploration after the final location when fuel is exhausted', () => {

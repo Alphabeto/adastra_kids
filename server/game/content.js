@@ -88,12 +88,8 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['lengths', 'ship', 'player', 'encounters', 'skillBonus', 'dice'], 'config.json');
-  assertFields(config.lengths, ['corta', 'normal', 'larga'], 'config.json.lengths');
-  for (const [lengthId, length] of Object.entries(config.lengths)) {
-    assertFields(length, ['rooms'], `config.json.lengths.${lengthId}`);
-    assert(Number.isInteger(length.rooms) && length.rooms > 0, `config.json.lengths.${lengthId}.rooms debe ser un entero positivo.`);
-  }
+  assertFields(config, ['roomsPerPlanet', 'ship', 'player', 'encounters', 'skillBonus', 'dice'], 'config.json');
+  assertPositiveInteger(config.roomsPerPlanet, 'config.json.roomsPerPlanet');
   assertFields(config.ship, ['hull', 'fuel', 'maxFuel', 'cargoSlots'], 'config.json.ship');
   for (const [key, value] of Object.entries(config.ship)) {
     assert(Number.isInteger(value) && value >= 0, `config.json.ship.${key} debe ser un entero no negativo.`);

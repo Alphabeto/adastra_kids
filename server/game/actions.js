@@ -12,7 +12,6 @@ const buttonActions = {
 };
 
 const choiceActions = {
-  length: (value) => ({ type: 'SET_LENGTH', length: value }),
   character: (value) => ({ type: 'SELECT_CHARACTER', characterId: value }),
   mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
   drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value }),
