@@ -100,6 +100,7 @@ io.on('connection', socket => {
       collectedArtifacts: [],
       resolvedKeyEvents: [],
       revealedClues: [],
+      clueLevels: {},
       selectedSystemId: galaxy.homeSystemId,
       currentSystemId: null,
       selectedPlanetId: null,

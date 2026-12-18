@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
-import { assignKeyEvents } from '../server/game/encounters.js';
+import { assignKeyEvents, createVisitQueue, getClueDestination } from '../server/game/encounters.js';
 import { reduce } from '../server/game/reducer.js';
 import { activatePlayer, createInitialState } from '../server/game/state.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
@@ -68,7 +68,7 @@ test('clues are chained: first near home, each next clue shares the previous art
   }
 });
 
-test('screen view marks found artifacts at every level and clue hints only for planets and locations', () => {
+test('screen view marks found artifacts and only the detail revealed by clues', () => {
   let state = startGame('markers');
   const [first, second] = state.keyEventAssignments.filter(entry => entry.type === 'artifact');
   const planetOf = placement => state.galaxy.planets.find(entry => entry.id === placement.planetId);
@@ -80,7 +80,7 @@ test('screen view marks found artifacts at every level and clue hints only for p
   state = { ...state, revealedClues: [clue.id] };
   assert.deepEqual(markers(state).hinted.locationIds, [second.locationId]);
   assert.deepEqual(markers(state).hinted.planetIds, [second.planetId]);
-  assert.equal('systemIds' in markers(state).hinted, false);
+  assert.deepEqual(markers(state).hinted.systemIds, [planetOf(second).systemId]);
 
   state = {
     ...state,
@@ -465,7 +465,7 @@ test('health events display the actual random change and respect the maximum', (
   }
 });
 
-test('each new location visit draws one weighted random encounter after fixed events', () => {
+test('each new location visit draws two different weighted random encounters after fixed events', () => {
   let state = startGame('visit-randomization');
   const locationId = state.galaxy.planets[0].locations[0].id;
   state = {
@@ -476,6 +476,9 @@ test('each new location visit draws one weighted random encounter after fixed ev
   };
   state = reduce(state, { type: 'SELECT_MAP_TARGET' }, content);
   assert.equal(state.encounterCounter, 1);
+  const randomEvents = state.interactionQueue.filter(entry => entry.type === 'random');
+  assert.equal(randomEvents.length, 2);
+  assert.notEqual(randomEvents[0].eventId, randomEvents[1].eventId);
   const firstEvent = state.interactionQueue.at(-1);
   assert.ok(content.events.some(event => event.id === firstEvent.eventId));
 
@@ -483,4 +486,76 @@ test('each new location visit draws one weighted random encounter after fixed ev
   state = reduce(state, { type: 'SELECT_MAP_TARGET' }, content);
   assert.equal(state.encounterCounter, 2);
   assert.ok(content.events.some(event => event.id === state.interactionQueue.at(-1).eventId));
+});
+
+test('roughly one third of visits offer a bonus clue for an undiscovered artifact', () => {
+  const state = startGame('clue-probability');
+  const locationId = state.galaxy.planets[0].locations[0].id;
+  const trials = 10000;
+  let clues = 0;
+  let exact = 0;
+  for (let encounterCounter = 0; encounterCounter < trials; encounterCounter += 1) {
+    const visit = createVisitQueue({ ...state, encounterCounter }, content, locationId);
+    const clue = visit.queue.find(entry => entry.type === 'bonusClue');
+    if (clue) {
+      clues += 1;
+      if (clue.roll > 95) exact += 1;
+    }
+  }
+  assert.ok(clues / trials > 0.31 && clues / trials < 0.35, `${clues}/${trials}`);
+  assert.ok(exact / clues > 0.03 && exact / clues < 0.07, `${exact}/${clues}`);
+  const noTargets = { ...state, collectedArtifacts: content.artifacts.map(artifact => artifact.id) };
+  assert.equal(createVisitQueue(noTargets, content, locationId).queue.some(entry => entry.type === 'bonusClue'), false);
+});
+
+test('bonus clues progressively reveal only their level and persist across players', () => {
+  let state = startGame('bonus-clue');
+  const clue = content.clues[0];
+  const placement = state.keyEventAssignments.find(entry => entry.id === `artifact:${clue.artifactId}`);
+  const planet = state.galaxy.planets.find(entry => entry.id === placement.planetId);
+  for (let level = 0; level < 4; level += 1) {
+    state = {
+      ...state,
+      stage: 'ROOM_SCENE',
+      interactionQueue: [{ type: 'bonusClue', clueId: clue.id, roll: 1 }],
+      timeUnits: 1000
+    };
+    state = control(state, 'continue');
+    assert.equal(state.interaction.kind, 'bonusClue');
+    state = control(state, 'continue');
+    assert.equal(state.clueLevels[clue.artifactId], level);
+    state = { ...state, stage: 'GALAXY_MAP' };
+    const view = buildScreenView(state, content);
+    assert.deepEqual(view.clueJournal, [getClueDestination(state, content, clue.artifactId, level)]);
+    assert.deepEqual(view.scene.params.artifactMarkers.hinted, {
+      systemIds: level >= 1 ? [planet.systemId] : [],
+      planetIds: level >= 2 ? [planet.id] : [],
+      locationIds: level >= 3 ? [placement.locationId] : []
+    });
+  }
+  state = reduce(state, { type: 'PASS_TURN' }, content);
+  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.clueLevels[clue.artifactId], 3);
+  assert.equal(buildScreenView(state, content).clueJournal.length, 1);
+});
+
+test('players can leave an unresolved riddle or defense and retry a fixed clue', () => {
+  let state = startGame('leave-riddle');
+  const keyEvent = state.keyEventAssignments.find(entry => (
+    entry.type === 'clue' && content.clues.find(clue => clue.id === entry.contentId)?.riddleId
+  ));
+  state = reduce(locateEvent(state, keyEvent), { type: 'SELECT_MAP_TARGET' }, content);
+  state = control(state, 'continue');
+  assert.equal(state.stage, 'ROOM_RIDDLE');
+  state = control(state, 'leave_location');
+  assert.equal(state.stage, 'LOCATION_MAP');
+  assert.equal(state.resolvedKeyEvents.includes(keyEvent.id), false);
+  state = reduce({ ...state, timeUnits: 1000 }, { type: 'SELECT_MAP_TARGET' }, content);
+  state = control(state, 'continue');
+  assert.equal(state.stage, 'ROOM_RIDDLE');
+
+  state = { ...state, stage: 'ROOM_DEFENSE', interaction: { kind: 'foe' }, timeUnits: 0 };
+  state = control(state, 'leave_location');
+  assert.equal(state.stage, 'LOCATION_MAP');
+  assert.equal(state.timeUnits, 0);
 });

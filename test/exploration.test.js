@@ -52,9 +52,13 @@ test('location visits are shared between players, survive saves and do not dupli
   const directory = mkdtempSync(path.join(os.tmpdir(), 'exploration-save-'));
   try {
     const file = path.join(directory, 'game.json');
+    const clue = content.clues[0];
+    state = { ...state, clueLevels: { [clue.artifactId]: 1 } };
     writeSave(file, state);
     const loaded = loadSave(file, createInitialState, content);
     assert.deepEqual(loaded.teamVisitedLocations, [first, second]);
+    assert.deepEqual(loaded.clueLevels, state.clueLevels);
+    assert.deepEqual(buildScreenView(loaded, content).clueJournal, buildScreenView(state, content).clueJournal);
     assert.deepEqual(reduce(loaded, { type: 'RESET' }, content).teamVisitedLocations, []);
   } finally {
     rmSync(directory, { recursive: true, force: true });

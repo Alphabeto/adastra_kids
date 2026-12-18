@@ -1,6 +1,6 @@
 # Adastra Kids
 
-Andamiaje técnico local para una aventura espacial cooperativa.
+Una aventura espacial cooperativa.
 
 ## Requisitos
 
@@ -29,7 +29,7 @@ Permite el puerto `3000` en el firewall privado de Windows para conexiones TCP. 
 - `server/game/`: lógica determinista, vistas y generación de galaxias.
 - `public/`: páginas, controles compartidos y renderizado 3D.
 - `shared/`: utilidades compartidas por navegador y servidor, como el generador aleatorio con semilla.
-- `data/`: contenido JSON editable.
+- `data/`: contenido JSON editable que contiene el catálogo del juego.
 - `saves/`: partidas guardadas en ejecución.
 - `test/`: pruebas del núcleo.
 
@@ -61,7 +61,9 @@ El mando recorre tres niveles con cuatro flechas y el botón «Seleccionar»: si
 
 En el nivel de galaxia, el icono de casa selecciona el sistema de origen y el icono de recorrido muestra una vista general que se acerca al recorrido y gira lentamente en una órbita inclinada alrededor del centro de la galaxia. Conecta, en orden de primera visita, los sistemas donde ha aterrizado el jugador activo y muestra sus nombres. Al pulsar otro control de juego se cierra el recorrido y se recupera el último sistema enfocado; la excepción es el icono de casa, que enfoca directamente el sistema de origen. Una estrella solo se añade una vez por jugador, al aterrizar en una de sus ubicaciones. En partidas anteriores, el recorrido se reconstruye a partir de los planetas visitados y las ubicaciones que todavía consten en el historial individual; el orden anterior no se puede recuperar por completo.
 
-Al comenzar una partida, el motor usa la semilla para repartir las cinco piezas y las pistas en ubicaciones distintas del mapa generado. Las pistas forman una cadena (`order` en `clues.json`): la primera está en el sistema de origen o en los más cercanos (`keyEvents.firstClueMaxSystemDistance` en `config.json`); cada pieza está en un sistema distinto y la pista siguiente está en ese mismo sistema (al encontrar una pieza se muestra `keyEvents.chainHint`). En el mapa, las piezas encontradas marcan en verde con ✦ su sistema, planeta y ubicación; las ubicaciones y planetas revelados por una pista pero aún sin recoger se marcan en verde claro con ◇ (nunca a nivel de sistema). El servidor calcula estos datos (`artifactMarkers`) y la escena 3D solo los dibuja. La asignación y las piezas recogidas son compartidas por el equipo; los puntos por piezas se anotan al jugador que las encuentra y la pantalla muestra el marcador individual del equipo. En cada visita se muestran primero los hallazgos o pistas fijas pendientes y después se sortea un evento nuevo según los pesos de `events.json`. Las pistas con acertijo se resuelven desde el mando. Contra un enemigo, el jugador elige una defensa; el servidor tira el dado y aplica el modificador de la clase. La animación del dial de la pantalla solo representa el resultado que envía el servidor y no calcula la tirada. Los efectos de evento admiten `health`, `fuel` y `timeUnits` junto con los demás efectos definidos en `server/game/effects.js`.
+Al comenzar una partida, el motor usa la semilla para repartir las cinco piezas y las pistas en ubicaciones distintas del mapa generado. Las pistas forman una cadena (`order` en `clues.json`): la primera está en el sistema de origen o en los más cercanos (`keyEvents.firstClueMaxSystemDistance` en `config.json`); cada pieza está en un sistema distinto y la pista siguiente está en ese mismo sistema (al encontrar una pieza se muestra `keyEvents.chainHint`). En cada visita se encadenan los hallazgos o pistas fijas pendientes y dos encuentros distintos sorteados según los pesos de `events.json`. Además, mientras queden piezas sin localizar con precisión, cada visita tiene una probabilidad de un tercio de ofrecer una pista adicional entre los dos encuentros, si se continúa explorando. Estas pistas pueden indicar el grupo de estrellas, el sistema, el planeta o, raramente, la ubicación exacta; una nueva pista sobre la misma pieza siempre mejora la precisión. Las pistas fijas siguen revelando la ubicación exacta. La pantalla conserva un registro compartido de las pistas pendientes en el mapa.
+
+Las piezas encontradas marcan en verde con ✦ su sistema, planeta y ubicación; las pistas marcan en verde claro con ◇ solo los niveles concretos que han revelado. El servidor calcula estos datos (`artifactMarkers`) y la escena 3D solo los dibuja. La asignación, las pistas y las piezas recogidas son compartidas por el equipo; los puntos por piezas se anotan al jugador que las encuentra y la pantalla muestra el marcador individual del equipo. Se puede salir al mapa incluso durante un diálogo, acertijo o defensa, sin perder una pista fija aún sin resolver; viajar sigue sujeto al coste de TU y combustible habitual. Las pistas con acertijo se resuelven desde el mando. Contra un enemigo, el jugador elige una defensa; el servidor tira el dado y aplica el modificador de la clase. La animación del dial de la pantalla solo representa el resultado que envía el servidor y no calcula la tirada. Los efectos de evento admiten `health`, `fuel` y `timeUnits` junto con los demás efectos definidos en `server/game/effects.js`.
 
 Los diálogos y el dial se dibujan como HTML/CSS/JavaScript normal en `/screen`; no forman parte del motor de reglas ni del renderizador Three.js. El estado del encuentro, la respuesta correcta y las tiradas se deciden y validan en `server/game/`; las vistas envían al navegador solo el texto, las opciones disponibles y el resultado que debe presentar.
 

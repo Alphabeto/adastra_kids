@@ -19,7 +19,7 @@ const LOCATION_CAMERA_HEIGHT = 1.8;
 const STAR_SURFACE_TEXTURE = '/screen/space/images/stars/sun_surface.png';
 const EMPTY_ARTIFACT_MARKERS = {
   found: { systemIds: [], planetIds: [], locationIds: [] },
-  hinted: { planetIds: [], locationIds: [] }
+  hinted: { systemIds: [], planetIds: [], locationIds: [] }
 };
 const MARKER_COLORS = { default: 0xf6d67e, found: 0x3ddc84, hinted: 0xb8f5c8 };
 const EMPTY_EXPLORATION = { locationIds: [], planetIds: [], systemIds: [] };

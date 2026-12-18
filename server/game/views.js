@@ -1,6 +1,7 @@
 import { getPlanetLocations } from './locations.js';
 import { getExplorationProgress } from './exploration.js';
 import { canAfford, getTravelCost, mustPassTurn } from './timeUnits.js';
+import { getClueDestination } from './encounters.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
@@ -236,6 +237,9 @@ export function buildPadView(state, content) {
     controls = [controlButton('continue', 'Jugar otra vez')];
   }
 
+  if (['ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)) {
+    controls.push(controlButton('leave_location', 'Salir al mapa', 'secondary'));
+  }
   // if (!['CHARACTER_SELECT', 'MISSION_SELECT', 'GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_RIDDLE', 'ROOM_DEFENSE', 'MISSION_COMPLETE'].includes(state.stage)) {
   //   controls = [...controls, controlButton('inventory', 'Mochila', 'secondary')];
   // }
@@ -245,7 +249,7 @@ export function buildPadView(state, content) {
   if (state.stage === 'ROOM_RESULT' && state.interactionQueue?.length) {
     controls = controls.filter(control => control.id !== 'inventory');
   }
-  if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_SCENE'].includes(state.stage) && mustPassTurn(state, content)) {
+  if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage) && mustPassTurn(state, content)) {
     controls = [controlButton('pass_turn', 'Pasar turno', 'secondary')];
   }
 
@@ -261,13 +265,10 @@ export function buildPadView(state, content) {
 function buildArtifactMarkers(state, content) {
   const markers = {
     found: { systemIds: [], planetIds: [], locationIds: [] },
-    hinted: { planetIds: [], locationIds: [] }
+    hinted: { systemIds: [], planetIds: [], locationIds: [] }
   };
   const addUnique = (list, id) => { if (!list.includes(id)) list.push(id); };
   const collected = state.collectedArtifacts || [];
-  const hintedArtifacts = (state.revealedClues || [])
-    .map(clueId => content.clues.find(clue => clue.id === clueId)?.artifactId)
-    .filter(artifactId => artifactId && !collected.includes(artifactId));
   for (const placement of state.keyEventAssignments || []) {
     if (placement.type !== 'artifact') continue;
     if (collected.includes(placement.contentId)) {
@@ -275,12 +276,29 @@ function buildArtifactMarkers(state, content) {
       if (planet) addUnique(markers.found.systemIds, planet.systemId);
       addUnique(markers.found.planetIds, placement.planetId);
       addUnique(markers.found.locationIds, placement.locationId);
-    } else if (hintedArtifacts.includes(placement.contentId)) {
-      addUnique(markers.hinted.planetIds, placement.planetId);
-      addUnique(markers.hinted.locationIds, placement.locationId);
+    } else {
+      const fixedClue = content.clues.find(clue => clue.artifactId === placement.contentId);
+      const level = (state.revealedClues || []).includes(fixedClue?.id)
+        ? 3 : (state.clueLevels?.[placement.contentId] ?? -1);
+      const planet = state.galaxy?.planets.find(entry => entry.id === placement.planetId);
+      if (level >= 1 && planet) addUnique(markers.hinted.systemIds, planet.systemId);
+      if (level >= 2) addUnique(markers.hinted.planetIds, placement.planetId);
+      if (level >= 3) addUnique(markers.hinted.locationIds, placement.locationId);
     }
   }
   return markers;
+}
+
+function buildClueJournal(state, content) {
+  return (state.keyEventAssignments || []).filter(entry => (
+    entry.type === 'artifact' && !(state.collectedArtifacts || []).includes(entry.contentId)
+  )).flatMap(placement => {
+    const clue = content.clues.find(entry => entry.artifactId === placement.contentId);
+    const level = (state.revealedClues || []).includes(clue?.id)
+      ? 3 : (state.clueLevels?.[placement.contentId] ?? -1);
+    if (level < 0) return [];
+    return [getClueDestination(state, content, placement.contentId, level)];
+  });
 }
 
 export function buildScreenView(state, content, padConnected = false) {
@@ -374,6 +392,7 @@ export function buildScreenView(state, content, padConnected = false) {
       artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0,
       artifactScore: state.artifactScore ?? 0
     },
+    clueJournal: buildClueJournal(state, content),
     playerScores: state.characters.map(player => {
       const character = content.characters.find(entry => entry.id === player.characterId);
       return {

@@ -82,6 +82,7 @@ export function createLabels(container, galaxy) {
 
     for (const [id, label] of starLabels) {
       label.classList.toggle('artifact-found', artifactMarkers.found.systemIds.includes(id));
+      label.classList.toggle('artifact-hint', artifactMarkers.hinted.systemIds?.includes(id) || false);
       label.classList.toggle('explored', exploration.systemIds.includes(id));
       place(label, stars.get(id), 0.55);
     }

@@ -1,7 +1,7 @@
 import { generateGalaxy, moveSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitQueue, rollDefense } from './encounters.js';
+import { assignKeyEvents, createVisitQueue, getClueDestination, rollDefense } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getTravelCost, spendTimeUnits } from './timeUnits.js';
@@ -26,7 +26,6 @@ function finishPlayerLocation(state, content) {
       interactionQueue: []
     };
   }
-  if (state.fuel < 1) return { ...state, stage: 'ENDING', roomIndex };
   if (roomIndex < roomsPerPlanet && currentPlanet) {
     const locations = getPlanetLocations(currentPlanet);
     const nextLocation = locations.find(location => !completedLocations.includes(location.id))
@@ -110,12 +109,47 @@ function clueResult(state, keyEvent, content) {
   };
 }
 
+function bonusClueResult(state, interaction, content) {
+  const clue = content.clues.find(entry => entry.id === interaction.clueId);
+  if (!clue) throw new Error('No se pudo resolver la pista de la pieza.');
+  const previous = state.clueLevels?.[clue.artifactId] ?? -1;
+  const rolled = interaction.roll <= 45 ? 0 : interaction.roll <= 75 ? 1 : interaction.roll <= 95 ? 2 : 3;
+  const level = Math.min(3, Math.max(previous + 1, rolled));
+  const { artifact, destination } = getClueDestination(state, content, clue.artifactId, level);
+  return {
+    ...state,
+    clueLevels: { ...state.clueLevels, [clue.artifactId]: level },
+    lastResult: `Una pista sobre ${artifact}: buscad en ${destination}.`
+  };
+}
+
 function beginNextInteraction(state, content) {
   if (!state.interactionQueue.length) {
     return { ...state, stage: 'ROOM_RESULT', interaction: null };
   }
   const [next, ...interactionQueue] = state.interactionQueue;
   const base = { ...state, interactionQueue, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
+  if (next.type === 'bonusClue') {
+    const clue = content.clues.find(entry => entry.id === next.clueId);
+    if (!clue || state.collectedArtifacts.includes(clue.artifactId)
+      || state.revealedClues.includes(clue.id)
+      || (state.clueLevels?.[clue.artifactId] ?? -1) >= 3) {
+      return beginNextInteraction(base, content);
+    }
+    const npc = content.npcs.find(entry => entry.id === clue.npcId);
+    return {
+      ...base,
+      stage: 'ROOM_DIALOGUE',
+      interaction: {
+        kind: 'bonusClue',
+        clueId: clue.id,
+        roll: next.roll,
+        visual: { category: 'npc', id: npc.id, image: npc.image },
+        title: npc.name,
+        text: '¡Tripulación! He oído algo que puede ayudaros a encontrar una pieza.'
+      }
+    };
+  }
   if (next.type === 'key') {
     const keyEvent = state.keyEventAssignments.find(entry => entry.id === next.keyEventId);
     if (!keyEvent || state.resolvedKeyEvents.includes(keyEvent.id)) {
@@ -328,7 +362,8 @@ function reduceAction(state, action, content) {
           collectedArtifacts: [],
           keyEventAssignments: assignKeyEvents(state.seed, galaxy, content),
           resolvedKeyEvents: [],
-          revealedClues: []
+          revealedClues: [],
+          clueLevels: {}
         };
         return activatePlayer(
           initializePlayers({
@@ -348,6 +383,14 @@ function reduceAction(state, action, content) {
           const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
           return {
             ...clueResult(state, keyEvent, content),
+            stage: 'ROOM_RESULT',
+            resultVisual: state.interaction.visual,
+            interaction: null
+          };
+        }
+        if (state.interaction?.kind === 'bonusClue') {
+          return {
+            ...bonusClueResult(state, state.interaction, content),
             stage: 'ROOM_RESULT',
             resultVisual: state.interaction.visual,
             interaction: null
@@ -378,7 +421,7 @@ function reduceAction(state, action, content) {
       return state;
 
     case 'LEAVE_LOCATION':
-      if (!['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT'].includes(state.stage)
+      if (!['ROOM_SCENE', 'ROOM_TURN', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)
         || !state.currentPlanetId
         || !state.currentLocationId) return state;
       return {
@@ -388,7 +431,9 @@ function reduceAction(state, action, content) {
         selectedPlanetId: state.currentPlanetId,
         selectedLocationId: state.currentLocationId,
         travel: null,
-        mapNavigation: null
+        mapNavigation: null,
+        interaction: null,
+        interactionQueue: []
       };
 
     case 'NAVIGATE_MAP': {

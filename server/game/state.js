@@ -210,6 +210,7 @@ export function createInitialState(content, seed = randomUUID()) {
     keyEventAssignments: [],
     resolvedKeyEvents: [],
     revealedClues: [],
+    clueLevels: {},
     statuses: {},
     unlockedHotspots: [],
     revealedHotspots: [],

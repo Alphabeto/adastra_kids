@@ -1,6 +1,27 @@
 import { randomInt } from 'node:crypto';
 import { createRng, int, shuffle } from '../../shared/rng.js';
 
+export function getClueDestination(state, content, artifactId, level) {
+  const placement = state.keyEventAssignments.find(entry => (
+    entry.type === 'artifact' && entry.contentId === artifactId
+  ));
+  const planet = state.galaxy?.planets.find(entry => entry.id === placement?.planetId);
+  const system = state.galaxy?.systems.find(entry => entry.id === planet?.systemId);
+  const location = planet?.locations.find(entry => entry.id === placement?.locationId);
+  const artifact = content.artifacts.find(entry => entry.id === artifactId);
+  if (!system || !planet || !location || !artifact || !Number.isInteger(level) || level < 0 || level > 3) {
+    throw new Error('No se pudo resolver la pista de la pieza.');
+  }
+  const group = system.name.trim().split(/\s+/).slice(1).join(' ') || system.name;
+  const destinations = [
+    `grupo ${group}`,
+    `sistema ${system.name}`,
+    `sistema ${system.name} · planeta ${planet.name}`,
+    `sistema ${system.name} · planeta ${planet.name} · ${location.name}`
+  ];
+  return { artifact: artifact.name, destination: destinations[level] };
+}
+
 export function assignKeyEvents(seed, galaxy, content) {
   const clues = [...content.clues].sort((first, second) => first.order - second.order);
   const random = createRng(`${seed}:key-events`);
@@ -61,15 +82,31 @@ export function createVisitQueue(state, content, locationId) {
     .map(entry => ({ type: 'key', keyEventId: entry.id }));
   const random = createRng(`${state.seed}:${state.activePlayerSeat}:${locationId}:visit:${state.encounterCounter || 0}`);
   const totalWeight = content.events.reduce((sum, event) => sum + event.weight, 0);
-  let choice = int(random, 1, totalWeight);
-  const event = content.events.find(entry => {
-    choice -= entry.weight;
-    return choice <= 0;
-  });
-  if (!event) throw new RangeError('No se pudo elegir un encuentro aleatorio.');
+  function drawEvent(excludedId) {
+    const candidates = content.events.filter(event => event.id !== excludedId);
+    const weight = candidates.reduce((sum, event) => sum + event.weight, 0);
+    let choice = int(random, 1, weight || totalWeight);
+    const event = (weight ? candidates : content.events).find(entry => {
+      choice -= entry.weight;
+      return choice <= 0;
+    });
+    if (!event) throw new RangeError('No se pudo elegir un encuentro aleatorio.');
+    return { type: 'random', eventId: event.id };
+  }
+  const first = drawEvent();
+  const clueRandom = createRng(`${state.seed}:${state.activePlayerSeat}:${locationId}:clue:${state.encounterCounter || 0}`);
+  const clues = content.clues.filter(clue => (
+    !(state.collectedArtifacts || []).includes(clue.artifactId)
+    && !(state.revealedClues || []).includes(clue.id)
+    && (state.clueLevels?.[clue.artifactId] ?? -1) < 3
+  ));
+  const bonusClue = clues.length && clueRandom() < 1 / 3
+    ? [{ type: 'bonusClue', clueId: clues[int(clueRandom, 0, clues.length - 1)].id,
+      roll: int(clueRandom, 1, 100) }]
+    : [];
 
   return {
-    queue: [...keyEvents, { type: 'random', eventId: event.id }],
+    queue: [...keyEvents, first, ...bonusClue, drawEvent(first.eventId)],
     encounterCounter: (state.encounterCounter || 0) + 1
   };
 }

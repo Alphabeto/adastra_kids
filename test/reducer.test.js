@@ -71,6 +71,7 @@ function completeCurrentPlanet(state) {
     let safety = 0;
     while (state.activePlayerSeat === playerSeat && safety < 20) {
       safety += 1;
+      state = { ...state, health: state.maxHealth };
       if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_DIALOGUE' || state.stage === 'ROOM_RESULT') {
         state = reduce(state, { type: 'CONTINUE' }, content);
       } else if (state.stage === 'ROOM_RIDDLE') {
@@ -285,18 +286,18 @@ test('location progress is tracked independently for each player', () => {
   assert.equal(content.config.roomsPerPlanet, 5);
 });
 
-test('a player ends their own exploration after the final location when fuel is exhausted', () => {
+test('a player can keep exploring visited planets after fuel is exhausted', () => {
   let state = startMap('fuel-seed');
   state = { ...state, fuel: 1 };
   state = selectMapTarget(state);
   state = selectMapTarget(state);
   state = selectMapTarget(state);
   assert.equal(state.fuel, 0);
-  state = completeCurrentPlanet(state);
-  assert.equal(state.characters[0].gameState.stage, 'ENDING');
-  assert.equal(state.characters[0].gameState.fuel, 0);
-  assert.equal(state.activePlayerSeat, 'kid2');
-  assert.equal(state.stage, 'GALAXY_MAP');
+  state = reduce({ ...state, stage: 'ROOM_RESULT', interactionQueue: [] }, { type: 'CONTINUE' }, content);
+  assert.equal(state.stage, 'LOCATION_MAP');
+  state = selectMapTarget({ ...state, timeUnits: 1000 });
+  assert.equal(state.stage, 'ROOM_SCENE');
+  assert.equal(state.fuel, 0);
 });
 
 test('players keep independent map, ship, and inventory state while mission progress is shared', () => {

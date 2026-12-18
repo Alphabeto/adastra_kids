@@ -72,7 +72,7 @@ test('unaffordable actions are rejected and only pass turn remains below the min
   assert.equal(pad(state).includes('pass_turn'), true);
 
   state = { ...state, timeUnits: content.config.timeUnits.minActionCost - 1 };
-  assert.deepEqual(pad(state), ['pass_turn']);
+  assert.deepEqual(pad(state), ['leave_location', 'pass_turn']);
   state = { ...state, stage: 'GALAXY_MAP' };
   assert.deepEqual(pad(state), ['pass_turn']);
   assert.equal(resolvePadAction(state, content, {

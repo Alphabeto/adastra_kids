@@ -17,6 +17,7 @@ let currentView = null;
 let animatedRollId = null;
 let rollTimer = null;
 let rollInterval = null;
+let encounterKey = null;
 debugPanel.hidden = !debugEnabled;
 overlay.classList.add('hidden');
 
@@ -38,6 +39,7 @@ function updateLocationScreen(view) {
   const visible = showLocationHtml(view);
   const locationScreen = document.querySelector('#locationScreen');
   document.body.classList.toggle('location-active', visible);
+  locationScreen.classList.toggle('in-encounter', visible && Boolean(view.encounter));
   locationScreen.hidden = !visible;
   if (!visible) return;
 
@@ -50,6 +52,15 @@ function updateEncounterScreen(view) {
   const encounter = view.encounter;
   const panel = document.querySelector('#encounterOverlay');
   panel.hidden = !encounter;
+  const nextKey = encounter ? JSON.stringify([view.stage, encounter.title, encounter.text, encounter.visual, encounter.roll?.id]) : null;
+  if (nextKey !== encounterKey) {
+    encounterKey = nextKey;
+    panel.classList.remove('arriving');
+    if (encounter) {
+      void panel.offsetWidth;
+      panel.classList.add('arriving');
+    }
+  }
   renderContentImage(document.querySelector('#encounterImage'), encounter?.visual);
   renderContentImage(document.querySelector('#encounterSecondaryImage'), encounter?.secondaryVisual);
   if (!encounter) {
@@ -164,6 +175,16 @@ socket.on('screen:view', view => {
   currentView = view;
   document.body.classList.toggle('space-active', view.scene?.name === 'space_nav');
   updateLocationScreen(view);
+  const journal = document.querySelector('#clueJournal');
+  const clues = view.clueJournal || [];
+  journal.hidden = !['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(view.stage) || !clues.length;
+  document.querySelector('#clueJournalList').replaceChildren(...clues.map(clue => {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = `${clue.artifact}: `;
+    item.append(name, document.createTextNode(clue.destination));
+    return item;
+  }));
   document.querySelector('#health').textContent = `${view.status.health}/${view.status.maxHealth}`;
   const healthMeter = document.querySelector('#healthMeter');
   const healthMax = view.status.maxHealth > 0 ? view.status.maxHealth : 100;
