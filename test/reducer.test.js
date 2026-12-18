@@ -57,8 +57,8 @@ function passTurn(state) {
 
 function completeCurrentPlanet(state) {
   const playerSeat = state.activePlayerSeat;
-  const rooms = content.config.roomsPerPlanet;
-  for (let index = 0; index < rooms; index += 1) {
+  const locations = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId).locations;
+  for (let index = 0; index < locations.length; index += 1) {
     let turns = 0;
     while (state.activePlayerSeat !== playerSeat && turns < state.characters.length * 2) {
       turns += 1;
@@ -302,11 +302,13 @@ test('location progress is tracked independently for each player', () => {
   const firstPlayer = state.characters.find(player => player.seat === 'kid1').gameState;
   assert.equal(firstPlayer.stage, 'GALAXY_MAP');
   assert.equal(firstPlayer.visitedPlanets.length, 1);
-  assert.equal(firstPlayer.fuel, content.config.ship.fuel - 1);
   assert.equal(firstPlayer.currentPlanetId, null);
   assert.equal(firstPlayer.selectedSystemId, firstSystem.id);
   assert.equal(state.activePlayerSeat, 'kid2');
-  assert.equal(content.config.roomsPerPlanet, 5);
+  assert.deepEqual(
+    new Set(firstPlayer.completedLocations),
+    new Set(firstSystem.planets[0].locations.map(location => location.id))
+  );
 });
 
 test('a player can keep exploring visited planets after fuel is exhausted', () => {

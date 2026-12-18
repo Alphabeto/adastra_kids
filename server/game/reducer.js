@@ -104,7 +104,6 @@ function sendShipAdrift(state, content) {
 
 function finishPlayerLocation(state, content) {
   const roomIndex = state.roomIndex + 1;
-  const roomsPerPlanet = content.config.roomsPerPlanet;
   const currentPlanet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
   const completedLocations = state.currentLocationId
     ? [...new Set([...(state.completedLocations || []), state.currentLocationId])]
@@ -119,22 +118,20 @@ function finishPlayerLocation(state, content) {
       interactionQueue: []
     };
   }
-  if (roomIndex < roomsPerPlanet && currentPlanet) {
-    const locations = getPlanetLocations(currentPlanet);
-    const nextLocation = locations.find(location => !completedLocations.includes(location.id))
-      || locations[roomIndex % locations.length];
-    if (nextLocation) {
-      return {
-        ...state,
-        stage: 'LOCATION_MAP',
-        roomIndex,
-        selectedLocationId: nextLocation.id,
-        completedLocations,
-        travel: null,
-        interaction: null,
-        interactionQueue: []
-      };
-    }
+  const nextLocation = currentPlanet
+    ? getPlanetLocations(currentPlanet).find(location => !completedLocations.includes(location.id))
+    : null;
+  if (nextLocation) {
+    return {
+      ...state,
+      stage: 'LOCATION_MAP',
+      roomIndex,
+      selectedLocationId: nextLocation.id,
+      completedLocations,
+      travel: null,
+      interaction: null,
+      interactionQueue: []
+    };
   }
   return {
     ...state,

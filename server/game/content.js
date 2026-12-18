@@ -123,8 +123,7 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['roomsPerPlanet', 'ship', 'services', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
-  assertPositiveInteger(config.roomsPerPlanet, 'config.json.roomsPerPlanet');
+  assertFields(config, ['ship', 'services', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
   const shipNumbers = ['hull', 'hullMax', 'fuel', 'fuelMax', 'engineLevel', 'credits', 'cargoSlots'];
   assertFields(config.ship, [...shipNumbers, 'image'], 'config.json.ship');
   for (const key of shipNumbers) {

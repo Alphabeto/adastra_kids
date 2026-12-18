@@ -1,5 +1,4 @@
 {
-  "roomsPerPlanet": 5,
   "ship": { "hull": 100, "hullMax": 100, "fuel": 10, "fuelMax": 10, "engineLevel": 0, "credits": 50, "cargoSlots": 6, "image": "/img/ship/ship1.png" },
   "services": {
     "locationTypes": ["Orbit", "city"],
