@@ -1,38 +1,36 @@
 [
   {
-    "id": "nucleo_azul",
-    "name": "Núcleo azul",
-    "emoji": "🔷",
+    "id": "blue_orb",
+    "name": "Blue Orb",
     "description": "Una esfera azul que late con luz propia.",
     "image": "/img/item/blue_orb.png",
     "score": 10
   },
   {
-    "id": "engranaje_lunar",
-    "name": "Engranaje lunar",
-    "emoji": "⚙️",
-    "description": "Una rueda dentada hecha de metal plateado.",
+    "id": "blue_cube",
+    "name": "Blue Cube",
+    "description": "Un cubo de metal con grabados extraños que emiten un brillo azul.",
+    "image": "/img/item/blue_cube.png",
     "score": 10
   },
   {
-    "id": "lente_estelar",
-    "name": "Lente estelar",
-    "emoji": "🔭",
-    "description": "Una lente que guarda un cielo diminuto.",
+    "id": "green_pod",
+    "name": "Green Pod",
+    "description": "Un pequeño contenedor verde que parece contener vida en su interior.",
+    "image": "/img/item/green_pod.png",
     "score": 10
   },
   {
-    "id": "pluma_cometa",
-    "name": "Pluma de cometa",
-    "emoji": "☄️",
-    "description": "Una pieza ligera que brilla como una cola de cometa.",
+    "id": "purple_prism",
+    "name": "Purple Prism",
+    "description": "Un prisma púrpura que refleja la luz de manera hipnótica.",
+    "image": "/img/item/purple_prism.png",
     "score": 10
   },
   {
-    "id": "brujula_cosmica",
-    "name": "Brújula cósmica",
-    "emoji": "🧭",
-    "description": "Un dispositivo que señala algo más allá de las estrellas.",
+    "id": "star_scanner",
+    "name": "Star Scanner",
+    "description": "Un dispositivo que permite escanear y analizar estrellas y planetas cercanos.",
     "image": "/img/item/star_scanner.png",
     "score": 10
   }

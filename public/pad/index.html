@@ -4,16 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Mando - Exploradores Estelares</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/pad/pad.css">
 </head>
 <body>
   <main>
     <header>
-      <button id="characterSummary" class="character-summary" type="button" aria-label="Ver detalles del personaje" aria-expanded="false" disabled>
-        <img id="headerCharacterImage" alt="" hidden>
-        <strong id="playerName">Preparando el mando</strong>
-      </button>
-      <button id="characterClose" class="character-close" type="button" aria-label="Volver a los controles" hidden>×</button>
+      <div class="header-identities">
+        <button id="characterSummary" class="character-summary" type="button" aria-label="Ver detalles del personaje" aria-expanded="false" disabled>
+          <img id="headerCharacterImage" alt="" hidden>
+          <strong id="playerName">Preparando el mando</strong>
+        </button>
+        <button id="shipSummary" class="ship-summary" type="button" aria-label="Ver detalles de la nave" aria-expanded="false">
+          <img id="headerShipImage" alt="">
+        </button>
+      </div>
+      <div id="headerResources" class="header-resources" aria-label="Recursos"></div>
+      <div class="header-actions">
+        <span id="headerPoints" class="header-points" aria-label="Puntos" aria-live="polite">
+          <span>Puntos</span>
+          <strong>0</strong>
+        </span>
+        <button id="characterClose" class="character-close" type="button" aria-label="Volver a los controles" hidden>×</button>
+      </div>
     </header>
     <section id="playerResources" class="player-resources" aria-label="Recursos del jugador"></section>
     <section id="status">Conectando…</section>
@@ -27,6 +40,13 @@
         </div>
       </div>
       <dl id="characterFacts" class="character-facts"></dl>
+    </section>
+    <section id="shipPage" aria-label="Detalles de la nave" hidden>
+      <div class="character-hero">
+        <img id="detailShipImage" alt="Nave espacial">
+        <h1>Tu nave</h1>
+      </div>
+      <div id="shipStats" class="ship-stats"></div>
     </section>
   </main>
   <script src="/socket.io/socket.io.js"></script>

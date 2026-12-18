@@ -109,6 +109,31 @@ export function generateGalaxy(seed, content) {
   };
 }
 
+export function moveSystemSelection(systems, currentId, direction) {
+  const directionData = {
+    left: { axis: 'x', sign: -1 },
+    right: { axis: 'x', sign: 1 },
+    up: { axis: 'y', sign: 1 },
+    down: { axis: 'y', sign: -1 }
+  }[direction];
+  if (!directionData || !systems.length) return currentId;
+
+  const groupName = system => {
+    const name = system.name?.trim() || `System ${system.id}`;
+    return (name.match(/^\S+\s+(.+)$/)?.[1] || name).toLowerCase();
+  };
+  const ordered = systems.slice().sort((first, second) => {
+    const firstGroup = groupName(first);
+    const secondGroup = groupName(second);
+    const groupOrder = firstGroup < secondGroup ? -1 : firstGroup > secondGroup ? 1 : 0;
+    return (groupOrder
+      || first.position[directionData.axis] - second.position[directionData.axis]
+      || first.id - second.id) * directionData.sign;
+  });
+  const currentIndex = ordered.findIndex(system => system.id === currentId);
+  return ordered[((currentIndex < 0 ? 0 : currentIndex) + 1) % ordered.length].id;
+}
+
 export function moveSelection(items, currentId, direction, level = 'system', cycle = false) {
   const directionData = {
     left: { axis: 'x', sign: -1 },

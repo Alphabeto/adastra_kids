@@ -22,6 +22,7 @@ let gameState = loadSave(savePath, createInitialState, content);
 const server = http.createServer(app);
 const io = new SocketServer(server);
 
+app.use('/fonts', express.static(path.join(root, 'public/fonts')));
 app.use('/screen', express.static(path.join(root, 'public/screen')));
 app.use('/pad', express.static(path.join(root, 'public/pad')));
 app.use('/shared', express.static(path.join(root, 'public/shared')));
@@ -115,6 +116,7 @@ io.on('connection', socket => {
       interaction: null,
       interactionQueue: [],
       encounterCounter: 0,
+      jumpCounter: 0,
       rollCounter: 0,
       lastRoll: null,
       completedLocations: [],

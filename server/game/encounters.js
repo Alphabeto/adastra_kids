@@ -1,6 +1,34 @@
 import { randomInt } from 'node:crypto';
 import { createRng, int, shuffle } from '../../shared/rng.js';
 
+export function travelEventChance(distance, config) {
+  if (distance < config.minDistance) return 0;
+  return Math.min(1, config.eventChance * distance / config.minDistance);
+}
+
+export function selectTravelEvent(state, content, destinationSystemId) {
+  const originId = state.position?.systemId ?? state.galaxy.homeSystemId;
+  const origin = state.galaxy.systems.find(system => system.id === originId);
+  const destination = state.galaxy.systems.find(system => system.id === destinationSystemId);
+  if (!origin || !destination) throw new Error('No se pudo calcular la distancia del viaje.');
+  const distance = Math.hypot(
+    destination.position.x - origin.position.x,
+    destination.position.y - origin.position.y,
+    destination.position.z - origin.position.z
+  );
+  const chance = travelEventChance(distance, content.config.travel);
+  if (chance === 0) return null;
+  const random = createRng(`${state.seed}:jump:${state.jumpCounter}:event`);
+  if (random() >= chance) return null;
+  let choice = int(random, 1, content.travelEvents.reduce((sum, event) => sum + event.weight, 0));
+  const event = content.travelEvents.find(entry => {
+    choice -= entry.weight;
+    return choice <= 0;
+  });
+  if (!event) throw new RangeError('No se pudo elegir un encuentro de viaje.');
+  return event;
+}
+
 export function getClueDestination(state, content, artifactId, level) {
   const placement = state.keyEventAssignments.find(entry => (
     entry.type === 'artifact' && entry.contentId === artifactId

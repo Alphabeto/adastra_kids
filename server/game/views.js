@@ -1,7 +1,8 @@
 import { getPlanetLocations } from './locations.js';
 import { getExplorationProgress } from './exploration.js';
-import { canAfford, getTravelCost, mustPassTurn } from './timeUnits.js';
+import { canAfford, getFuelCost, getTravelCost, mustPassTurn } from './timeUnits.js';
 import { getClueDestination } from './encounters.js';
+import { getShipServices } from './services.js';
 
 const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
 
@@ -14,6 +15,13 @@ function getPlayerResources(state, content) {
     timeUnits: state.timeUnits ?? 0,
     maxTimeUnits: content.config.timeUnits.max,
     fuel: state.fuel ?? 0,
+    maxFuel: state.ship.fuelMax,
+    hull: state.ship.hull,
+    hullMax: state.ship.hullMax,
+    credits: state.ship.credits,
+    engineLevel: state.ship.engineLevel,
+    engineMaxLevel: content.upgrades.engine.length,
+    shipImage: content.config.ship.image,
     stars: state.stars ?? 0,
     items: (state.inventory || []).length,
     health: state.health ?? 0,
@@ -52,7 +60,7 @@ function getPadCharacter(state, content) {
 
 export function buildPadView(state, content) {
   const padCharacter = getPadCharacter(state, content);
-  if (state.recoveryTurns > 0) {
+  if (state.recoveryTurns > 0 && !['TRAVEL_RESULT', 'TRAVEL_ADRIFT'].includes(state.stage)) {
     return {
       turn: padCharacter?.name || 'Equipo',
       prompt: state.recoveryPendingStart
@@ -105,7 +113,7 @@ export function buildPadView(state, content) {
     };
   }
 
-  const prompt = {
+  let prompt = {
     TITLE: '¡La aventura está a punto de empezar!',
     CHARACTER_SELECT: 'Elige personaje',
     MISSION_SELECT: '¿Qué misión vais a realizar?',
@@ -119,6 +127,9 @@ export function buildPadView(state, content) {
     ROOM_DEFENSE: '',
     ROOM_TURN: 'Elige qué hacer en esta ubicación.',
     ROOM_RESULT: '',
+    TRAVEL_CHOICE: '',
+    TRAVEL_RESULT: '',
+    TRAVEL_ADRIFT: 'Tu turno ha terminado porque la nave ha quedado a la deriva.',
     MISSION_COMPLETE: '',
     ENDING: '¡Aventura completada!'
   }[state.stage];
@@ -162,6 +173,10 @@ export function buildPadView(state, content) {
       controls.unshift(controlButton('leave_location', 'Salir al mapa', 'secondary'));
     }
     if (state.stage === 'ROOM_SCENE') {
+      controls.push(...getShipServices(state, content).map(service => ({
+        ...controlButton(service.id, `${service.label} (+${service.amount}: ${service.credits} créditos, ${service.timeUnits} TU)`, 'secondary'),
+        disabled: service.disabled
+      })));
       if (!canAfford(state, content.config.timeUnits.costs.explore)) {
         controls = controls.filter(control => control.id !== 'continue');
       }
@@ -173,14 +188,16 @@ export function buildPadView(state, content) {
     const targetLocation = state.stage === 'LOCATION_MAP' && planet
       ? getPlanetLocations(planet).find(entry => entry.id === state.selectedLocationId)
       : null;
+    const travelCost = targetLocation ? getTravelCost(state, content, planet, targetLocation.id) : 0;
+    const fuelCost = targetLocation ? getFuelCost(state, content, planet) : 0;
     const cannotAffordTravel = Boolean(targetLocation)
-      && !canAfford(state, getTravelCost(state, content, planet, targetLocation.id));
+      && (!canAfford(state, travelCost) || state.fuel < fuelCost);
+    if (targetLocation) prompt = `Viaje: ${travelCost} TU y ${fuelCost} de combustible.`;
     const selectDisabled = state.stage === 'GALAXY_MAP'
       ? !system || !system.planets.length
       : state.stage === 'PLANET_MAP'
         ? !planet
-        : !planet || !state.selectedLocationId || cannotAffordTravel
-          || (!state.currentPlanetId && !state.visitedPlanets.includes(planet.id) && state.fuel < 1);
+        : !planet || !targetLocation || cannotAffordTravel;
     const zoomInDisabled = state.stage === 'LOCATION_MAP' || selectDisabled;
     controls = [{
       type: 'dpad',
@@ -212,6 +229,17 @@ export function buildPadView(state, content) {
       controls,
       resources: getPlayerResources(state, content)
     };
+  } else if (state.stage === 'TRAVEL_CHOICE') {
+    const event = content.travelEvents.find(entry => entry.id === state.interaction?.eventId);
+    controls = [{
+      type: 'choice',
+      id: 'travel_choice',
+      options: (event?.choices || []).map(choice => ({ id: choice.id, label: choice.label }))
+    }];
+  } else if (state.stage === 'TRAVEL_RESULT') {
+    controls = [controlButton('continue', 'Continuar')];
+  } else if (state.stage === 'TRAVEL_ADRIFT') {
+    controls = [controlButton('pass_turn', 'Pasar turno', 'secondary')];
   } else if (state.stage === 'ROOM_RIDDLE') {
     const puzzle = content.puzzles.find(entry => entry.id === state.interaction?.puzzleId);
     controls = [{
@@ -249,7 +277,14 @@ export function buildPadView(state, content) {
   if (state.stage === 'ROOM_RESULT' && state.interactionQueue?.length) {
     controls = controls.filter(control => control.id !== 'inventory');
   }
-  if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage) && mustPassTurn(state, content)) {
+  const canTravelWithEngine = state.ship.engineLevel > 0 && state.galaxy?.planets.some(planet => (
+    planet.systemId !== (state.position?.systemId ?? state.galaxy.homeSystemId)
+    && planet.locations.length > 0
+    && canAfford(state, getTravelCost(state, content, planet, planet.locations[0].id))
+    && state.fuel >= getFuelCost(state, content, planet)
+  ));
+  if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)
+    && mustPassTurn(state, content) && !canTravelWithEngine) {
     controls = [controlButton('pass_turn', 'Pasar turno', 'secondary')];
   }
 
@@ -287,6 +322,24 @@ function buildArtifactMarkers(state, content) {
     }
   }
   return markers;
+}
+
+function buildPlayerMarkers(state, content) {
+  return (state.characters || []).flatMap(player => {
+    const live = player.seat === state.activePlayerSeat ? state : player.gameState;
+    const position = live?.position;
+    const character = content.characters.find(entry => entry.id === player.characterId);
+    if (!position || !character) return [];
+    return [{
+      seat: player.seat,
+      name: character.name,
+      color: character.color,
+      image: character.image,
+      systemId: position.systemId ?? null,
+      planetId: position.planetId ?? null,
+      locationId: position.locationId ?? null
+    }];
+  });
 }
 
 function buildClueJournal(state, content) {
@@ -334,6 +387,7 @@ export function buildScreenView(state, content, padConnected = false) {
           showStarPath: state.stage === 'GALAXY_MAP' && Boolean(state.showStarPath),
           exploration: getExplorationProgress(state),
           artifactMarkers: buildArtifactMarkers(state, content),
+          playerMarkers: buildPlayerMarkers(state, content),
           travel: state.travel,
           mission: {
             artifactsFound: (state.collectedArtifacts || []).length,
@@ -366,6 +420,9 @@ export function buildScreenView(state, content, padConnected = false) {
     ROOM_DEFENSE: '',
     ROOM_TURN: `${roomLabel} · turno de ${activeCharacter?.name || 'la tripulación'}.`,
     ROOM_RESULT: '',
+    TRAVEL_CHOICE: '',
+    TRAVEL_RESULT: '',
+    TRAVEL_ADRIFT: '',
     MISSION_COMPLETE: '',
     ENDING: '¡Fin de la aventura de prueba!'
   }[state.stage];
@@ -380,7 +437,11 @@ export function buildScreenView(state, content, padConnected = false) {
       image: activeCharacter.image
     } : null,
     status: {
-      hull: state.hull ?? content.config.ship.hull,
+      hull: state.ship.hull,
+      hullMax: state.ship.hullMax,
+      fuel: state.fuel,
+      fuelMax: state.ship.fuelMax,
+      credits: state.ship.credits,
       health: state.health ?? content.config.player.health,
       maxHealth: state.maxHealth ?? content.config.player.maxHealth,
       timeUnits: state.timeUnits ?? content.config.timeUnits.start,
@@ -392,6 +453,12 @@ export function buildScreenView(state, content, padConnected = false) {
       artifactsTotal: state.keyEventAssignments?.filter(entry => entry.type === 'artifact').length || 0,
       artifactScore: state.artifactScore ?? 0
     },
+    artifacts: content.artifacts.map(artifact => ({
+      id: artifact.id,
+      name: artifact.name,
+      visual: { category: 'item', id: artifact.id, image: artifact.image },
+      found: (state.collectedArtifacts || []).includes(artifact.id)
+    })),
     clueJournal: buildClueJournal(state, content),
     playerScores: state.characters.map(player => {
       const character = content.characters.find(entry => entry.id === player.characterId);
@@ -403,7 +470,11 @@ export function buildScreenView(state, content, padConnected = false) {
           : player.gameState?.artifactScore ?? 0
       };
     }),
-    encounter: state.recoveryPendingStart
+    encounter: ['TRAVEL_CHOICE', 'TRAVEL_RESULT', 'TRAVEL_ADRIFT'].includes(state.stage)
+      ? state.stage === 'TRAVEL_CHOICE'
+        ? { title: state.interaction?.title, text: state.interaction?.text, visual: state.interaction?.visual, roll: null }
+        : { title: state.stage === 'TRAVEL_ADRIFT' ? 'A la deriva' : 'Viaje espacial', text: state.lastResult, roll: state.lastRoll, visual: state.resultVisual || null }
+      : state.recoveryPendingStart
       ? {
           title: 'Recuperación',
           text: state.lastResult,
@@ -414,9 +485,13 @@ export function buildScreenView(state, content, padConnected = false) {
       : inRoom
       ? state.stage === 'MISSION_COMPLETE'
         ? { title: mission?.name || 'Misión completada', text: mission?.finale || '¡Habéis completado la misión!', roll: null }
+        : state.stage === 'ROOM_SCENE' && state.lastResult
+          ? { title: 'Servicios de la nave', text: state.lastResult, roll: null }
         : state.stage === 'ROOM_RESULT'
           ? {
-              title: state.lastRoll ? 'Defensa' : 'Exploración',
+              title: state.resultVisual?.celebration === 'artifact'
+                ? '¡Pieza encontrada!'
+                : state.lastRoll ? 'Defensa' : 'Exploración',
               text: state.lastResult || 'No has encontrado nada interesante en esta ubicación.',
               roll: state.lastRoll,
               visual: state.resultVisual || null,

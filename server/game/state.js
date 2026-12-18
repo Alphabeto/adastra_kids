@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 8;
+export const SAVE_SCHEMA_VERSION = 10;
 
 const playerStateFields = [
   'stage',
@@ -11,14 +11,12 @@ const playerStateFields = [
   'mapNavigation',
   'travel',
   'fuel',
-  'maxFuel',
+  'ship',
   'visitedPlanets',
   'visitedStars',
   'currentPlanetId',
   'inventory',
   'cargoSlots',
-  'hull',
-  'maxHull',
   'stars',
   'flags',
   'statuses',
@@ -52,7 +50,7 @@ const playerStateFields = [
 ];
 
 export function capturePlayerState(state) {
-  return Object.fromEntries(playerStateFields.map(key => [key, state[key]]));
+  return Object.fromEntries(playerStateFields.map(key => [key, key === 'ship' && state.ship ? { ...state.ship } : state[key]]));
 }
 
 export function initializePlayers(state, timeConfig = { start: 500, perTurn: 500 }) {
@@ -63,6 +61,7 @@ export function initializePlayers(state, timeConfig = { start: 500, perTurn: 500
     ...player,
     gameState: {
       ...gameState,
+      ship: { ...gameState.ship },
       timeUnits: index === 0 ? timeConfig.start : Math.max(0, timeConfig.start - timeConfig.perTurn)
     }
   }));
@@ -176,6 +175,7 @@ export function createInitialState(content, seed = randomUUID()) {
     activePlayerSeat: null,
     selectedMissionId: null,
     seed,
+    jumpCounter: 0,
     galaxy: null,
     selectedSystemId: null,
     currentSystemId: null,
@@ -184,7 +184,13 @@ export function createInitialState(content, seed = randomUUID()) {
     mapNavigation: null,
     travel: null,
     fuel: content?.config.ship.fuel ?? 6,
-    maxFuel: content?.config.ship.maxFuel ?? content?.config.ship.fuel ?? 6,
+    ship: {
+      hull: content?.config.ship.hull ?? 100,
+      hullMax: content?.config.ship.hullMax ?? 100,
+      fuelMax: content?.config.ship.fuelMax ?? 6,
+      engineLevel: content?.config.ship.engineLevel ?? 0,
+      credits: content?.config.ship.credits ?? 0
+    },
     timeUnits: content?.config.timeUnits?.start ?? 500,
     position: null,
     absoluteDay: 3546,
@@ -196,8 +202,6 @@ export function createInitialState(content, seed = randomUUID()) {
     currentPlanetId: null,
     inventory: [],
     cargoSlots: content?.config?.ship?.cargoSlots ?? 6,
-    hull: content?.config?.ship?.hull ?? 6,
-    maxHull: content?.config?.ship?.hull ?? 6,
     health: content?.config?.player?.health ?? 100,
     maxHealth: content?.config?.player?.maxHealth ?? 100,
     recoveryTurns: 0,

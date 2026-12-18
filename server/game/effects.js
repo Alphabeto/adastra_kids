@@ -5,6 +5,7 @@ export const EFFECT_NAMES = new Set([
   'health',
   'timeUnits',
   'fuel',
+  'credits',
   'stars',
   'score',
   'giveItem',
@@ -36,8 +37,11 @@ export function validateEffect(effect, label = 'effect') {
     || effect.maxDelta - effect.minDelta >= 281474976710655)) {
     throw new Error(`${label} debe tener un rango de salud entero válido, sin delta.`);
   }
-  if (!healthRange && ['hull', 'health', 'timeUnits', 'fuel', 'stars', 'score'].includes(effect.do)
-    && !Number.isFinite(Number(effect.delta))) {
+  const shipResource = ['hull', 'fuel', 'credits'].includes(effect.do);
+  if (!healthRange && ['hull', 'health', 'timeUnits', 'fuel', 'credits', 'stars', 'score'].includes(effect.do)
+    && (shipResource
+      ? typeof effect.delta !== 'number' || !Number.isFinite(effect.delta)
+      : !Number.isFinite(Number(effect.delta)))) {
     throw new Error(`${label}.delta debe ser numérico.`);
   }
   return true;
@@ -46,6 +50,7 @@ export function validateEffect(effect, label = 'effect') {
 function cloneState(state) {
   return {
     ...state,
+    ship: { ...state.ship },
     inventory: [...(state.inventory || [])],
     flags: { ...(state.flags || {}) },
     missionProgress: { ...(state.missionProgress || {}) },
@@ -75,10 +80,9 @@ export function applyEffects(state, effects, ctx = {}) {
   for (const effect of effects) {
     switch (effect.do) {
       case 'hull': {
-        const maxHull = ctx.maxHull ?? state.maxHull ?? 6;
         const delta = Number(effect.delta);
         if (!Number.isFinite(delta)) throw new Error('hull.delta debe ser numérico.');
-        next.hull = Math.max(0, Math.min(maxHull, (next.hull ?? 0) + delta));
+        next.ship.hull = Math.max(0, Math.min(next.ship.hullMax, next.ship.hull + delta));
         break;
       }
       case 'health': {
@@ -105,8 +109,11 @@ export function applyEffects(state, effects, ctx = {}) {
       case 'fuel': {
         const delta = Number(effect.delta);
         if (!Number.isFinite(delta)) throw new Error('fuel.delta debe ser numérico.');
-        const maxFuel = ctx.maxFuel ?? state.maxFuel ?? Number.MAX_SAFE_INTEGER;
-        next.fuel = Math.max(0, Math.min(maxFuel, (next.fuel ?? 0) + delta));
+        next.fuel = Math.max(0, Math.min(next.ship.fuelMax, (next.fuel ?? 0) + delta));
+        break;
+      }
+      case 'credits': {
+        next.ship.credits = Math.max(0, next.ship.credits + effect.delta);
         break;
       }
       case 'stars': {

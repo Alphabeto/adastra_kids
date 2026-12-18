@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+test('pad ship page follows server resources and returns to the controls', () => {
+  function element(tag = 'div') {
+    return {
+      tag, children: [], attributes: {}, hidden: false, className: '',
+      style: { setProperty(key, value) { this[key] = value; } },
+      append(...children) { this.children.push(...children); },
+      replaceChildren(...children) { this.children = children; },
+      setAttribute(key, value) { this.attributes[key] = value; },
+      removeAttribute(key) { delete this.attributes[key]; },
+      addEventListener(name, callback) { this[name] = callback; },
+      querySelector(selector) {
+        const matches = child => selector.startsWith('.')
+          ? child.className?.split(' ').includes(selector.slice(1))
+          : child.tag === selector;
+        const search = node => {
+          for (const child of node.children || []) {
+            if (matches(child)) return child;
+            const result = search(child);
+            if (result) return result;
+          }
+          return null;
+        };
+        return search(this);
+      }
+    };
+  }
+  const nodes = new Map();
+  const document = {
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    },
+    createElement: element,
+    createTextNode(text) { return { textContent: text }; }
+  };
+  document.querySelector('#headerPoints').append(element('strong'));
+  const listeners = {};
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const source = readFileSync(new URL('../public/pad/pad.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '');
+  runInNewContext(source, {
+    document, window: { io() {} }, navigator: {},
+    connectSocket: () => socket, renderControls() {},
+    localStorage: { getItem: () => 'token', setItem() {} },
+    requestAnimationFrame: callback => callback(), setTimeout, clearTimeout, console
+  });
+  const resources = {
+    timeUnits: 500, maxTimeUnits: 1000, health: 100, maxHealth: 100,
+    hull: 70, hullMax: 100, fuel: 4, maxFuel: 6, credits: 5,
+    engineLevel: 0, engineMaxLevel: 3, shipImage: '/img/ship/ship1.png'
+  };
+  const update = values => listeners['pad:view']({
+    prompt: '', controls: [], character: { name: 'Leia', image: '/img/character/leia.jpg' },
+    resources: { ...resources, ...values }
+  });
+  update({});
+  const meters = document.querySelector('#playerResources').children.slice(0, 4);
+  assert.deepEqual(meters.map(meter => meter.className), [
+    'tu-meter time-meter', 'tu-meter hull-meter', 'tu-meter health-meter', 'tu-meter fuel-meter'
+  ]);
+  assert.deepEqual(document.querySelector('#headerResources').children.map(entry => entry.children[0].textContent), [
+    'Créditos: ', 'Estrellas: ', 'Piezas: ', 'Objetos: '
+  ]);
+  assert.equal(document.querySelector('#playerResources').children.length, 4);
+  assert.equal(document.querySelector('#headerShipImage').src, resources.shipImage);
+  document.querySelector('#shipSummary').click();
+  assert.equal(document.querySelector('#shipPage').hidden, false);
+  assert.equal(document.querySelector('#playerResources').hidden, true);
+  assert.equal(document.querySelector('#headerResources').hidden, true);
+  assert.equal(document.querySelector('#controls').hidden, true);
+  const stats = document.querySelector('#shipStats');
+  assert.equal(stats.children[2].attributes['aria-valuenow'], '1');
+  assert.deepEqual(stats.children[2].children[1].children.map(segment => segment.className), [
+    'engine-segment filled', 'engine-segment', 'engine-segment'
+  ]);
+  update({ engineLevel: 3, hull: 35, credits: 9 });
+  assert.equal(stats.children[0].attributes['aria-valuenow'], '35');
+  assert.equal(stats.children[2].attributes['aria-valuenow'], '3');
+  assert.equal(stats.children[2].children[1].children.filter(segment => segment.className.includes('filled')).length, 3);
+  assert.equal(stats.children[3].textContent, 'Créditos: 9');
+  document.querySelector('#characterClose').click();
+  assert.equal(document.querySelector('#shipPage').hidden, true);
+  assert.equal(document.querySelector('#controls').hidden, false);
+  assert.equal(document.querySelector('#playerResources').hidden, false);
+  assert.equal(document.querySelector('#headerResources').hidden, false);
+});

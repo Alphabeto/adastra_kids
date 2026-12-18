@@ -1,0 +1,28 @@
+{
+  "engine": [
+    {
+      "id": "engine_1",
+      "level": 1,
+      "name": "Motor de exploración",
+      "description": "Un motor listo para comenzar la aventura.",
+      "cost": 100,
+      "effects": { "timeMultiplier": 1, "fuelMultiplier": 1 }
+    },
+    {
+      "id": "engine_2",
+      "level": 2,
+      "name": "Motor veloz",
+      "description": "Viaja entre estrellas en menos tiempo.",
+      "cost": 200,
+      "effects": { "timeMultiplier": 0.75, "fuelMultiplier": 0.75 }
+    },
+    {
+      "id": "engine_3",
+      "level": 3,
+      "name": "Motor estelar",
+      "description": "Cruza las estrellas aún más deprisa.",
+      "cost": 400,
+      "effects": { "timeMultiplier": 0.55, "fuelMultiplier": 0.55 }
+    }
+  ]
+}

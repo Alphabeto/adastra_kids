@@ -1,7 +1,19 @@
 {
   "roomsPerPlanet": 5,
-  "ship": { "hull": 6, "fuel": 6, "maxFuel": 9, "cargoSlots": 6 },
+  "ship": { "hull": 100, "hullMax": 100, "fuel": 6, "fuelMax": 6, "engineLevel": 0, "credits": 0, "cargoSlots": 6, "image": "/img/ship/ship1.png" },
+  "services": {
+    "locationTypes": ["Orbit", "city"],
+    "repair": { "amount": 10, "creditsPerPoint": 2, "timeUnits": 10 },
+    "refuel": { "amount": 1, "creditsPerUnit": 10, "timeUnits": 10 },
+    "emergencyRepair": { "amount": 10, "timeUnits": 200 }
+  },
   "player": { "health": 100, "maxHealth": 100 },
+  "travel": {
+    "eventChance": 0.25,
+    "minDistance": 100,
+    "hullDamage": { "min": 10, "max": 30 },
+    "adrift": { "timeUnits": 100, "fuel": 1, "hull": 25 }
+  },
   "encounters": {
     "diceSides": 6,
     "defenseTarget": 4,

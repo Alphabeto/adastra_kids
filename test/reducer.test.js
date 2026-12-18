@@ -91,7 +91,7 @@ function completeCurrentPlanet(state) {
 test('pad navigates systems, planets, and source locations without showing their names', () => {
   let state = startMap();
   assert.equal(state.stage, 'GALAXY_MAP');
-  assert.equal(state.galaxy.systems.length, 20);
+  assert.equal(state.galaxy.systems.length, 10);
   assert.equal(state.selectedSystemId, state.galaxy.homeSystemId);
   assert.equal(buildScreenView(state, content).scene.params.navigationLevel, 'system');
 
@@ -192,6 +192,13 @@ test('players can navigate to and revisit a previously visited planet', () => {
     timeUnits: 500,
     maxTimeUnits: 1000,
     fuel: 0,
+    maxFuel: 6,
+    hull: 100,
+    hullMax: 100,
+    credits: 0,
+    engineLevel: 0,
+    engineMaxLevel: 3,
+    shipImage: content.config.ship.image,
     stars: 0,
     items: 0,
     health: 100,
@@ -238,6 +245,22 @@ test('pad plus and minus navigate map levels without selecting a destination', (
   assert.equal(state.selectedSystemId, initialSystemId);
   assert.equal(state.fuel, initialFuel);
   assert.deepEqual(state.visitedPlanets, []);
+});
+
+test('galaxy arrows navigate groups before moving to the next group', () => {
+  let state = startMap('direction-cycle-seed');
+  const systems = [
+    { id: 1, name: 'Alpha Cygni', position: { x: 0, y: 0 } },
+    { id: 2, name: 'Alpha Andromedae', position: { x: 1, y: 1 } },
+    { id: 3, name: 'Beta Cygni', position: { x: 2, y: 2 } }
+  ];
+  state = { ...state, galaxy: { ...state.galaxy, systems }, selectedSystemId: 1, mapNavigation: null };
+  state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'right' }, content);
+  assert.equal(state.selectedSystemId, 3);
+  state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'right' }, content);
+  assert.equal(state.selectedSystemId, 2);
+  state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'left' }, content);
+  assert.equal(state.selectedSystemId, 3);
 });
 
 test('repeating the same arrow cycles through every system and planet', () => {
@@ -307,10 +330,13 @@ test('players keep independent map, ship, and inventory state while mission prog
   const firstPlayerSystemId = state.selectedSystemId;
   assert.notEqual(firstPlayerSystemId, firstSystemId);
   state = reduce(state, { type: 'DEBUG_ADD_ITEM', itemId: 'lampara_brillante' }, content);
+  state = { ...state, ship: { ...state.ship, engineLevel: 2, hullMax: 120, fuelMax: 8 } };
   state = reduce(state, {
     type: 'EFFECTS',
     effects: [
       { do: 'fuel', delta: -2 },
+      { do: 'hull', delta: -30 },
+      { do: 'credits', delta: 7 },
       { do: 'stars', delta: 8 },
       { do: 'missionProgress', key: 'fragmentos', value: 1 }
     ]
@@ -323,6 +349,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.equal(state.selectedSystemId, firstSystemId);
   assert.equal(state.fuel, content.config.ship.fuel);
+  assert.deepEqual(state.ship, { hull: 100, hullMax: 100, fuelMax: 6, engineLevel: 0, credits: 0 });
   assert.deepEqual(state.inventory, []);
   assert.equal(state.missionProgress.fragmentos, 1);
   assert.equal(buildPadView(state, content).character.name, 'Leia');
@@ -331,6 +358,13 @@ test('players keep independent map, ship, and inventory state while mission prog
     timeUnits: 500,
     maxTimeUnits: 1000,
     fuel: content.config.ship.fuel,
+    maxFuel: 6,
+    hull: 100,
+    hullMax: 100,
+    credits: 0,
+    engineLevel: 0,
+    engineMaxLevel: 3,
+    shipImage: content.config.ship.image,
     stars: 0,
     items: 0,
     health: 100,
@@ -340,7 +374,11 @@ test('players keep independent map, ship, and inventory state while mission prog
     artifactsTotal: 5
   });
   const secondPlayerScreen = buildScreenView(state, content);
-  assert.equal(Object.hasOwn(secondPlayerScreen.status, 'fuel'), false);
+  assert.equal(secondPlayerScreen.status.fuel, 6);
+  assert.equal(secondPlayerScreen.status.fuelMax, 6);
+  assert.equal(secondPlayerScreen.status.hull, 100);
+  assert.equal(secondPlayerScreen.status.hullMax, 100);
+  assert.equal(secondPlayerScreen.status.credits, 0);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'stars'), false);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'cargo'), false);
   assert.equal(secondPlayerScreen.status.timeUnits, 500);
@@ -353,12 +391,20 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.activePlayerSeat, 'kid1');
   assert.equal(state.selectedSystemId, firstPlayerSystemId);
   assert.equal(state.fuel, content.config.ship.fuel - 2);
+  assert.deepEqual(state.ship, { hull: 70, hullMax: 120, fuelMax: 8, engineLevel: 2, credits: 7 });
   assert.equal(state.stars, 8);
   assert.deepEqual(state.inventory, ['lampara_brillante']);
   assert.deepEqual(buildPadView(state, content).resources, {
     timeUnits: 737,
     maxTimeUnits: 1000,
     fuel: content.config.ship.fuel - 2,
+    maxFuel: 8,
+    hull: 70,
+    hullMax: 120,
+    credits: 7,
+    engineLevel: 2,
+    engineMaxLevel: 3,
+    shipImage: content.config.ship.image,
     stars: 8,
     items: 1,
     health: 100,
@@ -369,7 +415,13 @@ test('players keep independent map, ship, and inventory state while mission prog
   });
   assert.equal(state.absoluteDay, 3561);
   assert.equal(state.gameDay, 16);
-  assert.equal(buildScreenView(state, content).scene.params.selectedSystemId, firstPlayerSystemId);
+  const firstPlayerScreen = buildScreenView(state, content);
+  assert.equal(firstPlayerScreen.scene.params.selectedSystemId, firstPlayerSystemId);
+  assert.equal(firstPlayerScreen.status.hull, 70);
+  assert.equal(firstPlayerScreen.status.hullMax, 120);
+  assert.equal(firstPlayerScreen.status.fuel, 4);
+  assert.equal(firstPlayerScreen.status.fuelMax, 8);
+  assert.equal(firstPlayerScreen.status.credits, 7);
 });
 
 test('turn changes restore a player location scene and refresh shared pad controls', () => {

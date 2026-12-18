@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { loadContent } from '../server/game/content.js';
-import { generateGalaxy, moveSelection, SYSTEM_NEIGHBORHOOD_SIZE } from '../server/game/galaxy.js';
+import { generateGalaxy, moveSelection, moveSystemSelection, SYSTEM_NEIGHBORHOOD_SIZE } from '../server/game/galaxy.js';
 import {
   createPlanet,
   getPlanetRenderData,
@@ -128,6 +128,31 @@ test('directional selection moves to spatial neighbors and wraps at the map edge
   assert.equal(moveSelection(items, 'center', 'up'), 'upper');
   assert.equal(moveSelection(items, 'right', 'right'), 'left');
   assert.equal(moveSelection(items, 'center', 'invalid'), 'center');
+});
+
+test('galaxy navigation cycles complete groups in both directions', () => {
+  const systems = [
+    { id: 1, name: 'Alpha Cygni', position: { x: 0, y: 0 } },
+    { id: 2, name: 'Alpha Andromedae', position: { x: 1, y: 1 } },
+    { id: 3, name: 'Beta Cygni', position: { x: 2, y: 2 } },
+    { id: 4, name: 'Beta Andromedae', position: { x: 3, y: 3 } },
+    { id: 5, name: 'Alpha Canis Maioris', position: { x: 4, y: 4 } },
+    { id: 6, name: 'Beta Canis Maioris', position: { x: 5, y: 5 } },
+    { id: 7, name: 'Sirius', position: { x: 6, y: 6 } }
+  ];
+  const sequence = (start, direction) => {
+    const ids = [start];
+    for (let index = 0; index < systems.length; index += 1) {
+      ids.push(moveSystemSelection(systems, ids[ids.length - 1], direction));
+    }
+    return ids;
+  };
+  assert.deepEqual(sequence(2, 'right'), [2, 4, 5, 6, 1, 3, 7, 2]);
+  assert.deepEqual(sequence(2, 'left'), [2, 7, 3, 1, 6, 5, 4, 2]);
+  assert.deepEqual(sequence(2, 'up'), [2, 4, 5, 6, 1, 3, 7, 2]);
+  assert.deepEqual(sequence(2, 'down'), [2, 7, 3, 1, 6, 5, 4, 2]);
+  assert.equal(moveSystemSelection(systems, 1, 'invalid'), 1);
+  assert.equal(moveSystemSelection([], 1, 'right'), 1);
 });
 
 test('repeating a direction cycles every item in spatial order', () => {

@@ -5,6 +5,9 @@ const buttonActions = {
   continue: { type: 'CONTINUE' },
   pass_turn: { type: 'PASS_TURN' },
   leave_location: { type: 'LEAVE_LOCATION' },
+  repair: { type: 'SHIP_SERVICE', serviceId: 'repair' },
+  refuel: { type: 'SHIP_SERVICE', serviceId: 'refuel' },
+  emergency_repair: { type: 'SHIP_SERVICE', serviceId: 'emergency_repair' },
   skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },
   skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
   skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },
@@ -16,7 +19,8 @@ const choiceActions = {
   mission: (value) => ({ type: 'SELECT_MISSION', missionId: value }),
   drop_item: (value) => ({ type: 'DROP_ITEM', itemId: value }),
   riddle_answer: (value) => ({ type: 'RESOLVE_RIDDLE', answer: value }),
-  defense: (value) => ({ type: 'RESOLVE_DEFENSE', skill: value })
+  defense: (value) => ({ type: 'RESOLVE_DEFENSE', skill: value }),
+  travel_choice: (value) => ({ type: 'RESOLVE_TRAVEL', choiceId: value })
 };
 
 const inventoryActions = {

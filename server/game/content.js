@@ -14,9 +14,11 @@ const contentFiles = [
   'items',
   'npcs',
   'events',
+  'travelEvents',
   'puzzles',
   'artifacts',
   'clues',
+  'upgrades',
   'config',
   'adastra_systems',
   'adastra_bodies',
@@ -64,15 +66,33 @@ function assertUniqueIds(entries, label, validateId = assertString) {
 export function validateContent(content) {
   const collectionFields = [
     'characters', 'classes', 'missions', 'rooms', 'items',
-     'npcs', 'events', 'puzzles', 'artifacts', 'clues'
+     'npcs', 'events', 'travelEvents', 'puzzles', 'artifacts', 'clues'
   ];
-  assertFields(content, [...collectionFields, 'config', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
+  assertFields(content, [...collectionFields, 'config', 'upgrades', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
   }
   for (const field of ['adastra_systems', 'adastra_bodies', 'adastra_locations']) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
   }
+
+  assertFields(content.upgrades, ['engine'], 'upgrades.json');
+  assert(Array.isArray(content.upgrades.engine) && content.upgrades.engine.length > 0, 'upgrades.json.engine debe ser una lista no vacía.');
+  assertUniqueIds(content.upgrades.engine, 'upgrades.json.engine');
+  content.upgrades.engine.forEach((upgrade, index) => {
+    const label = `upgrades.json.engine[${index}]`;
+    assertFields(upgrade, ['id', 'level', 'name', 'description', 'cost', 'effects'], label);
+    for (const field of ['id', 'name', 'description']) {
+      assertString(upgrade[field], `${label}.${field}`);
+      assert(upgrade[field].trim().length > 0, `${label}.${field} no puede estar vacío.`);
+    }
+    assert(upgrade.level === index + 1, `${label}.level debe seguir el orden desde 1.`);
+    assertPositiveInteger(upgrade.cost, `${label}.cost`);
+    assertFields(upgrade.effects, ['timeMultiplier', 'fuelMultiplier'], `${label}.effects`);
+    for (const field of ['timeMultiplier', 'fuelMultiplier']) {
+      assert(Number.isFinite(upgrade.effects[field]) && upgrade.effects[field] > 0, `${label}.effects.${field} debe ser positivo.`);
+    }
+  });
 
   const idsByCollection = {};
   for (const field of collectionFields) {
@@ -81,18 +101,57 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['roomsPerPlanet', 'ship', 'player', 'encounters', 'skillBonus', 'dice'], 'config.json');
+  assertFields(config, ['roomsPerPlanet', 'ship', 'services', 'player', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
   assertPositiveInteger(config.roomsPerPlanet, 'config.json.roomsPerPlanet');
-  assertFields(config.ship, ['hull', 'fuel', 'maxFuel', 'cargoSlots'], 'config.json.ship');
-  for (const [key, value] of Object.entries(config.ship)) {
+  const shipNumbers = ['hull', 'hullMax', 'fuel', 'fuelMax', 'engineLevel', 'credits', 'cargoSlots'];
+  assertFields(config.ship, [...shipNumbers, 'image'], 'config.json.ship');
+  for (const key of shipNumbers) {
+    const value = config.ship[key];
     assert(Number.isInteger(value) && value >= 0, `config.json.ship.${key} debe ser un entero no negativo.`);
   }
+  assertString(config.ship.image, 'config.json.ship.image');
+  assert(config.ship.image.startsWith('/img/ship/'), 'config.json.ship.image debe apuntar a /img/ship/.');
   assertFields(config.player, ['health', 'maxHealth'], 'config.json.player');
   assert(Number.isInteger(config.player.health) && config.player.health >= 0, 'config.json.player.health debe ser un entero no negativo.');
   assert(Number.isInteger(config.player.maxHealth) && config.player.maxHealth > 0, 'config.json.player.maxHealth debe ser un entero positivo.');
   assert(config.player.maxHealth <= 100, 'config.json.player.maxHealth no puede superar 100.');
   assert(config.player.health <= config.player.maxHealth, 'config.json.player.health no puede superar maxHealth.');
-  assert(config.ship.fuel <= config.ship.maxFuel, 'config.json.ship.fuel no puede superar maxFuel.');
+  assert(config.ship.hullMax > 0, 'config.json.ship.hullMax debe ser positivo.');
+  assert(config.ship.hull <= config.ship.hullMax, 'config.json.ship.hull no puede superar hullMax.');
+  assert(config.ship.fuel <= config.ship.fuelMax, 'config.json.ship.fuel no puede superar fuelMax.');
+  assert(config.ship.engineLevel <= content.upgrades.engine.length, 'config.json.ship.engineLevel no existe en upgrades.json.');
+  assertFields(config.services, ['locationTypes', 'repair', 'refuel', 'emergencyRepair'], 'config.json.services');
+  const serviceTypes = config.services.locationTypes;
+  assert(Array.isArray(serviceTypes) && serviceTypes.length > 0, 'config.json.services.locationTypes debe ser una lista no vacía.');
+  const knownLocationTypes = new Set(content.adastra_locations.map(location => location.type));
+  assert(serviceTypes.every(type => typeof type === 'string' && knownLocationTypes.has(type)),
+    'config.json.services.locationTypes contiene un tipo de ubicación desconocido.');
+  assert(new Set(serviceTypes).size === serviceTypes.length, 'config.json.services.locationTypes contiene tipos duplicados.');
+  for (const [service, priceField] of [['repair', 'creditsPerPoint'], ['refuel', 'creditsPerUnit'], ['emergencyRepair', null]]) {
+    const label = `config.json.services.${service}`;
+    const rule = config.services[service];
+    assertFields(rule, ['amount', 'timeUnits', ...(priceField ? [priceField] : [])], label);
+    for (const field of ['amount', 'timeUnits', ...(priceField ? [priceField] : [])]) {
+      assert(Number.isSafeInteger(rule[field]) && rule[field] > 0, `${label}.${field} debe ser un entero positivo.`);
+    }
+    if (priceField) assert(Number.isSafeInteger(rule.amount * rule[priceField]), `${label} tiene un precio demasiado alto.`);
+  }
+  assertFields(config.travel, ['eventChance', 'minDistance', 'hullDamage', 'adrift'], 'config.json.travel');
+  assert(Number.isFinite(config.travel.eventChance) && config.travel.eventChance >= 0 && config.travel.eventChance <= 1,
+    'config.json.travel.eventChance debe estar entre 0 y 1.');
+  assert(Number.isFinite(config.travel.minDistance) && config.travel.minDistance > 0,
+    'config.json.travel.minDistance debe ser positivo.');
+  assertFields(config.travel.hullDamage, ['min', 'max'], 'config.json.travel.hullDamage');
+  const { min, max } = config.travel.hullDamage;
+  assert(Number.isSafeInteger(min) && Number.isSafeInteger(max) && min > 0 && max >= min && max < Number.MAX_SAFE_INTEGER,
+    'config.json.travel.hullDamage debe tener un rango de enteros positivos válido.');
+  assertFields(config.travel.adrift, ['timeUnits', 'fuel', 'hull'], 'config.json.travel.adrift');
+  for (const field of ['timeUnits', 'fuel']) {
+    assert(Number.isInteger(config.travel.adrift[field]) && config.travel.adrift[field] >= 0,
+      `config.json.travel.adrift.${field} debe ser un entero no negativo.`);
+  }
+  assert(Number.isInteger(config.travel.adrift.hull) && config.travel.adrift.hull > 0
+    && config.travel.adrift.hull <= config.ship.hullMax, 'config.json.travel.adrift.hull debe estar entre 1 y hullMax.');
   assertFields(config.encounters, [
     'diceSides', 'defenseTarget', 'defenseSkills', 'bonusModifier', 'successEffects', 'failureEffects'
   ], 'config.json.encounters');
@@ -116,6 +175,10 @@ export function validateContent(content) {
     assert(Number.isInteger(config.timeUnits[key]) && config.timeUnits[key] >= 0, `config.json.timeUnits.${key} debe ser un entero no negativo.`);
   }
   assert(config.timeUnits.start <= config.timeUnits.max, 'config.json.timeUnits.start no puede superar max.');
+  for (const service of ['repair', 'refuel', 'emergencyRepair']) {
+    assert(config.services[service].timeUnits <= config.timeUnits.max,
+      `config.json.services.${service}.timeUnits no puede superar el máximo de TU.`);
+  }
   assertFields(config.timeUnits.costs, ['starTravel', 'planetTravel', 'locationTravel', 'explore'], 'config.json.timeUnits.costs');
   for (const [key, value] of Object.entries(config.timeUnits.costs)) {
     assert(Number.isInteger(value) && value >= 0, `config.json.timeUnits.costs.${key} debe ser un entero no negativo.`);
@@ -287,6 +350,52 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
     }
   }
   assert(content.events.length > 0, 'events.json debe contener al menos un encuentro.');
+
+  assert(content.travelEvents.length > 0, 'travelEvents.json debe contener al menos un encuentro.');
+  assert(Number.isSafeInteger(content.travelEvents.reduce((sum, event) => sum + event.weight, 0)),
+    'La suma de pesos de travelEvents.json debe ser un entero válido.');
+  for (const [index, event] of content.travelEvents.entries()) {
+    const label = `travelEvents.json[${index}]`;
+    assertFields(event, ['id', 'name', 'weight', 'text', 'choices'], label);
+    for (const field of ['id', 'name', 'text']) {
+      assertString(event[field], `${label}.${field}`);
+      assert(event[field].trim().length > 0, `${label}.${field} no puede estar vacío.`);
+    }
+    assertPositiveInteger(event.weight, `${label}.weight`);
+    if (event.image !== undefined) {
+      assert(typeof event.image === 'string'
+        && /^\/img\/(?:[\w-]+\/)*[\w-]+\.(?:png|jpe?g|webp|svg)$/i.test(event.image),
+      `${label}.image debe ser una ruta de imagen válida.`);
+    }
+    assert(Array.isArray(event.choices) && event.choices.length > 0, `${label}.choices debe ser una lista no vacía.`);
+    assertUniqueIds(event.choices, `${label}.choices`);
+    for (const [choiceIndex, choice] of event.choices.entries()) {
+      const choiceLabel = `${label}.choices[${choiceIndex}]`;
+      assertFields(choice, ['id', 'label', 'skill', 'success', 'failure'], choiceLabel);
+      for (const field of ['id', 'label']) {
+        assertString(choice[field], `${choiceLabel}.${field}`);
+        assert(choice[field].trim().length > 0, `${choiceLabel}.${field} no puede estar vacío.`);
+      }
+      assert(config.encounters.defenseSkills.includes(choice.skill), `${choiceLabel}.skill no es válida.`);
+      for (const result of ['success', 'failure']) {
+        const outcome = choice[result];
+        const outcomeLabel = `${choiceLabel}.${result}`;
+        assertFields(outcome, ['text', 'effects'], outcomeLabel);
+        assertString(outcome.text, `${outcomeLabel}.text`);
+        assert(outcome.text.trim().length > 0, `${outcomeLabel}.text no puede estar vacío.`);
+        if (outcome.hullDamage !== undefined) assert(typeof outcome.hullDamage === 'boolean', `${outcomeLabel}.hullDamage debe ser booleano.`);
+        validateEffectList(outcome.effects, `${outcomeLabel}.effects`);
+        assert(!outcome.hullDamage || !outcome.effects.some(effect => effect.do === 'hull'),
+          `${outcomeLabel} no puede combinar hullDamage con un efecto hull.`);
+        for (const effect of outcome.effects) {
+          assert(['hull', 'fuel', 'credits', 'score', 'timeUnits', 'setFlag', 'clearFlag'].includes(effect.do),
+            `${outcomeLabel} contiene un efecto no permitido.`);
+          if (effect.do === 'hull') assert(effect.delta >= 0, `${outcomeLabel}: el daño al casco debe usar hullDamage.`);
+          if (['setFlag', 'clearFlag'].includes(effect.do)) assert(typeof effect.key === 'string' && effect.key.trim(), `${outcomeLabel} necesita una clave.`);
+        }
+      }
+    }
+  }
 
   for (const item of content.items) {
     if (item.effects && Array.isArray(item.effects)) validateEffectList(item.effects, `items.json:${item.id}.effects`);

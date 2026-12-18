@@ -1,0 +1,112 @@
+[
+  {
+    "id": "asteroides",
+    "name": "Campo de asteroides",
+    "weight": 3,
+    "text": "¡Un campo de asteroides aparece delante de la nave!",
+    "choices": [
+      {
+        "id": "esquivar",
+        "label": "Esquivar",
+        "skill": "agilidad",
+        "success": { "text": "¡Habéis esquivado las rocas!", "effects": [] },
+        "failure": { "text": "Una roca ha rozado la nave.", "hullDamage": true, "effects": [] }
+      },
+      {
+        "id": "escudos",
+        "label": "Reforzar escudos",
+        "skill": "ingenio",
+        "success": { "text": "Los escudos han detenido las rocas.", "effects": [] },
+        "failure": { "text": "Una roca ha atravesado los escudos.", "hullDamage": true, "effects": [] }
+      }
+    ]
+  },
+  {
+    "id": "restos_espaciales",
+    "name": "Restos espaciales",
+    "weight": 2,
+    "text": "Un montón de piezas flotantes cruza vuestro camino.",
+    "choices": [
+      {
+        "id": "recoger",
+        "label": "Recoger piezas",
+        "skill": "ingenio",
+        "success": { "text": "¡Encontráis piezas valiosas!", "effects": [{ "do": "credits", "delta": 15 }] },
+        "failure": { "text": "Una pieza golpea la nave.", "hullDamage": true, "effects": [] }
+      },
+      {
+        "id": "esquivar",
+        "label": "Esquivar",
+        "skill": "agilidad",
+        "success": { "text": "Dejáis atrás los restos sin problemas.", "effects": [] },
+        "failure": { "text": "Un resto roza la nave.", "hullDamage": true, "effects": [] }
+      }
+    ]
+  },
+  {
+    "id": "llamarada_solar",
+    "name": "Llamarada solar",
+    "weight": 2,
+    "text": "¡Una estrella cercana lanza una llamarada!",
+    "choices": [
+      {
+        "id": "escudos",
+        "label": "Reforzar escudos",
+        "skill": "ingenio",
+        "success": { "text": "Los escudos os protegen del calor.", "effects": [] },
+        "failure": { "text": "El calor daña la nave.", "hullDamage": true, "effects": [] }
+      },
+      {
+        "id": "desvio",
+        "label": "Buscar un rodeo",
+        "skill": "agilidad",
+        "success": { "text": "Encontráis un camino seguro.", "effects": [{ "do": "timeUnits", "delta": -20 }] },
+        "failure": { "text": "El calor alcanza la nave.", "hullDamage": true, "effects": [] }
+      }
+    ]
+  },
+  {
+    "id": "carguero_amigo",
+    "name": "Carguero amigo",
+    "weight": 2,
+    "text": "Un carguero amistoso os ofrece algunos suministros.",
+    "choices": [
+      {
+        "id": "saludar",
+        "label": "Saludar",
+        "skill": "labia",
+        "success": { "text": "¡Comparten sus suministros con vosotros!", "effects": [{ "do": "fuel", "delta": 1 }, { "do": "credits", "delta": 10 }] },
+        "failure": { "text": "Les saludáis antes de seguir el viaje.", "effects": [] }
+      },
+      {
+        "id": "seguir",
+        "label": "Seguir recto",
+        "skill": "agilidad",
+        "success": { "text": "Os despedís y seguís vuestro camino.", "effects": [] },
+        "failure": { "text": "Una maniobra os hace perder algo de tiempo.", "effects": [{ "do": "timeUnits", "delta": -20 }] }
+      }
+    ]
+  },
+  {
+    "id": "senal_auxilio",
+    "name": "Señal de auxilio",
+    "weight": 2,
+    "text": "Una pequeña nave pide ayuda. ¿Qué vais a hacer?",
+    "choices": [
+      {
+        "id": "ayudar",
+        "label": "Ayudar",
+        "skill": "ingenio",
+        "success": { "text": "¡Habéis ayudado a la tripulación!", "effects": [{ "do": "score", "delta": 5 }, { "do": "setFlag", "key": "ayuda_espacial" }] },
+        "failure": { "text": "La ayuda tarda un poco más de lo esperado.", "effects": [{ "do": "timeUnits", "delta": -20 }] }
+      },
+      {
+        "id": "avisar",
+        "label": "Pedir ayuda por radio",
+        "skill": "labia",
+        "success": { "text": "¡Otra nave acude a ayudar!", "effects": [{ "do": "score", "delta": 5 }] },
+        "failure": { "text": "Tardáis un rato en contactar con alguien.", "effects": [{ "do": "timeUnits", "delta": -20 }] }
+      }
+    ]
+  }
+]

@@ -7,7 +7,11 @@ import { activatePlayer, createInitialState } from '../server/game/state.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { resolvePadAction } from '../server/game/actions.js';
 
-const content = loadContent();
+const loadedContent = loadContent();
+const content = {
+  ...loadedContent,
+  config: { ...loadedContent.config, travel: { ...loadedContent.config.travel, eventChance: 0 } }
+};
 
 function startGame(seed = 'encounter-seed') {
   let state = createInitialState(content, seed);
@@ -119,6 +123,13 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
   let state = startGame('shared-artifact');
   const keyEvent = state.keyEventAssignments.find(entry => entry.type === 'artifact');
   const artifact = content.artifacts.find(entry => entry.id === keyEvent.contentId);
+  const collection = current => buildScreenView(current, content).artifacts;
+  assert.deepEqual(collection(state), content.artifacts.map(entry => ({
+    id: entry.id,
+    name: entry.name,
+    visual: { category: 'item', id: entry.id, image: entry.image },
+    found: false
+  })));
   state = reduce(locateEvent(state, keyEvent), { type: 'SELECT_MAP_TARGET' }, content);
   state = control(state, 'continue');
 
@@ -129,8 +140,11 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
   assert.equal(buildPadView(state, content).resources.artifactsFound, 1);
   assert.equal(buildPadView(state, content).resources.artifactScore, artifact.score);
   assert.equal(buildScreenView(state, content).missionProgress.artifactsFound, 1);
+  assert.deepEqual(collection(state).filter(entry => entry.found).map(entry => entry.id), [artifact.id]);
   assert.equal(buildScreenView(state, content).encounter.visual.id, artifact.id);
   assert.equal(buildScreenView(state, content).encounter.visual.category, 'item');
+  assert.equal(buildScreenView(state, content).encounter.visual.celebration, 'artifact');
+  assert.equal(buildScreenView(state, content).encounter.title, '¡Pieza encontrada!');
   assert.equal(buildPadView(state, content).prompt, '');
   assert.equal(buildScreenView(state, content).encounter.text, state.lastResult);
   assert.equal(buildScreenView(state, content).narration, '');
@@ -138,9 +152,11 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
   state = reduce(state, { type: 'PASS_TURN' }, content);
   assert.equal(state.activePlayerSeat, 'kid2');
   assert.equal(state.characters.find(player => player.seat === 'kid2').gameState.artifactScore, 0);
+  assert.deepEqual(collection(state).filter(entry => entry.found).map(entry => entry.id), [artifact.id]);
   state = reduce(locateEvent(state, keyEvent), { type: 'SELECT_MAP_TARGET' }, content);
   assert.ok(state.interactionQueue.every(entry => entry.keyEventId !== keyEvent.id));
   assert.deepEqual(state.collectedArtifacts, [artifact.id]);
+  assert.ok(collection(createInitialState(content)).every(entry => !entry.found));
 });
 
 test('fixed riddle clues reveal their assigned artifact location only when solved', () => {
@@ -293,11 +309,16 @@ test('all six portrait NPCs can be triggered and send their images to the screen
 });
 
 test('configured artifact and item artwork reaches the screen', () => {
-  let state = startGame('artifact-artwork');
-  const placement = state.keyEventAssignments.find(entry => entry.contentId === 'nucleo_azul');
-  state = reduce(locateEvent(state, placement), { type: 'SELECT_MAP_TARGET' }, content);
-  state = control(state, 'continue');
-  assert.equal(buildScreenView(state, content).encounter.visual.image, '/img/item/blue_orb.png');
+  let state;
+  for (const artifact of content.artifacts) {
+    state = startGame('artifact-artwork');
+    const placement = state.keyEventAssignments.find(entry => entry.contentId === artifact.id);
+    state = reduce(locateEvent(state, placement), { type: 'SELECT_MAP_TARGET' }, content);
+    state = control(state, 'continue');
+    const encounter = buildScreenView(state, content).encounter;
+    assert.equal(encounter.visual.image, artifact.image);
+    assert.equal(encounter.visual.celebration, 'artifact');
+  }
 
   const planet = state.galaxy.planets[0];
   const event = {
@@ -314,6 +335,7 @@ test('configured artifact and item artwork reaches the screen', () => {
   };
   state = reduce(state, { type: 'CONTINUE' }, customContent);
   assert.equal(buildScreenView(state, customContent).encounter.visual.image, '/img/item/green_pod.png');
+  assert.equal(buildScreenView(state, customContent).encounter.visual.celebration, undefined);
 });
 
 test('an event that gives an item displays the item instead of the event', () => {
@@ -447,7 +469,7 @@ test('health events display the actual random change and respect the maximum', (
     ['meteoritos', 100, 70, 90, /Pierdes (?:1\d|2\d|30) de salud/],
     ['refugio_calido', 50, 60, 80, /Recuperas (?:1\d|2\d|30) de salud/],
     ['refugio_calido', 99, 100, 100, /Recuperas 1 de salud/],
-    ['refugio_calido', 100, 100, 100, /^Encontráis un refugio donde descansar\. Ya tienes la salud al máximo\.$/]
+    ['refugio_calido', 100, 100, 100, /^Encontráis un refugio donde descansar y 10 créditos\. Ya tienes la salud al máximo\.$/]
   ]) {
     let state = startGame(`health-${eventId}-${initialHealth}`);
     const planet = state.galaxy.planets[0];

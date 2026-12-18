@@ -67,6 +67,6 @@ export function evaluateCondition(state, condition, ctx = {}) {
     const key = condition.key || 'fragmentsCollected';
     return (state.missionProgress?.[key] ?? 0) >= spec;
   }
-  if (Object.hasOwn(condition, 'hullAtMost')) return (state.hull ?? 0) <= condition.hullAtMost;
+  if (Object.hasOwn(condition, 'hullAtMost')) return (state.ship?.hull ?? 0) <= condition.hullAtMost;
   throw new Error(`Condición desconocida.`);
 }

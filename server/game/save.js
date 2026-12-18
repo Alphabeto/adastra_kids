@@ -6,6 +6,52 @@ import { assignKeyEvents } from './encounters.js';
 export { SAVE_SCHEMA_VERSION };
 export const OLD_SAVE_MESSAGE = 'La partida guardada es de una versión anterior. Empezamos una nueva.';
 
+function migrateArtifactIds(save, content) {
+  const replacements = {
+    nucleo_azul: 'blue_orb',
+    engranaje_lunar: 'blue_cube',
+    lente_estelar: 'green_pod',
+    pluma_cometa: 'purple_prism',
+    brujula_cosmica: 'star_scanner'
+  };
+  const artifacts = new Map(content.artifacts.map(artifact => [artifact.id, artifact]));
+  const migrateId = id => !artifacts.has(id) && artifacts.has(replacements[id]) ? replacements[id] : id;
+  const migrateEventId = id => typeof id === 'string' && id.startsWith('artifact:')
+    ? `artifact:${migrateId(id.slice('artifact:'.length))}`
+    : id;
+  const migratePlayer = playerState => {
+    const updated = { ...playerState };
+    if (playerState.interactionQueue) {
+      updated.interactionQueue = playerState.interactionQueue.map(entry => (
+        entry.keyEventId ? { ...entry, keyEventId: migrateEventId(entry.keyEventId) } : entry
+      ));
+    }
+    const visual = playerState.resultVisual;
+    const id = visual?.category === 'item' ? migrateId(visual.id) : visual?.id;
+    if (visual && id !== visual.id) {
+      updated.resultVisual = { ...visual, id, image: artifacts.get(id).image, celebration: 'artifact' };
+    }
+    return updated;
+  };
+  const updated = migratePlayer(save);
+  if (save.keyEventAssignments) {
+    updated.keyEventAssignments = save.keyEventAssignments.map(entry => entry.type === 'artifact'
+      ? { ...entry, id: migrateEventId(entry.id), contentId: migrateId(entry.contentId) }
+      : entry);
+  }
+  if (save.collectedArtifacts) updated.collectedArtifacts = save.collectedArtifacts.map(migrateId);
+  if (save.resolvedKeyEvents) updated.resolvedKeyEvents = save.resolvedKeyEvents.map(migrateEventId);
+  if (save.clueLevels) {
+    updated.clueLevels = Object.fromEntries(Object.entries(save.clueLevels).map(([id, level]) => [migrateId(id), level]));
+  }
+  if (save.characters) {
+    updated.characters = save.characters.map(player => player.gameState
+      ? { ...player, gameState: migratePlayer(player.gameState) }
+      : player);
+  }
+  return updated;
+}
+
 function restoreStarVisits(save) {
   const currentSave = { ...save };
   delete currentSave.length;
@@ -32,9 +78,35 @@ function restoreStarVisits(save) {
   };
 }
 
+function migrateShip(save, content) {
+  const defaults = content.config.ship;
+  const migratePlayer = playerState => {
+    const { hull, maxHull, maxFuel, ...rest } = playerState;
+    const legacyHull = Number.isFinite(hull) && Number.isFinite(maxHull) && maxHull > 0
+      ? Math.max(0, Math.min(defaults.hullMax, Math.round(hull / maxHull * defaults.hullMax)))
+      : defaults.hull;
+    return {
+      ...rest,
+      ship: playerState.ship ?? {
+        hull: legacyHull,
+        hullMax: defaults.hullMax,
+        fuelMax: Math.max(defaults.fuelMax, maxFuel ?? 0, playerState.fuel ?? 0),
+        engineLevel: defaults.engineLevel,
+        credits: defaults.credits
+      }
+    };
+  };
+  return {
+    ...migratePlayer(save),
+    characters: (save.characters || []).map(player => player.gameState
+      ? { ...player, gameState: migratePlayer(player.gameState) }
+      : player)
+  };
+}
+
 function migrateSave(save, content) {
-  if (![3, 4, 5, 6, 7].includes(save?.schemaVersion)) return null;
-  if ([5, 6, 7].includes(save.schemaVersion)) return { ...save, schemaVersion: SAVE_SCHEMA_VERSION };
+  if (![3, 4, 5, 6, 7, 8, 9].includes(save?.schemaVersion)) return null;
+  if ([5, 6, 7, 8, 9].includes(save.schemaVersion)) return { ...save, schemaVersion: SAVE_SCHEMA_VERSION };
   const keyEventAssignments = save.keyEventAssignments?.length
     ? save.keyEventAssignments
     : (save.galaxy ? assignKeyEvents(save.seed, save.galaxy, content) : []);
@@ -51,7 +123,7 @@ function migrateSave(save, content) {
         ...player,
         gameState: {
           ...player.gameState,
-          maxFuel: player.gameState?.maxFuel ?? content.config.ship.maxFuel,
+          ship: player.gameState?.ship ?? { ...save.ship },
           health: player.gameState?.health ?? content.config.player.health,
           maxHealth: player.gameState?.maxHealth ?? content.config.player.maxHealth,
           artifactScore: player.gameState?.artifactScore ?? 0,
@@ -71,7 +143,6 @@ function migrateSave(save, content) {
   const activePlayerSeat = characters[activeIndex]?.seat || null;
   const legacyPlayerState = capturePlayerState({
     ...save,
-    maxFuel: save.maxFuel ?? content.config.ship.maxFuel,
     timeUnits: 500
   });
   return {
@@ -89,7 +160,6 @@ function migrateSave(save, content) {
       ...player,
       gameState: {
         ...legacyPlayerState,
-        maxFuel: content.config.ship.maxFuel,
         health: content.config.player.health,
         maxHealth: content.config.player.maxHealth,
         artifactScore: 0,
@@ -133,9 +203,12 @@ export function loadSave(filePath, createInitialState, content) {
   if (!existsSync(filePath)) return createInitialState(content);
   try {
     const save = JSON.parse(readFileSync(filePath, 'utf8'));
-    if (save?.schemaVersion === SAVE_SCHEMA_VERSION) return restoreStarVisits(save);
-    const migrated = migrateSave(save, content);
-    if (migrated) return restoreStarVisits(migrateHealth(migrated, content));
+    if (save?.schemaVersion === SAVE_SCHEMA_VERSION) return migrateArtifactIds(restoreStarVisits(save), content);
+    const migrated = migrateSave(migrateShip(save, content), content);
+    if (migrated) {
+      const withHealth = save.schemaVersion >= 8 ? migrated : migrateHealth(migrated, content);
+      return migrateArtifactIds(restoreStarVisits({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 }), content);
+    }
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };
   } catch {
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };

@@ -54,6 +54,6 @@
     "image": "/img/character/char6.png",
     "description": "Un guardián acorazado que protege esta zona.",
     "dialogue": ["Acceso no autorizado."],
-    "defenseText": "¡El centinela activa sus defensas! Elegid cómo os defendéis."
+    "defenseText": "Acceso no autorizado!!"
   }
 ]

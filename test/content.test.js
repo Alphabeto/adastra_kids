@@ -29,6 +29,25 @@ test('rejects duplicate identifiers', () => {
   assert.throws(() => validateContent(content), /id duplicado/);
 });
 
+test('validates engine upgrade identifiers, levels, costs and multipliers', () => {
+  const original = loadContent();
+  for (const [change, error] of [
+    [upgrades => { upgrades.engine[1].id = upgrades.engine[0].id; }, /id duplicado/],
+    [upgrades => { upgrades.engine[1].level = 3; }, /level debe seguir el orden/],
+    [upgrades => { upgrades.engine[0].cost = 0; }, /cost debe ser positivo/],
+    [upgrades => { upgrades.engine[0].effects.timeMultiplier = 0; }, /timeMultiplier debe ser positivo/],
+    [upgrades => { delete upgrades.engine[0].effects.fuelMultiplier; }, /fuelMultiplier/],
+    [upgrades => { upgrades.engine[0].description = ''; }, /description no puede estar vacío/]
+  ]) {
+    const invalid = copyContent(original);
+    change(invalid.upgrades);
+    assert.throws(() => validateContent(invalid), error);
+  }
+  const invalidLevel = copyContent(original);
+  invalidLevel.config.ship.engineLevel = 4;
+  assert.throws(() => validateContent(invalidLevel), /engineLevel no existe/);
+});
+
 test('requires integer character identifiers while retaining string class identifiers', () => {
   const content = copyContent(loadContent());
   content.characters[0].id = '1';
@@ -57,6 +76,7 @@ test('validates source map references and coordinates', () => {
 
 test('explicit NPC, item, artifact and riddle images point to available files', () => {
   const content = loadContent();
+  assert.ok(existsSync(new URL(`../public${content.config.ship.image}`, import.meta.url)));
   for (const field of ['npcs', 'items', 'artifacts', 'puzzles']) {
     for (const entry of content[field]) {
       if (entry.image) assert.ok(existsSync(new URL(`../public${entry.image}`, import.meta.url)), `${field}:${entry.id}`);

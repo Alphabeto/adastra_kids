@@ -32,8 +32,8 @@
     "emoji": "📡",
     "type": "event",
     "weight": 2,
-    "description": "¡Una señal amistosa os envía suministros! Ganáis 1 de combustible.",
-    "effects": [{ "do": "fuel", "delta": 1 }]
+    "description": "¡Una señal amistosa os envía suministros! Ganáis 1 de combustible y 20 créditos.",
+    "effects": [{ "do": "fuel", "delta": 1 }, { "do": "credits", "delta": 20 }]
   },
   {
     "id": "refugio_calido",
@@ -41,8 +41,8 @@
     "emoji": "✨",
     "type": "event",
     "weight": 2,
-    "description": "Encontráis un refugio donde descansar.",
-    "effects": [{ "do": "health", "minDelta": 10, "maxDelta": 30 }]
+    "description": "Encontráis un refugio donde descansar y 10 créditos.",
+    "effects": [{ "do": "health", "minDelta": 10, "maxDelta": 30 }, { "do": "credits", "delta": 10 }]
   },
   {
     "id": "zona_tranquila",

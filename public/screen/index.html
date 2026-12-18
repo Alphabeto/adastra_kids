@@ -11,11 +11,13 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/screen/screen.css">
 </head>
 <body>
   <main>
     <div id="spaceContainer" aria-hidden="true" hidden></div>
+    <div id="artifactGlow" class="artifact-glow" aria-hidden="true"></div>
     <div id="startOverlay" class="overlay">
       <button id="startButton" class="primary">Empezar</button>
     </div>
@@ -24,8 +26,12 @@
         <div id="activeCharacterBadge" class="active-character" hidden><img id="activeCharacterImage" alt=""></div>
         <div class="resource"><span class="resource-label">Tiempo</span><div id="timeMeter" class="time-meter" role="meter" aria-label="Unidades de tiempo" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="500"><div id="timeFill" class="time-fill"></div><span id="timeUnits">500/1000</span></div></div>
         <div class="resource"><span class="resource-label">Salud</span><div id="healthMeter" class="health-meter" role="meter" aria-label="Salud del jugador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="healthFill" class="health-fill"></div><span id="health">100/100</span></div></div>
+        <div class="resource"><span class="resource-label">Nave</span><div id="hullMeter" class="hull-meter" role="meter" aria-label="Casco de la nave" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="hullFill" class="hull-fill"></div><span id="hull">100/100</span></div></div>
+        <div class="resource"><span class="resource-label">Combustible</span><span id="fuel">6/6</span></div>
+        <div class="resource"><span class="resource-label">Créditos</span><span id="credits">0</span></div>
         <div class="resource" aria-label="Día de juego"><span class="resource-label">Día de juego</span><span id="gameDay">1</span></div>
       </section>
+      <section id="artifactCollection" class="artifact-collection" aria-label="Piezas de la misión"></section>
     </header>
     <section id="stageArea" class="stage">
       <section id="locationScreen" class="location-screen" aria-labelledby="locationName" hidden>

@@ -3,7 +3,7 @@
     "id": "pista_nucleo",
     "order": 1,
     "npcId": "luma",
-    "artifactId": "nucleo_azul",
+    "artifactId": "blue_orb",
     "dialogue": "¡Hola, exploradores! He visto un brillo azul cerca de las montañas.",
     "text": "Buscad donde las rocas parecen un puente.",
     "riddleId": "rocas_puente"
@@ -12,36 +12,36 @@
     "id": "pista_engranaje",
     "order": 2,
     "npcId": "tiko",
-    "artifactId": "engranaje_lunar",
+    "artifactId": "blue_cube",
     "dialogue": "¡Eh, tripulación! Oí un clic-clic bajo la arena.",
-    "text": "El engranaje está cerca de una llanura de arena.",
+    "text": "El cubo está cerca de una llanura de arena.",
     "riddleId": "sombra"
   },
   {
     "id": "pista_lente",
     "order": 3,
     "npcId": "luma",
-    "artifactId": "lente_estelar",
+    "artifactId": "green_pod",
     "dialogue": "Anoche vi una luz reflejada en el agua.",
-    "text": "Buscad la lente junto a un lugar azul y brillante.",
+    "text": "Buscad el contenedor junto a un lugar azul y brillante.",
     "riddleId": null
   },
   {
     "id": "pista_pluma",
     "order": 4,
     "npcId": "tiko",
-    "artifactId": "pluma_cometa",
-    "dialogue": "Una pluma cayó del cielo y rodó hacia las colinas.",
-    "text": "La pluma de cometa está donde el terreno sube.",
+    "artifactId": "purple_prism",
+    "dialogue": "Un prisma cayó del cielo y rodó hacia las colinas.",
+    "text": "El prisma está donde el terreno sube.",
     "riddleId": "eco"
   },
   {
     "id": "pista_brujula",
     "order": 5,
     "npcId": "luma",
-    "artifactId": "brujula_cosmica",
+    "artifactId": "star_scanner",
     "dialogue": "Mi mapa marca un lugar lleno de árboles.",
-    "text": "La brújula está escondida en una zona verde.",
+    "text": "El escáner está escondido en una zona verde.",
     "riddleId": null
   }
 ]

@@ -18,6 +18,7 @@ let animatedRollId = null;
 let rollTimer = null;
 let rollInterval = null;
 let encounterKey = null;
+let artifactCollectionKey = null;
 debugPanel.hidden = !debugEnabled;
 overlay.classList.add('hidden');
 
@@ -51,14 +52,22 @@ function updateLocationScreen(view) {
 function updateEncounterScreen(view) {
   const encounter = view.encounter;
   const panel = document.querySelector('#encounterOverlay');
+  const artifactGlow = document.querySelector('#artifactGlow');
+  const isArtifact = encounter?.visual?.celebration === 'artifact';
   panel.hidden = !encounter;
+  panel.classList.toggle('artifact-found', isArtifact);
   const nextKey = encounter ? JSON.stringify([view.stage, encounter.title, encounter.text, encounter.visual, encounter.roll?.id]) : null;
   if (nextKey !== encounterKey) {
     encounterKey = nextKey;
     panel.classList.remove('arriving');
+    artifactGlow.classList.remove('celebrating');
     if (encounter) {
       void panel.offsetWidth;
       panel.classList.add('arriving');
+      if (isArtifact) {
+        void artifactGlow.offsetWidth;
+        artifactGlow.classList.add('celebrating');
+      }
     }
   }
   renderContentImage(document.querySelector('#encounterImage'), encounter?.visual);
@@ -192,6 +201,15 @@ socket.on('screen:view', view => {
   healthMeter.setAttribute('aria-valuemax', String(healthMax));
   healthMeter.setAttribute('aria-valuenow', String(health));
   document.querySelector('#healthFill').style.width = `${health / healthMax * 100}%`;
+  const hullMeter = document.querySelector('#hullMeter');
+  const hullMax = view.status.hullMax;
+  const hull = Math.max(0, Math.min(hullMax, view.status.hull));
+  document.querySelector('#hull').textContent = `${hull}/${hullMax}`;
+  hullMeter.setAttribute('aria-valuemax', String(hullMax));
+  hullMeter.setAttribute('aria-valuenow', String(hull));
+  document.querySelector('#hullFill').style.width = `${hull / hullMax * 100}%`;
+  document.querySelector('#fuel').textContent = `${view.status.fuel}/${view.status.fuelMax}`;
+  document.querySelector('#credits').textContent = String(view.status.credits);
   const timeMeter = document.querySelector('#timeMeter');
   const timeMax = view.status.maxTimeUnits > 0 ? view.status.maxTimeUnits : 1000;
   const timeUnits = Math.max(0, Math.min(timeMax, view.status.timeUnits));
@@ -208,6 +226,19 @@ socket.on('screen:view', view => {
     activeCharacterBadge.style.setProperty('--character-color', view.activePlayer.color || '#54c8e8');
   }
   document.querySelector('#gameDay').textContent = view.time.gameDay;
+  const nextArtifactCollectionKey = JSON.stringify(view.artifacts);
+  if (nextArtifactCollectionKey !== artifactCollectionKey) {
+    artifactCollectionKey = nextArtifactCollectionKey;
+    document.querySelector('#artifactCollection').replaceChildren(...view.artifacts.map(artifact => {
+      const image = document.createElement('img');
+      image.className = 'artifact-collection-image';
+      image.classList.toggle('found', artifact.found);
+      image.alt = `${artifact.name}: ${artifact.found ? 'encontrada' : 'por encontrar'}`;
+      image.title = image.alt;
+      renderContentImage(image, artifact.visual);
+      return image;
+    }));
+  }
   document.querySelector('#turnBanner').textContent = view.activePlayer
     ? view.activePlayer.name
     : '';

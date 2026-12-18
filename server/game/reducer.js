@@ -1,13 +1,71 @@
-import { generateGalaxy, moveSelection } from './galaxy.js';
+import { generateGalaxy, moveSelection, moveSystemSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitQueue, getClueDestination, rollDefense } from './encounters.js';
+import { assignKeyEvents, createVisitQueue, getClueDestination, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
-import { canAfford, getTravelCost, spendTimeUnits } from './timeUnits.js';
+import { canAfford, getFuelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
+import { createRng, int } from '../../shared/rng.js';
+import { getShipServices } from './services.js';
 
 const seats = ['kid1', 'kid2', 'captain'];
 const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
+
+function completeLanding(state, content, planet, locationId) {
+  const continuingPlanet = planet.id === state.currentPlanetId;
+  const visit = createVisitQueue(state, content, locationId);
+  return {
+    ...state,
+    position: { systemId: planet.systemId, planetId: planet.id, locationId },
+    stage: 'ROOM_SCENE',
+    currentSystemId: planet.systemId,
+    currentPlanetId: planet.id,
+    currentLocationId: locationId,
+    teamVisitedLocations: [...new Set([...getVisitedLocations(state), locationId])],
+    visitedStars: [...new Set([...(state.visitedStars || []), planet.systemId])],
+    selectedSystemId: planet.systemId,
+    selectedPlanetId: planet.id,
+    selectedLocationId: locationId,
+    visitedPlanets: continuingPlanet ? state.visitedPlanets : [...new Set([...state.visitedPlanets, planet.id])],
+    travel: { type: 'landing', planetId: planet.id, locationId },
+    roomIndex: continuingPlanet ? state.roomIndex : 0,
+    turnIndex: 0,
+    lastResult: '',
+    resultVisual: null,
+    resultSecondaryVisual: null,
+    interaction: null,
+    interactionQueue: visit.queue,
+    encounterCounter: visit.encounterCounter
+  };
+}
+
+function sendShipAdrift(state, content) {
+  const homeSystemId = state.galaxy.homeSystemId;
+  const penalty = content.config.travel.adrift;
+  const timeLoss = Math.min(state.timeUnits, penalty.timeUnits);
+  const fuelLoss = Math.min(state.fuel, penalty.fuel);
+  return {
+    ...state,
+    stage: 'TRAVEL_RESULT',
+    position: { systemId: homeSystemId, planetId: null, locationId: null },
+    selectedSystemId: homeSystemId,
+    currentSystemId: null,
+    selectedPlanetId: null,
+    selectedLocationId: null,
+    currentPlanetId: null,
+    currentLocationId: null,
+    mapNavigation: null,
+    showStarPath: false,
+    inventoryOpen: false,
+    interaction: null,
+    interactionQueue: [],
+    travel: { type: 'adrift' },
+    ship: { ...state.ship, hull: Math.min(state.ship.hullMax, penalty.hull) },
+    timeUnits: state.timeUnits - timeLoss,
+    fuel: state.fuel - fuelLoss,
+    lastResult: [state.lastResult, `La nave queda a la deriva. Volvéis al sistema de origen y perdéis ${timeLoss} TU y ${fuelLoss} de combustible.`].filter(Boolean).join(' ')
+  };
+}
 
 function finishPlayerLocation(state, content) {
   const roomIndex = state.roomIndex + 1;
@@ -64,9 +122,7 @@ function finishPlayerLocation(state, content) {
 function withEffectResult(state, effects, content) {
   const result = applyEffects(state, effects, {
     cargoSlots: state.cargoSlots,
-    maxHull: state.maxHull,
     maxHealth: state.maxHealth,
-    maxFuel: state.maxFuel,
     maxTimeUnits: content.config.timeUnits.max,
     narrate: text => text.replaceAll(
       '{player}',
@@ -175,7 +231,7 @@ function beginNextInteraction(state, content) {
         resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id],
         collectedArtifacts: [...state.collectedArtifacts, artifact.id],
         artifactScore: (state.artifactScore || 0) + artifact.score,
-        resultVisual: { category: 'item', id: artifact.id, image: artifact.image },
+        resultVisual: { category: 'item', id: artifact.id, image: artifact.image, celebration: 'artifact' },
         lastResult: `¡Habéis encontrado ${artifact.name}! ${artifact.description} +${artifact.score} puntos para ${content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || 'quien la encuentra'}.${chainHint}`
       };
     }
@@ -291,19 +347,64 @@ function resolveDefense(state, skill, content) {
   };
 }
 
+function resolveTravelChoice(state, choiceId, content) {
+  if (state.stage !== 'TRAVEL_CHOICE' || state.interaction?.kind !== 'travel' || state.travel?.type !== 'jump') return state;
+  const event = content.travelEvents.find(entry => entry.id === state.interaction.eventId);
+  const choice = event?.choices.find(entry => entry.id === choiceId);
+  if (!choice) return state;
+  const rules = content.config.encounters;
+  const player = state.characters.find(entry => entry.seat === state.activePlayerSeat);
+  const character = content.characters.find(entry => entry.id === player?.characterId);
+  const classInfo = content.classes.find(entry => entry.id === character?.class);
+  const modifier = character?.bonusSkill === choice.skill || classInfo?.bonusSkill === choice.skill
+    ? rules.bonusModifier : 0;
+  const random = createRng(`${state.seed}:jump:${state.travel.jumpIndex}:outcome`);
+  const roll = int(random, 1, rules.diceSides);
+  const total = roll + modifier;
+  const success = total >= rules.defenseTarget;
+  const outcome = success ? choice.success : choice.failure;
+  const damage = outcome.hullDamage
+    ? int(random, content.config.travel.hullDamage.min, content.config.travel.hullDamage.max) : 0;
+  const result = withEffectResult(state, [
+    ...(damage ? [{ do: 'hull', delta: -damage }] : []),
+    ...outcome.effects
+  ], content);
+  const hullLost = Math.max(0, state.ship.hull - result.ship.hull);
+  const nextCounter = (state.rollCounter || 0) + 1;
+  return {
+    ...result,
+    stage: 'TRAVEL_RESULT',
+    resultVisual: state.interaction.visual,
+    interaction: null,
+    rollCounter: nextCounter,
+    lastRoll: { id: nextCounter, roll, modifier, total, target: rules.defenseTarget, success, sides: rules.diceSides, skill: choice.skill },
+    lastResult: [outcome.text, hullLost ? `La nave pierde ${hullLost} de casco.` : ''].filter(Boolean).join(' ')
+  };
+}
+
 export function reduce(state, action, content) {
-  if (state.recoveryTurns > 0 && !['PASS_TURN', 'RESET'].includes(action.type)) return state;
+  if (state.recoveryTurns > 0 && !['PASS_TURN', 'RESET'].includes(action.type)
+    && !(state.stage === 'TRAVEL_RESULT' && action.type === 'CONTINUE')) return state;
+  if (['TRAVEL_CHOICE', 'TRAVEL_RESULT'].includes(state.stage)
+    && !['RESOLVE_TRAVEL', 'CONTINUE', 'RESET'].includes(action.type)) return state;
+  if (state.stage === 'TRAVEL_ADRIFT' && !['PASS_TURN', 'RESET'].includes(action.type)) return state;
   const baseState = state.showStarPath && action.type !== 'TOGGLE_STAR_PATH'
     ? { ...state, showStarPath: false }
     : state;
   let nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
+  const shipAdrift = state.activePlayerSeat && nextState.activePlayerSeat === state.activePlayerSeat
+    && state.galaxy && state.ship.hull > 0 && nextState.ship.hull === 0;
+  if (shipAdrift) {
+    nextState = sendShipAdrift(nextState, content);
+  }
   if (state.activePlayerSeat && state.galaxy && (state.health ?? 0) > 0
     && nextState.activePlayerSeat === state.activePlayerSeat && nextState.health === 0) {
     nextState = sendPlayerHomeForRecovery({
       ...nextState,
       lastResult: `${nextState.lastResult || 'Te has quedado sin salud.'} Regresas al sistema de origen para recuperarte durante dos turnos.`
     });
+    if (shipAdrift) nextState = { ...nextState, stage: 'TRAVEL_RESULT', travel: { type: 'adrift' } };
   }
   return nextState.activePlayerSeat === state.activePlayerSeat
     ? saveActivePlayer(nextState)
@@ -342,6 +443,21 @@ function reduceAction(state, action, content) {
       };
 
     case 'CONTINUE':
+      if (state.stage === 'TRAVEL_RESULT') {
+        if (state.travel?.type === 'adrift') {
+          return {
+            ...state,
+            stage: 'TRAVEL_ADRIFT',
+            lastRoll: null,
+            lastResult: 'Tu turno ha terminado porque la nave ha quedado a la deriva. Habéis vuelto al sistema de origen.'
+          };
+        }
+        if (state.travel?.type !== 'jump') return state;
+        const planet = state.galaxy.planets.find(entry => entry.id === state.travel.planetId);
+        const location = planet && getPlanetLocations(planet).find(entry => entry.id === state.travel.locationId);
+        if (!planet || !location) throw new Error('No se pudo completar el viaje pendiente.');
+        return completeLanding(state, content, planet, location.id);
+      }
       if (state.stage === 'BRIEFING') {
         const galaxy = generateGalaxy(state.seed, content);
         const initialized = {
@@ -407,7 +523,25 @@ function reduceAction(state, action, content) {
       return state;
 
     case 'PASS_TURN':
-      return passPlayerTurn(state, content.config.timeUnits);
+      return passPlayerTurn(state.stage === 'TRAVEL_ADRIFT'
+        ? { ...state, stage: 'GALAXY_MAP', travel: null, lastResult: '', lastRoll: null, resultVisual: null }
+        : state, content.config.timeUnits);
+
+    case 'SHIP_SERVICE': {
+      const service = getShipServices(state, content).find(entry => entry.id === action.serviceId);
+      if (!service || service.disabled) return state;
+      const refuel = service.id === 'refuel';
+      return {
+        ...spendTimeUnits(state, service.timeUnits),
+        ship: {
+          ...state.ship,
+          hull: state.ship.hull + (refuel ? 0 : service.amount),
+          credits: state.ship.credits - service.credits
+        },
+        fuel: state.fuel + (refuel ? service.amount : 0),
+        lastResult: `${service.label}: recuperas ${service.amount} de ${refuel ? 'combustible' : 'casco'}. Gastas ${service.credits} créditos y ${service.timeUnits} TU.`
+      };
+    }
 
     case 'SELECT_HOME_STAR':
       if (state.stage !== 'GALAXY_MAP' || !state.galaxy) return state;
@@ -440,15 +574,10 @@ function reduceAction(state, action, content) {
       if (!state.galaxy || !['left', 'right', 'up', 'down'].includes(action.direction)) return state;
       if (state.stage === 'GALAXY_MAP') {
         const scopeId = 'galaxy';
-        const cycle = state.mapNavigation?.stage === state.stage
-          && state.mapNavigation.scopeId === scopeId
-          && state.mapNavigation.direction === action.direction;
-        const selectedSystemId = moveSelection(
+        const selectedSystemId = moveSystemSelection(
           state.galaxy.systems,
           state.selectedSystemId,
-          action.direction,
-          'system',
-          cycle
+          action.direction
         );
         return {
           ...state,
@@ -564,38 +693,34 @@ function reduceAction(state, action, content) {
         if (!planet) return state;
         const location = getPlanetLocations(planet).find(entry => entry.id === state.selectedLocationId);
         if (!location) return state;
-        const continuingPlanet = planet.id === state.currentPlanetId;
-        const previouslyVisited = state.visitedPlanets.includes(planet.id);
-        if (!continuingPlanet && !previouslyVisited && state.fuel < 1) return state;
+        const fuelCost = getFuelCost(state, content, planet);
+        if (state.fuel < fuelCost) return state;
         const travelCost = getTravelCost(state, content, planet, location.id);
         if (!canAfford(state, travelCost)) return state;
-        const visit = createVisitQueue(state, content, location.id);
-        return {
+        const isJump = (state.position?.systemId ?? state.galaxy.homeSystemId) !== planet.systemId;
+        const event = isJump ? selectTravelEvent(state, content, planet.systemId) : null;
+        const paid = {
           ...spendTimeUnits(state, travelCost),
-          position: { systemId: planet.systemId, planetId: planet.id, locationId: location.id },
-          stage: 'ROOM_SCENE',
-          currentSystemId: planet.systemId,
-          currentPlanetId: planet.id,
-          currentLocationId: location.id,
-          teamVisitedLocations: [...new Set([...getVisitedLocations(state), location.id])],
-          visitedStars: [...new Set([...(state.visitedStars || []), planet.systemId])],
-          selectedSystemId: planet.systemId,
-          selectedLocationId: location.id,
-          fuel: continuingPlanet || previouslyVisited ? state.fuel : state.fuel - 1,
-          visitedPlanets: continuingPlanet
-            ? state.visitedPlanets
-            : state.visitedPlanets.includes(planet.id)
-              ? state.visitedPlanets
-              : [...state.visitedPlanets, planet.id],
-          travel: { type: 'landing', planetId: planet.id, locationId: location.id },
-          roomIndex: continuingPlanet ? state.roomIndex : 0,
-          turnIndex: 0,
+          fuel: state.fuel - fuelCost,
+          jumpCounter: state.jumpCounter + (isJump ? 1 : 0)
+        };
+        if (!event) return completeLanding(paid, content, planet, location.id);
+        return {
+          ...paid,
+          stage: 'TRAVEL_CHOICE',
+          travel: { type: 'jump', planetId: planet.id, locationId: location.id, jumpIndex: state.jumpCounter },
           lastResult: '',
           resultVisual: null,
           resultSecondaryVisual: null,
-          interaction: null,
-          interactionQueue: visit.queue,
-          encounterCounter: visit.encounterCounter
+          lastRoll: null,
+          interactionQueue: [],
+          interaction: {
+            kind: 'travel',
+            eventId: event.id,
+            title: event.name,
+            text: event.text,
+            visual: { category: 'encounter', id: event.id, ...(event.image ? { image: event.image } : {}) }
+          }
         };
       }
       return state;
@@ -616,6 +741,9 @@ function reduceAction(state, action, content) {
 
     case 'RESOLVE_DEFENSE':
       return typeof action.skill === 'string' ? resolveDefense(state, action.skill, content) : state;
+
+    case 'RESOLVE_TRAVEL':
+      return typeof action.choiceId === 'string' ? resolveTravelChoice(state, action.choiceId, content) : state;
 
     case 'RESET':
       return createInitialState(content);

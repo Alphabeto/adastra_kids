@@ -3,30 +3,44 @@ import { renderControls } from '/shared/controls.js';
 
 const status = document.querySelector('#status');
 const playerResources = document.querySelector('#playerResources');
+const headerResources = document.querySelector('#headerResources');
 const playerName = document.querySelector('#playerName');
 const characterSummary = document.querySelector('#characterSummary');
+const shipSummary = document.querySelector('#shipSummary');
+const headerShipImage = document.querySelector('#headerShipImage');
 const headerCharacterImage = document.querySelector('#headerCharacterImage');
 const characterClose = document.querySelector('#characterClose');
 const characterPage = document.querySelector('#characterPage');
+const shipPage = document.querySelector('#shipPage');
+const shipStats = document.querySelector('#shipStats');
+const detailShipImage = document.querySelector('#detailShipImage');
 const detailCharacterImage = document.querySelector('#detailCharacterImage');
 const detailCharacterName = document.querySelector('#detailCharacterName');
 const detailCharacterClass = document.querySelector('#detailCharacterClass');
 const characterFacts = document.querySelector('#characterFacts');
 const controlsContainer = document.querySelector('#controls');
-let showingCharacter = false;
+const headerPoints = document.querySelector('#headerPoints');
+const headerPointsValue = headerPoints.querySelector('strong');
+let showingDetails = null;
 let socket;
 let showingStarPath = false;
 status.setAttribute('role', 'status');
 status.setAttribute('aria-live', 'polite');
 
-function showCharacterDetails(show) {
-  showingCharacter = show;
-  characterPage.hidden = !show;
+function showDetails(page) {
+  showingDetails = page;
+  const show = Boolean(page);
+  characterPage.hidden = page !== 'character';
+  shipPage.hidden = page !== 'ship';
+  playerResources.hidden = show;
+  headerResources.hidden = show;
   status.hidden = show;
   controlsContainer.hidden = show;
   characterSummary.hidden = show;
+  shipSummary.hidden = show;
   characterClose.hidden = !show;
-  characterSummary.setAttribute('aria-expanded', String(show));
+  characterSummary.setAttribute('aria-expanded', String(page === 'character'));
+  shipSummary.setAttribute('aria-expanded', String(page === 'ship'));
 }
 
 function renderCharacter(character) {
@@ -38,7 +52,7 @@ function renderCharacter(character) {
     detailCharacterImage.removeAttribute('src');
     detailCharacterName.textContent = '';
     detailCharacterClass.textContent = '';
-    if (showingCharacter) showCharacterDetails(false);
+    if (showingDetails === 'character') showDetails(null);
     return;
   }
 
@@ -68,7 +82,7 @@ function renderCharacter(character) {
 }
 
 function renderMeter(name, labelText, accessibleLabel, value, max) {
-  max = max > 0 ? max : 100;
+  max = Number.isFinite(max) && max >= 0 ? max : 100;
   value = Math.max(0, Math.min(max, value ?? 0));
   const meter = document.createElement('div');
   meter.className = `tu-meter ${name}-meter`;
@@ -84,7 +98,7 @@ function renderMeter(name, labelText, accessibleLabel, value, max) {
   track.className = 'tu-track';
   const fill = document.createElement('div');
   fill.className = `tu-fill ${name}-fill`;
-  fill.style.width = `${(value / max) * 100}%`;
+  fill.style.width = `${max > 0 ? (value / max) * 100 : 0}%`;
   const amount = document.createElement('span');
   amount.className = 'tu-value';
   amount.textContent = `${value} / ${max}`;
@@ -95,15 +109,17 @@ function renderMeter(name, labelText, accessibleLabel, value, max) {
 
 function renderPlayerResources(resources = {}) {
   const values = [
-    ['Combustible', resources.fuel ?? 0],
+    ['Créditos', resources.credits ?? 0],
     ['Estrellas', resources.stars ?? 0],
     ['Piezas', `${resources.artifactsFound ?? 0}/${resources.artifactsTotal ?? 0}`],
-    ['Puntos', resources.artifactScore ?? 0],
     ['Objetos', resources.items ?? 0]
   ];
+  headerPointsValue.textContent = String(resources.artifactScore ?? 0);
   const meters = [
-    renderMeter('time', 'TU', 'Unidades de tiempo', resources.timeUnits, resources.maxTimeUnits || 1000),
-    renderMeter('health', 'Salud', 'Salud', resources.health, resources.maxHealth || 100)
+    renderMeter('time', 'Tiempo', 'Unidades de tiempo', resources.timeUnits, resources.maxTimeUnits || 1000),
+    renderMeter('hull', 'Nave', 'Casco de la nave', resources.hull, resources.hullMax),
+    renderMeter('health', 'Salud', 'Salud', resources.health, resources.maxHealth || 100),
+    renderMeter('fuel', 'Combustible', 'Combustible', resources.fuel, resources.maxFuel ?? 100)
   ];
   const animations = meters.map(meter => {
     const fill = meter.querySelector('.tu-fill');
@@ -112,16 +128,51 @@ function renderPlayerResources(resources = {}) {
     if (previous) fill.style.width = previous.style.width;
     return { fill, target, previous };
   });
-  playerResources.replaceChildren(...meters, ...values.map(([label, value]) => {
+  headerResources.replaceChildren(...values.map(([label, value]) => {
     const entry = document.createElement('span');
     const name = document.createElement('strong');
     name.textContent = `${label}: `;
     entry.append(name, document.createTextNode(String(value)));
     return entry;
   }));
+  playerResources.replaceChildren(...meters);
   for (const { fill, target, previous } of animations) {
     if (previous) requestAnimationFrame(() => { fill.style.width = target; });
   }
+}
+
+function renderShip(resources) {
+  headerShipImage.src = resources.shipImage;
+  detailShipImage.src = resources.shipImage;
+  const level = Math.max(1, resources.engineLevel);
+  const maxLevel = resources.engineMaxLevel;
+  const engine = document.createElement('div');
+  engine.className = 'tu-meter';
+  engine.setAttribute('role', 'meter');
+  engine.setAttribute('aria-label', 'Nivel de motor');
+  engine.setAttribute('aria-valuemin', '1');
+  engine.setAttribute('aria-valuemax', String(maxLevel));
+  engine.setAttribute('aria-valuenow', String(level));
+  const label = document.createElement('strong');
+  label.className = 'tu-label';
+  label.textContent = `Motor: nivel ${level} / ${maxLevel}`;
+  const track = document.createElement('div');
+  track.className = 'engine-track';
+  track.style.setProperty('--engine-levels', String(maxLevel));
+  for (let index = 0; index < maxLevel; index += 1) {
+    const segment = document.createElement('span');
+    segment.className = index < level ? 'engine-segment filled' : 'engine-segment';
+    track.append(segment);
+  }
+  engine.append(label, track);
+  const credits = document.createElement('span');
+  credits.textContent = `Créditos: ${resources.credits}`;
+  shipStats.replaceChildren(
+    renderMeter('hull', 'Casco', 'Casco de la nave', resources.hull, resources.hullMax),
+    renderMeter('fuel', 'Combustible', 'Combustible de la nave', resources.fuel, resources.maxFuel),
+    engine,
+    credits
+  );
 }
 
 function dismissStarPath() {
@@ -135,11 +186,15 @@ function dismissStarPath() {
 
 characterSummary.addEventListener('click', () => {
   dismissStarPath();
-  showCharacterDetails(true);
+  showDetails('character');
+});
+shipSummary.addEventListener('click', () => {
+  dismissStarPath();
+  showDetails('ship');
 });
 characterClose.addEventListener('click', () => {
   dismissStarPath();
-  showCharacterDetails(false);
+  showDetails(null);
 });
 
 if (typeof window.io !== 'function') {
@@ -184,6 +239,7 @@ if (typeof window.io !== 'function') {
     clearTimeout(joinTimer);
     status.textContent = view.prompt;
     renderPlayerResources(view.resources);
+    renderShip(view.resources);
     renderCharacter(view.character);
     showingStarPath = Boolean(view.controls?.find(control => control.id === 'mapNavigation')?.showStarPath);
     renderControls(controlsContainer, view.controls || [], (controlId, value) => {

@@ -32,7 +32,7 @@ test('completed system and planet labels stay marked alongside artifact symbols'
     camera.position.z = 5;
     camera.updateMatrixWorld();
     const markers = { found: { systemIds: [1], planetIds: [2], locationIds: [] }, hinted: { planetIds: [], locationIds: [] } };
-    const update = exploration => labels.update(camera, new Map([[1, star]]), new Map([[2, planet]]), new Map(), [], markers, exploration, 800, 600);
+    const update = exploration => labels.update(camera, new Map([[1, star]]), new Map([[2, planet]]), new Map(), [], markers, [], exploration, 800, 600);
 
     labels.setSelection('system', 1, null, null);
     update({ systemIds: [1], planetIds: [2], locationIds: [3] });
@@ -78,7 +78,7 @@ test('route overview displays only visited star labels and restores focused labe
     camera.updateMatrixWorld();
     const markers = { found: { systemIds: [], planetIds: [], locationIds: [] }, hinted: { planetIds: [], locationIds: [] } };
     const exploration = { systemIds: [], planetIds: [], locationIds: [] };
-    const update = () => labels.update(camera, stars, new Map(), new Map(), [], markers, exploration, 800, 600);
+    const update = () => labels.update(camera, stars, new Map(), new Map(), [], markers, [], exploration, 800, 600);
 
     labels.setSelection('system', 3, null, null, [1, 2]);
     update();

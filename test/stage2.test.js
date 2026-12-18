@@ -23,9 +23,9 @@ test('effects are immutable and produce serializable state', () => {
     { do: 'giveItem', itemId: 'lampara_brillante' },
     { do: 'setFlag', key: 'oscuro', value: true },
     { do: 'missionProgress', key: 'fragmentos', delta: 1 }
-  ], { cargoSlots: 6, maxHull: 6 });
+  ], { cargoSlots: 6 });
   assert.deepEqual(state, before);
-  assert.equal(result.state.hull, 4);
+  assert.equal(result.state.ship.hull, 98);
   assert.equal(result.state.stars, 3);
   assert.deepEqual(result.state.inventory, ['lampara_brillante']);
   assert.equal(result.state.flags.oscuro, true);
@@ -52,8 +52,30 @@ test('resource effects clamp health, fuel, TU, and individual score to valid min
     { do: 'timeUnits', delta: 20 }
   ]).state;
   assert.equal(restored.health, content.config.player.maxHealth);
-  assert.equal(restored.fuel, content.config.ship.maxFuel);
+  assert.equal(restored.fuel, content.config.ship.fuelMax);
   assert.equal(restored.timeUnits, 520);
+});
+
+test('ship effects clamp hull, fuel and credits using the player ship limits', () => {
+  const state = {
+    ...createInitialState(content),
+    fuel: 3,
+    ship: { hull: 30, hullMax: 80, fuelMax: 8, engineLevel: 2, credits: 5 }
+  };
+  const drained = applyEffects(state, [
+    { do: 'hull', delta: -100 }, { do: 'fuel', delta: -100 }, { do: 'credits', delta: -100 }
+  ]).state;
+  assert.equal(drained.ship.hull, 0);
+  assert.equal(drained.fuel, 0);
+  assert.equal(drained.ship.credits, 0);
+  const filled = applyEffects(state, [
+    { do: 'hull', delta: 100 }, { do: 'fuel', delta: 100 }, { do: 'credits', delta: 10 }
+  ]).state;
+  assert.equal(filled.ship.hull, 80);
+  assert.equal(filled.fuel, 8);
+  assert.equal(filled.ship.credits, 15);
+  assert.equal(state.ship.hull, 30);
+  assert.equal(state.ship.credits, 5);
 });
 
 test('health ranges include both bounds and clamp actual healing to 100', () => {
@@ -99,6 +121,21 @@ test('invalid effects and conditions throw clear validation errors', () => {
   const badCondition = JSON.parse(JSON.stringify(content));
   badCondition.adastra_bodies[0].hotspots = [{ visibleIf: { inventar: true } }];
   assert.throws(() => validateContent(badCondition), /Condición desconocida "inventar"/);
+
+  for (const effect of ['hull', 'fuel', 'credits']) {
+    const invalid = structuredClone(content);
+    invalid.events.find(event => event.type === 'event').effects = [{ do: effect, delta: 'no' }];
+    assert.throws(() => validateContent(invalid), /delta debe ser numérico/);
+  }
+
+  const invalidShip = structuredClone(content);
+  invalidShip.config.ship.hull = invalidShip.config.ship.hullMax + 1;
+  assert.throws(() => validateContent(invalidShip), /hull no puede superar hullMax/);
+  invalidShip.config.ship.hull = 100;
+  invalidShip.config.ship.fuelMax = 1;
+  assert.throws(() => validateContent(invalidShip), /fuel no puede superar fuelMax/);
+  delete invalidShip.config.ship.credits;
+  assert.throws(() => validateContent(invalidShip), /credits/);
 });
 
 test('conditions evaluate item tags, flags, mission progress, hull and combinators', () => {
@@ -107,8 +144,8 @@ test('conditions evaluate item tags, flags, mission progress, hull and combinato
     { do: 'giveItem', itemId: 'lampara_brillante' },
     { do: 'setFlag', key: 'cueva_leida', value: true },
     { do: 'missionProgress', key: 'fragmentos', value: 2 },
-    { do: 'hull', delta: -4 }
-  ], { cargoSlots: 6, maxHull: 6 }).state;
+    { do: 'hull', delta: -98 }
+  ], { cargoSlots: 6 }).state;
   assert.equal(evaluateCondition(state, { hasTag: 'light' }, { content }), true);
   assert.equal(evaluateCondition(state, { flag: 'cueva_leida' }, { content }), true);
   assert.equal(evaluateCondition(state, { missionProgressAtLeast: 2, key: 'fragmentos' }, { content }), true);
@@ -172,11 +209,55 @@ test('save with another schema version starts a new game with Spanish notice', (
   const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-'));
   const file = path.join(directory, 'game.json');
   const state = createInitialState(content);
-  writeSave(file, { ...state, schemaVersion: SAVE_SCHEMA_VERSION - 6 });
+  writeSave(file, { ...state, schemaVersion: 2 });
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.match(loaded.saveMessage, /versión anterior/);
   rmSync(directory, { recursive: true, force: true });
+});
+
+test('saved artifact IDs migrate without losing placements, progress, or queued encounters', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-artifacts-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    const state = {
+      ...createInitialState(content),
+      keyEventAssignments: [
+        { id: 'artifact:engranaje_lunar', type: 'artifact', contentId: 'engranaje_lunar', locationId: 7, planetId: 8 },
+        { id: 'artifact:nucleo_azul', type: 'artifact', contentId: 'nucleo_azul', locationId: 9, planetId: 10 }
+      ],
+      collectedArtifacts: ['engranaje_lunar'],
+      resolvedKeyEvents: ['artifact:engranaje_lunar', 'clue:pista_nucleo'],
+      clueLevels: { nucleo_azul: 2 },
+      interactionQueue: [{ type: 'key', keyEventId: 'artifact:nucleo_azul' }],
+      characters: [{
+        seat: 'kid1',
+        gameState: {
+          interactionQueue: [{ type: 'key', keyEventId: 'artifact:nucleo_azul' }],
+          resultVisual: { category: 'item', id: 'engranaje_lunar' },
+          artifactScore: 10
+        }
+      }]
+    };
+    writeSave(file, state);
+    const loaded = loadSave(file, createInitialState, content);
+    assert.deepEqual(loaded.collectedArtifacts, ['blue_cube']);
+    assert.deepEqual(loaded.resolvedKeyEvents, ['artifact:blue_cube', 'clue:pista_nucleo']);
+    assert.deepEqual(loaded.clueLevels, { blue_orb: 2 });
+    assert.deepEqual(loaded.keyEventAssignments[0], {
+      id: 'artifact:blue_cube', type: 'artifact', contentId: 'blue_cube', locationId: 7, planetId: 8
+    });
+    assert.equal(loaded.interactionQueue[0].keyEventId, 'artifact:blue_orb');
+    assert.equal(loaded.characters[0].gameState.interactionQueue[0].keyEventId, 'artifact:blue_orb');
+    assert.deepEqual(loaded.characters[0].gameState.resultVisual, {
+      category: 'item', id: 'blue_cube', image: '/img/item/blue_cube.png', celebration: 'artifact'
+    });
+    assert.equal(loaded.characters[0].gameState.artifactScore, 10);
+    writeSave(file, loaded);
+    assert.deepEqual(loadSave(file, createInitialState, content), loaded);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('version 3 saves migrate the shared travel and ship state to each player', () => {
@@ -222,20 +303,57 @@ test('version 4 saves gain stable key-event placements and new player stats', ()
     schemaVersion: 4,
     stage: 'GALAXY_MAP',
     galaxy: generateGalaxy('v4-migration', content),
-    characters: [{
-      seat: 'kid1',
-      characterId: 1,
-      gameState: { stage: 'GALAXY_MAP', fuel: 2, inventory: [] }
-    }]
+    characters: [
+      { seat: 'kid1', characterId: 1, gameState: { stage: 'GALAXY_MAP', fuel: 2, inventory: [] } },
+      { seat: 'kid2', characterId: 3 }
+    ]
   };
   writeSave(file, state);
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.equal(loaded.keyEventAssignments.length, content.artifacts.length + content.clues.length);
   assert.equal(loaded.characters[0].gameState.health, content.config.player.health);
-  assert.equal(loaded.characters[0].gameState.maxFuel, content.config.ship.maxFuel);
+  assert.equal(loaded.characters[0].gameState.ship.fuelMax, content.config.ship.fuelMax);
+  assert.deepEqual(loaded.characters[1].gameState.ship, loaded.ship);
   assert.equal(loaded.characters[0].gameState.artifactScore, 0);
   rmSync(directory, { recursive: true, force: true });
+});
+
+test('version 8 ship migration preserves each player and does not reset health recovery', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-v8-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    const state = createInitialState(content);
+    delete state.ship;
+    const oldPlayer = (hull, fuel, maxFuel, health) => ({
+      hull, maxHull: 6, fuel, maxFuel, health, maxHealth: 100,
+      recoveryTurns: health === 0 ? 1 : 0, recoveryPendingStart: false
+    });
+    writeSave(file, {
+      ...state, ...oldPlayer(3, 8, 9, 75), schemaVersion: 8,
+      activePlayerSeat: 'kid1',
+      characters: [
+        { seat: 'kid1', gameState: oldPlayer(3, 8, 9, 75) },
+        { seat: 'kid2', gameState: oldPlayer(6, 2, 9, 0) },
+        { seat: 'captain', gameState: { fuel: 2 } }
+      ]
+    });
+    const loaded = loadSave(file, createInitialState, content);
+    assert.deepEqual(loaded.ship, { hull: 50, hullMax: 100, fuelMax: 9, engineLevel: 0, credits: 0 });
+    assert.deepEqual(loaded.characters[0].gameState.ship, loaded.ship);
+    assert.equal(loaded.characters[0].gameState.fuel, 8);
+    assert.equal(loaded.characters[1].gameState.ship.hull, 100);
+    assert.equal(loaded.characters[1].gameState.recoveryTurns, 1);
+    assert.deepEqual(loaded.characters[2].gameState.ship, {
+      hull: 100, hullMax: 100, fuelMax: 6, engineLevel: 0, credits: 0
+    });
+    assert.equal(Object.hasOwn(loaded, 'hull'), false);
+    assert.equal(Object.hasOwn(loaded.characters[0].gameState, 'maxFuel'), false);
+    writeSave(file, loaded);
+    assert.deepEqual(loadSave(file, createInitialState, content), loaded);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('version 6 health is scaled per player and a zero-health player enters recovery', () => {
