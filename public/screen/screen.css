@@ -90,14 +90,19 @@ body.space-active .stage > .planet { display: none; }
 .team-scores { display: flex; flex-wrap: wrap; gap: 6px 12px; color: #f6e8b3; font-size: 12px; }
 .resource { display: flex; align-items: center; gap: 7px; color: #e4e9f3; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .resource > span:last-child { font-size: 15px; font-weight: 600; }
-.time-meter, .health-meter, .hull-meter { position: relative; width: clamp(95px, 10vw, 150px); height: 24px; overflow: hidden; border-radius: 3px; }
+.header-points { display: flex; align-items: baseline; gap: 8px; padding-left: 12px; color: #d7edfa; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.header-points strong { color: #ffd166; font-size: clamp(30px, 8vw, 44px); line-height: 1; text-shadow: 0 0 14px #ffb52e99, 0 2px 0 #6f4a00; }
+.header-points svg { width: 25px; height: 25px; flex: 0 0 25px; color: #ffd166; }
+.time-meter, .health-meter, .hull-meter, .fuel-meter { position: relative; width: clamp(95px, 10vw, 150px); height: 24px; overflow: hidden; border-radius: 3px; }
 .time-meter { border: 1px solid #4587b7; background: #030e25; box-shadow: inset 0 0 12px #0066a366, 0 0 10px #006cff33; }
 .time-fill { height: 100%; background: linear-gradient(90deg, #095585, #42edf8); transition: width .6s ease; }
 .health-meter { border: 1px solid #399765; background: #071d17; box-shadow: inset 0 0 12px #08703c66, 0 0 10px #19c66b33; }
 .health-fill { height: 100%; background: linear-gradient(90deg, #176b3e, #58ed91); transition: width .6s ease; }
 .hull-meter { border: 1px solid #bf7930; background: #261504; }
 .hull-fill { height: 100%; background: linear-gradient(90deg, #a95212, #ffc45a); transition: width .6s ease; }
-.time-meter span, .health-meter span, .hull-meter span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 8px #000; }
+.fuel-meter { border: 1px solid #a77b2b; background: #251c08; box-shadow: inset 0 0 12px #79520d66, 0 0 10px #d1a23c33; }
+.fuel-fill { height: 100%; background: linear-gradient(90deg, #7a5616, #d9b45a); box-shadow: 0 0 12px #d9b45a88; transition: width .6s ease; }
+.time-meter span, .health-meter span, .hull-meter span, .fuel-meter span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; text-shadow: 0 0 4px #000, 0 0 8px #000; }
 .active-character { width: 42px; height: 42px; flex: 0 0 42px; overflow: hidden; border: 2px solid var(--character-color, #54c8e8); border-radius: 50%; }
 .active-character[hidden] { display: none; }
 .active-character img { display: block; width: 100%; height: 100%; object-fit: cover; }

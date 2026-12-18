@@ -64,9 +64,6 @@ test('pad ship page follows server resources and returns to the controls', () =>
   assert.deepEqual(meters.map(meter => meter.className), [
     'tu-meter time-meter', 'tu-meter hull-meter', 'tu-meter health-meter', 'tu-meter fuel-meter'
   ]);
-  assert.deepEqual(document.querySelector('#headerResources').children.map(entry => entry.children[0].textContent), [
-    'Estrellas: ', 'Piezas: ', 'Objetos: '
-  ]);
   assert.equal(document.querySelector('#headerCredits').querySelector('strong').textContent, '5');
   assert.equal(document.querySelector('#headerPoints').querySelector('strong').textContent, '42');
   assert.equal(document.querySelector('#playerResources').children.length, 4);
@@ -74,7 +71,6 @@ test('pad ship page follows server resources and returns to the controls', () =>
   document.querySelector('#shipSummary').click();
   assert.equal(document.querySelector('#shipPage').hidden, false);
   assert.equal(document.querySelector('#playerResources').hidden, true);
-  assert.equal(document.querySelector('#headerResources').hidden, true);
   assert.equal(document.querySelector('#controls').hidden, true);
   const stats = document.querySelector('#shipStats');
   assert.equal(stats.children[2].attributes['aria-valuenow'], '1');
@@ -91,12 +87,20 @@ test('pad ship page follows server resources and returns to the controls', () =>
   assert.equal(document.querySelector('#shipPage').hidden, true);
   assert.equal(document.querySelector('#controls').hidden, false);
   assert.equal(document.querySelector('#playerResources').hidden, false);
-  assert.equal(document.querySelector('#headerResources').hidden, false);
 });
 
 test('pad displays credits and points together with accessible SVG icons', () => {
   const html = readFileSync(new URL('../public/pad/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /id="headerResources"|Estrellas:|Piezas:|Objetos:/);
   assert.match(html, /id="headerCredits"[^>]*aria-label="Créditos"[^>]*>[\s\S]*?<svg/);
   assert.match(html, /id="headerPoints"[^>]*aria-label="Puntos"[^>]*>[\s\S]*?<svg/);
   assert.ok(html.indexOf('id="headerCredits"') < html.indexOf('id="headerPoints"'));
+});
+
+test('screen displays fuel as a meter and credits and points with accessible SVG icons', () => {
+  const html = readFileSync(new URL('../public/screen/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="fuelMeter"[^>]*role="meter"/);
+  assert.match(html, /id="screenCredits"[^>]*aria-label="Créditos"[^>]*>[\s\S]*?<svg/);
+  assert.match(html, /id="screenPoints"[^>]*aria-label="Puntos"[^>]*>[\s\S]*?<svg/);
+  assert.doesNotMatch(html, /id="gameDay"|Día de juego/);
 });

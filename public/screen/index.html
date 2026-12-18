@@ -28,9 +28,15 @@
         <div class="resource"><span class="resource-label">Tiempo</span><div id="timeMeter" class="time-meter" role="meter" aria-label="Unidades de tiempo" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="500"><div id="timeFill" class="time-fill"></div><span id="timeUnits">500/1000</span></div></div>
         <div class="resource"><span class="resource-label">Salud</span><div id="healthMeter" class="health-meter" role="meter" aria-label="Salud del jugador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="healthFill" class="health-fill"></div><span id="health">100/100</span></div></div>
         <div class="resource"><span class="resource-label">Nave</span><div id="hullMeter" class="hull-meter" role="meter" aria-label="Casco de la nave" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="hullFill" class="hull-fill"></div><span id="hull">100/100</span></div></div>
-        <div class="resource"><span class="resource-label">Combustible</span><span id="fuel">6/6</span></div>
-        <div class="resource"><span class="resource-label">Créditos</span><span id="credits">0</span></div>
-        <div class="resource" aria-label="Día de juego"><span class="resource-label">Día de juego</span><span id="gameDay">1</span></div>
+        <div class="resource"><span class="resource-label">Combustible</span><div id="fuelMeter" class="fuel-meter" role="meter" aria-label="Combustible de la nave" aria-valuemin="0" aria-valuemax="6" aria-valuenow="6"><div id="fuelFill" class="fuel-fill"></div><span id="fuel">6/6</span></div></div>
+        <span id="screenCredits" class="header-points header-credits" aria-label="Créditos" aria-live="polite">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15.5 8.5c-.6-1-2-1.5-3.5-1.5-2 0-3.5 1-3.5 2.5 0 3.5 7 1.5 7 5 0 1.5-1.5 2.5-3.5 2.5-1.5 0-3-.5-3.5-1.5M12 5v14"/></svg>
+          <strong>0</strong>
+        </span>
+        <span id="screenPoints" class="header-points" aria-label="Puntos" aria-live="polite">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.5 3 6.1 6.7 1-4.8 4.7 1.1 6.7-6-3.2-6 3.2 1.1-6.7L2.3 9.6l6.7-1z"/></svg>
+          <strong>0</strong>
+        </span>
       </section>
       <section id="artifactCollection" class="artifact-collection" aria-label="Piezas de la misión"></section>
     </header>

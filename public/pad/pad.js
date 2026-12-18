@@ -3,7 +3,6 @@ import { renderControls } from '/shared/controls.js';
 
 const status = document.querySelector('#status');
 const playerResources = document.querySelector('#playerResources');
-const headerResources = document.querySelector('#headerResources');
 const playerName = document.querySelector('#playerName');
 const characterSummary = document.querySelector('#characterSummary');
 const shipSummary = document.querySelector('#shipSummary');
@@ -34,7 +33,6 @@ function showDetails(page) {
   characterPage.hidden = page !== 'character';
   shipPage.hidden = page !== 'ship';
   playerResources.hidden = show;
-  headerResources.hidden = show;
   status.hidden = show;
   controlsContainer.hidden = show;
   characterSummary.hidden = show;
@@ -109,11 +107,6 @@ function renderMeter(name, labelText, accessibleLabel, value, max) {
 }
 
 function renderPlayerResources(resources = {}) {
-  const values = [
-    ['Estrellas', resources.stars ?? 0],
-    ['Piezas', `${resources.artifactsFound ?? 0}/${resources.artifactsTotal ?? 0}`],
-    ['Objetos', resources.items ?? 0]
-  ];
   headerPointsValue.textContent = String(resources.artifactScore ?? 0);
   headerCreditsValue.textContent = String(resources.credits ?? 0);
   const meters = [
@@ -129,13 +122,6 @@ function renderPlayerResources(resources = {}) {
     if (previous) fill.style.width = previous.style.width;
     return { fill, target, previous };
   });
-  headerResources.replaceChildren(...values.map(([label, value]) => {
-    const entry = document.createElement('span');
-    const name = document.createElement('strong');
-    name.textContent = `${label}: `;
-    entry.append(name, document.createTextNode(String(value)));
-    return entry;
-  }));
   playerResources.replaceChildren(...meters);
   for (const { fill, target, previous } of animations) {
     if (previous) requestAnimationFrame(() => { fill.style.width = target; });

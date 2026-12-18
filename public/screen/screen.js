@@ -208,8 +208,15 @@ socket.on('screen:view', view => {
   hullMeter.setAttribute('aria-valuemax', String(hullMax));
   hullMeter.setAttribute('aria-valuenow', String(hull));
   document.querySelector('#hullFill').style.width = `${hull / hullMax * 100}%`;
-  document.querySelector('#fuel').textContent = `${view.status.fuel}/${view.status.fuelMax}`;
-  document.querySelector('#credits').textContent = String(view.status.credits);
+  const fuelMeter = document.querySelector('#fuelMeter');
+  const fuelMax = view.status.fuelMax > 0 ? view.status.fuelMax : 1;
+  const fuel = Math.max(0, Math.min(fuelMax, view.status.fuel));
+  document.querySelector('#fuel').textContent = `${fuel}/${fuelMax}`;
+  fuelMeter.setAttribute('aria-valuemax', String(fuelMax));
+  fuelMeter.setAttribute('aria-valuenow', String(fuel));
+  document.querySelector('#fuelFill').style.width = `${fuel / fuelMax * 100}%`;
+  document.querySelector('#screenCredits strong').textContent = String(view.status.credits);
+  document.querySelector('#screenPoints strong').textContent = String(view.status.artifactScore ?? 0);
   const timeMeter = document.querySelector('#timeMeter');
   const timeMax = view.status.maxTimeUnits > 0 ? view.status.maxTimeUnits : 1000;
   const timeUnits = Math.max(0, Math.min(timeMax, view.status.timeUnits));
@@ -234,7 +241,6 @@ socket.on('screen:view', view => {
     icon.setAttribute('aria-label', icon.title);
     return icon;
   }));
-  document.querySelector('#gameDay').textContent = view.time.gameDay;
   const nextArtifactCollectionKey = JSON.stringify(view.artifacts);
   if (nextArtifactCollectionKey !== artifactCollectionKey) {
     artifactCollectionKey = nextArtifactCollectionKey;
