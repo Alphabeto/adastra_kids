@@ -49,3 +49,26 @@ test('camera-centred sphere covers the viewport from any position or viewing dir
     assert.ok(cells.every(count => count > 0), `Missing background stars in viewport: ${cells}`);
   }
 });
+
+test('warm and purple nebula formations are seeded and cover the starfield', () => {
+  const first = createStarfield(THREE, 'nebula-test', 100);
+  const second = createStarfield(THREE, 'nebula-test', 100);
+  const otherSeed = createStarfield(THREE, 'other-nebula', 100);
+  const firstCenters = first.nebula.material.uniforms.uCloudCenters.value;
+  const secondCenters = second.nebula.material.uniforms.uCloudCenters.value;
+  const otherCenters = otherSeed.nebula.material.uniforms.uCloudCenters.value;
+
+  assert.equal(first.nebula.geometry.parameters.radius, 98.5);
+  assert.equal(first.nebula.material.side, THREE.BackSide);
+  assert.equal(firstCenters.length, 12);
+  assert.deepEqual(firstCenters, secondCenters);
+  assert.notDeepEqual(firstCenters, otherCenters);
+  const octants = new Set(firstCenters.map(center =>
+    `${center.x > 0 ? 1 : 0}${center.y > 0 ? 1 : 0}${center.z > 0 ? 1 : 0}`
+  ));
+  assert.equal(octants.size, 8);
+  assert.ok([...first.nebula.material.uniforms.uCloudOpacity.value].every(value => value >= 0.12 && value < 0.18));
+  assert.ok(first.nebula.material.uniforms.uCloudColors.value.some(color => color.x > color.z * 3));
+  assert.ok(first.nebula.material.uniforms.uCloudColors.value.some(color => color.y > color.z * 2));
+  assert.ok(first.nebula.material.uniforms.uCloudColors.value.some(color => color.z > color.x && color.z > color.y));
+});
