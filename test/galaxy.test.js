@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { loadContent } from '../server/game/content.js';
 import { generateGalaxy, moveSelection, SYSTEM_NEIGHBORHOOD_SIZE } from '../server/game/galaxy.js';
 import {
+  createPlanet,
   getPlanetRenderData,
   getSystemPlanetRenderData
 } from '../public/screen/space/planet-factory.js';
@@ -18,7 +20,7 @@ test('system neighborhood generation is deterministic and changes with the seed'
   assert.notDeepEqual(galaxy('AZUL-ZORRO-42'), galaxy('ROJO-LOBO-17'));
 });
 
-test('map contains the seeded home system and its 19 nearest systems with bodies', () => {
+test('map contains the seeded home system and its nearest systems with bodies', () => {
   const result = galaxy();
   const systemsWithBodies = new Set(content.adastra_bodies.map(body => body.system));
   assert.equal(result.systems.length, SYSTEM_NEIGHBORHOOD_SIZE);
@@ -37,16 +39,40 @@ test('map contains the seeded home system and its 19 nearest systems with bodies
   assert.deepEqual(result.systems.slice(1).map(system => system.id), expectedNeighbors.map(system => system.id));
 });
 
-test('map bodies retain their source locations and receive usable biome and texture data', () => {
+test('map bodies retain their source types and locations and receive textures', () => {
   const result = galaxy();
   const sourceBodyIds = new Set(result.systems.flatMap(system => system.planets.map(planet => planet.id)));
   assert.equal(result.planets.length, sourceBodyIds.size);
   for (const planet of result.planets) {
     assert.ok(planet.texture.endsWith('.jpg'));
-    assert.ok(content.planets.some(biome => biome.id === planet.biomeId));
+    const sourceBody = content.adastra_bodies.find(body => body.id === planet.id);
+    assert.equal(planet.type, sourceBody.type || null);
     const sourceLocations = content.adastra_locations.filter(location => location.body === planet.id);
     assert.deepEqual(planet.locations.map(location => location.id), sourceLocations.map(location => location.id));
   }
+});
+
+test('planet glow uses body types and falls back for missing or unknown types', () => {
+  const planet = galaxy().planets[0];
+  const renderData = getPlanetRenderData(planet);
+  const textureCache = new Map([[planet.texture, new THREE.Texture()]]);
+  const colors = [
+    ['planet_jungle', 0x58c878],
+    ['planet_lava', 0xf05a3c],
+    ['planet_frozen', 0xe8f7ff],
+    ['planet_ocean', 0x5ca9ef],
+    [null, 0xb7b7b7],
+    ['unknown', 0xb7b7b7]
+  ];
+  for (const [type, color] of colors) {
+    const mesh = createPlanet(THREE, { ...renderData, type }, textureCache);
+    assert.equal(mesh.children[0].material.color.getHex(), color);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    mesh.children[0].geometry.dispose();
+    mesh.children[0].material.dispose();
+  }
+  textureCache.get(planet.texture).dispose();
 });
 
 test('planet rendering preserves source offsets and radius proportionally', () => {

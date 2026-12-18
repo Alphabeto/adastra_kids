@@ -1,8 +1,8 @@
 [
-  { "id": "placeholder_puzzle", "type": "puzzle", "title": "Desafío", "description": "", "biomes": [], "options": [] },
-  { "id": "placeholder_creature", "type": "creature", "title": "Encuentro", "description": "", "biomes": [], "options": [] },
-  { "id": "placeholder_friendly", "type": "friendly", "title": "Encuentro amistoso", "description": "", "biomes": [], "options": [] },
-  { "id": "placeholder_treasure", "type": "treasure", "title": "Hallazgo", "description": "", "biomes": [], "options": [] },
-  { "id": "placeholder_hazard", "type": "hazard", "title": "Peligro", "description": "", "biomes": [], "options": [] },
-  { "id": "placeholder_rest", "type": "rest", "title": "Descanso", "description": "", "biomes": [], "options": [] }
+  { "id": "placeholder_puzzle", "type": "puzzle", "title": "Desafío", "description": "", "options": [] },
+  { "id": "placeholder_creature", "type": "creature", "title": "Encuentro", "description": "", "options": [] },
+  { "id": "placeholder_friendly", "type": "friendly", "title": "Encuentro amistoso", "description": "", "options": [] },
+  { "id": "placeholder_treasure", "type": "treasure", "title": "Hallazgo", "description": "", "options": [] },
+  { "id": "placeholder_hazard", "type": "hazard", "title": "Peligro", "description": "", "options": [] },
+  { "id": "placeholder_rest", "type": "rest", "title": "Descanso", "description": "", "options": [] }
 ]

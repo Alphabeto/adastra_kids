@@ -10,7 +10,6 @@ const contentFiles = [
   'characters',
   'classes',
   'missions',
-  'planets',
   'rooms',
   'items',
   'npcs',
@@ -62,14 +61,9 @@ function assertUniqueIds(entries, label, validateId = assertString) {
   return ids;
 }
 
-function assertStringArray(value, label) {
-  assert(Array.isArray(value), `${label} debe ser una lista.`);
-  for (const [index, item] of value.entries()) assertString(item, `${label}[${index}]`);
-}
-
 export function validateContent(content) {
   const collectionFields = [
-    'characters', 'classes', 'missions', 'planets', 'rooms', 'items',
+    'characters', 'classes', 'missions', 'rooms', 'items',
      'npcs', 'events', 'puzzles', 'artifacts', 'clues'
   ];
   assertFields(content, [...collectionFields, 'config', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
@@ -203,20 +197,9 @@ export function validateContent(content) {
     assertFields(character.ability, ['id', 'name', 'description'], `${label}.ability`);
   }
 
-  for (const [index, biome] of content.planets.entries()) {
-    const label = `planets.json[${index}]`;
-    assertFields(biome, ['name',  'description', 'roomTypes', 'npcs', 'palette'], label);
-    for (const field of ['name', 'description']) assertString(biome[field], `${label}.${field}`);
-    assertStringArray(biome.roomTypes, `${label}.roomTypes`);
-    for (const type of biome.roomTypes) assert(roomTypes.has(type), `${label} contiene un tipo de sala desconocido "${type}".`);
-    for (const npcId of biome.npcs) assert(idsByCollection.npcs.has(npcId), `${label} hace referencia al personaje desconocido "${npcId}".`);
-    assert(Array.isArray(biome.palette) && biome.palette.length === 3, `${label}.palette debe contener tres colores.`);
-    for (const color of biome.palette) assert(typeof color === 'string' && /^#[\da-f]{6}$/i.test(color), `${label}.palette contiene un color hexadecimal no válido.`);
-  }
-
   for (const [index, room] of content.rooms.entries()) {
     const label = `rooms.json[${index}]`;
-    assertFields(room, ['type', 'title', 'description', 'biomes', 'options'], label);
+    assertFields(room, ['type', 'title', 'description', 'options'], label);
     assert(roomTypes.has(room.type), `${label}.type no es válido.`);
     for (const field of ['title', 'description']) assertString(room[field], `${label}.${field}`);
 assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);

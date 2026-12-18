@@ -39,7 +39,7 @@ Los ficheros de `data/` son el catálogo editable. `server/game/content.js` los 
 
 Cada acertijo tiene `id`, `type`, `difficulty` y `data`; los acertijos de tipo `riddle` incluyen `question`, `choices`, `answer` y `hint`. Mantén las preguntas y opciones sencillas para la edad objetivo.
 
-La validación comprueba los campos esenciales, IDs únicos, referencias entre catálogos, paletas y nombres de galaxia. Los nombres de planeta pueden ser texto o un objeto con `name` y, opcionalmente, `biome` y `emoji`.
+La validación comprueba los campos esenciales, IDs únicos y referencias entre catálogos, incluidas las relaciones entre sistemas, cuerpos y ubicaciones.
 
 ## Protocolo del mando
 
@@ -49,7 +49,7 @@ El servidor envía `pad:view` con `{ turn, prompt, controls }` y actualiza esa v
 
 En `/screen`, pulsa `D` para abrir o cerrar la depuración, o añade `?debug=1` a la URL. El panel muestra el estado del servidor y la vista actual del mando; sus controles simulan el pad y pasan por la misma validación del servidor. «Restablecer partida» vuelve al título.
 
-La navegación espacial usa los datos locales de `data/adastra_systems.json`, `data/adastra_bodies.json` y `data/adastra_locations.json`. Cada partida elige un sistema de inicio reproducible a partir de su semilla y muestra ese sistema junto con sus 19 vecinos más próximos con planetas, calculados con las coordenadas x/y/z. Los cuerpos sin tipo usan una textura rocosa y el bioma provisional `luna_caramelo`; los demás tipos se asignan a las paletas de bioma disponibles. Las texturas de los planetas se sirven desde `public/screen/space/images/planets/`, sin CDN.
+La navegación espacial usa los datos locales de `data/adastra_systems.json`, `data/adastra_bodies.json` y `data/adastra_locations.json`. Cada partida elige un sistema de inicio reproducible a partir de su semilla y muestra ese sistema junto con sus nueve vecinos más próximos con planetas, calculados con las coordenadas x/y/z. La textura y el color del resplandor de cada planeta dependen del tipo de cuerpo; los tipos desconocidos o ausentes usan una textura rocosa y un resplandor gris. Las texturas de los planetas se sirven desde `public/screen/space/images/planets/`, sin CDN.
 
 El mapa 3D usa Three.js servido desde `public/vendor/three/`; `npm run vendor` copia los módulos y su licencia MIT desde la versión fijada en `package.json`. La tecla `3` permite alternar la escena; con `?no3d=1`, WebGL no disponible o un error de renderizado, se oculta la escena 3D. En modo depuración puedes cambiar la calidad y regenerar el mapa con otra semilla.
 

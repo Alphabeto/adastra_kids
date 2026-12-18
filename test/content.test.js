@@ -17,7 +17,8 @@ test('loads the character catalogue and freezes it', () => {
   assert.ok(content.characters.every(character => character.image.startsWith('/img/character/')));
   assert.ok(content.characters.every(character => !Object.hasOwn(character, 'emoji')));
   assert.equal(content.classes.length, 5);
-  assert.equal(content.planets.length, 6);
+  assert.ok(content.adastra_bodies.length > 0);
+  assert.equal(Object.hasOwn(content, 'planets'), false);
   assert.ok(Object.isFrozen(content));
   assert.ok(Object.isFrozen(content.characters[0]));
 });

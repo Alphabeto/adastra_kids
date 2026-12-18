@@ -97,7 +97,7 @@ test('invalid effects and conditions throw clear validation errors', () => {
   assert.throws(() => validateContent(bad), /Efecto desconocido "inventar"/);
 
   const badCondition = JSON.parse(JSON.stringify(content));
-  badCondition.planets[0].hotspots = [{ visibleIf: { inventar: true } }];
+  badCondition.adastra_bodies[0].hotspots = [{ visibleIf: { inventar: true } }];
   assert.throws(() => validateContent(badCondition), /Condición desconocida "inventar"/);
 });
 
