@@ -95,6 +95,10 @@ body.space-active .stage > .planet { display: none; }
 .header-points svg { width: 25px; height: 25px; flex: 0 0 25px; color: #ffd166; }
 .time-meter, .health-meter, .hull-meter, .fuel-meter { position: relative; width: clamp(95px, 10vw, 150px); height: 24px; overflow: hidden; border-radius: 3px; }
 .time-meter { border: 1px solid #4587b7; background: #030e25; box-shadow: inset 0 0 12px #0066a366, 0 0 10px #006cff33; }
+.time-meter.spent { animation: time-spent .7s ease-out; }
+@keyframes time-spent { 35% { transform: scale(1.12); filter: brightness(2); box-shadow: 0 0 20px #42edf8; } }
+.travel-warning { position: absolute; z-index: 5; top: 12%; left: 50%; transform: translateX(-50%); width: min(90%, 600px); padding: 20px; border: 2px solid #ffc45a; border-radius: 8px; background: #261504f2; color: #fff3d4; text-align: center; font-size: clamp(18px, 2vw, 28px); box-shadow: 0 0 28px #ffb52e66; }
+.travel-warning[hidden] { display: none; }
 .time-fill { height: 100%; background: linear-gradient(90deg, #095585, #42edf8); transition: width .6s ease; }
 .health-meter { border: 1px solid #399765; background: #071d17; box-shadow: inset 0 0 12px #08703c66, 0 0 10px #19c66b33; }
 .health-fill { height: 100%; background: linear-gradient(90deg, #176b3e, #58ed91); transition: width .6s ease; }
@@ -157,4 +161,5 @@ button.primary { min-height: 112px; min-width: 360px; border: 0; border-radius: 
   .location-image { transition: none; }
   .encounter-overlay.arriving { animation: none; }
   .artifact-glow.celebrating { animation: none; }
+  .time-meter.spent { animation: none; }
 }

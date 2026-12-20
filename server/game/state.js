@@ -51,6 +51,8 @@ const playerStateFields = [
   'encounterCounter',
   'rollCounter',
   'lastRoll',
+  'travelWarning',
+  'travelWarningId',
   'position'
 ];
 
@@ -97,6 +99,8 @@ export function activatePlayer(state, playerId) {
     ...player.gameState,
     resultVisual: player.gameState.resultVisual ?? null,
     resultSecondaryVisual: player.gameState.resultSecondaryVisual ?? null,
+    travelWarning: player.gameState.travelWarning ?? null,
+    travelWarningId: player.gameState.travelWarningId ?? 0,
     recoveryTurns: player.gameState.recoveryTurns ?? 0,
     recoveryPendingStart: player.gameState.recoveryPendingStart ?? false,
     activePlayerId: playerId
@@ -116,6 +120,8 @@ export function sendPlayerHomeForRecovery(state) {
     currentLocationId: null,
     position: { systemId: homeSystemId, planetId: null, locationId: null },
     travel: null,
+    travelWarning: null,
+    travelWarningId: 0,
     mapNavigation: null,
     showStarPath: false,
     inventoryOpen: false,
@@ -190,6 +196,8 @@ export function createInitialState(content, seed = randomUUID()) {
     selectedLocationId: null,
     mapNavigation: null,
     travel: null,
+    travelWarning: null,
+    travelWarningId: 0,
     fuel: content?.config.ship.fuel ?? 6,
     ship: {
       hull: content?.config.ship.hull ?? 100,

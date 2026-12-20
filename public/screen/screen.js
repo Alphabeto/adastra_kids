@@ -19,6 +19,8 @@ let rollTimer = null;
 let rollInterval = null;
 let encounterKey = null;
 let artifactCollectionKey = null;
+let warningKey = null;
+let warningTimer = null;
 debugPanel.hidden = !debugEnabled;
 overlay.classList.add('hidden');
 
@@ -181,7 +183,19 @@ socket.on('connect', () => {
   socket.emit('screen:debug', debugEnabled);
 });
 socket.on('screen:view', view => {
+  const previousView = currentView;
   currentView = view;
+  const warning = document.querySelector('#travelWarning');
+  const nextWarningKey = view.travelWarning ? `${view.activePlayer?.name}:${view.travelWarning.id}` : null;
+  if (nextWarningKey !== warningKey) {
+    warningKey = nextWarningKey;
+    clearTimeout(warningTimer);
+    warning.hidden = !view.travelWarning;
+    if (view.travelWarning) {
+      warning.textContent = view.travelWarning.text;
+      warningTimer = setTimeout(() => { warning.hidden = true; }, 4000);
+    }
+  }
   document.body.classList.toggle('space-active', view.scene?.name === 'space_nav');
   updateLocationScreen(view);
   const journal = document.querySelector('#clueJournal');
@@ -220,6 +234,12 @@ socket.on('screen:view', view => {
   const timeMeter = document.querySelector('#timeMeter');
   const timeMax = view.status.maxTimeUnits > 0 ? view.status.maxTimeUnits : 1000;
   const timeUnits = Math.max(0, Math.min(timeMax, view.status.timeUnits));
+  if (previousView && previousView.activePlayer?.name === view.activePlayer?.name
+    && view.status.timeUnits < previousView.status.timeUnits) {
+    timeMeter.classList.remove('spent');
+    void timeMeter.offsetWidth;
+    timeMeter.classList.add('spent');
+  }
   document.querySelector('#timeUnits').textContent = `${timeUnits}/${timeMax}`;
   timeMeter.setAttribute('aria-valuemax', String(timeMax));
   timeMeter.setAttribute('aria-valuenow', String(timeUnits));

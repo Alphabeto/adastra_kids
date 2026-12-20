@@ -354,9 +354,9 @@ test('location progress is tracked independently for each player', () => {
   );
 });
 
-test('a player can keep exploring visited planets after fuel is exhausted', () => {
+test('a player can keep exploring the current planet after fuel is exhausted', () => {
   let state = startMap('fuel-seed');
-  state = { ...state, fuel: 1 };
+  state = { ...state, fuel: 0 };
   state = selectMapTarget(state);
   state = selectMapTarget(state);
   state = selectMapTarget(state);

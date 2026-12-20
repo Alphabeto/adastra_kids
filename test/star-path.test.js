@@ -95,7 +95,7 @@ test('landing records each star once per player, in first-visit order', () => {
   let state = startMap();
   const systems = state.galaxy.systems.filter(system => system.planets.some(planet => planet.locations.length));
   const [first, second] = systems;
-  const planet = first.planets.find(entry => entry.locations.length);
+  const planet = second.planets.find(entry => entry.locations.length);
   const unableToLand = reduce({
     ...state,
     stage: 'LOCATION_MAP',

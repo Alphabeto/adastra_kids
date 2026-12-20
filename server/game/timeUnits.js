@@ -15,23 +15,31 @@ function systemTravel(state, planet) {
   return position.systemId !== planet.systemId;
 }
 
+export function getStarTravelCost(state, content) {
+  const cost = content.config.timeUnits.costs.starTravel;
+  const effects = getEngineEffects(state, content);
+  return effects && cost > 0 ? Math.max(1, Math.round(cost * effects.timeMultiplier)) : cost;
+}
+
+export function getStarFuelCost(state, content) {
+  const effects = getEngineEffects(state, content);
+  return effects ? Math.max(1, Math.round(effects.fuelMultiplier)) : 1;
+}
+
 export function getTravelCost(state, content, planet, locationId) {
   const costs = content.config.timeUnits.costs;
   const position = state.position || { systemId: state.galaxy?.homeSystemId };
   if (systemTravel(state, planet)) {
-    const effects = getEngineEffects(state, content);
-    return effects ? Math.max(1, Math.round(costs.starTravel * effects.timeMultiplier)) : costs.starTravel;
+    return getStarTravelCost(state, content);
   }
-  if (position.planetId !== planet.id) return costs.planetTravel;
-  if (position.locationId !== locationId) return costs.locationTravel;
+  if (position.planetId !== planet.id) return position.planetId != null ? costs.planetTravel : 0;
+  if (position.locationId != null && position.locationId !== locationId) return costs.locationTravel;
   return 0;
 }
 
 export function getFuelCost(state, content, planet) {
-  if (planet.id === state.currentPlanetId || state.visitedPlanets.includes(planet.id)) return 0;
-  if (!systemTravel(state, planet)) return 1;
-  const effects = getEngineEffects(state, content);
-  return effects ? Math.max(1, Math.round(effects.fuelMultiplier)) : 1;
+  if (systemTravel(state, planet)) return getStarFuelCost(state, content);
+  return state.position?.planetId != null && state.position.planetId !== planet.id ? 1 : 0;
 }
 
 export function canAfford(state, cost) {

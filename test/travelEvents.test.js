@@ -128,8 +128,36 @@ test('jump costs are atomic and outcome resources do not prevent an already paid
   assert.equal(landed.timeUnits, 0);
   assert.equal(landed.visitedPlanets.includes(planet.id), true);
   for (const poor of [{ ...selected, fuel: 0 }, { ...selected, timeUnits: 399 }]) {
-    assert.equal(reduce(poor, { type: 'SELECT_MAP_TARGET' }, content), poor);
+    const failed = reduce(poor, { type: 'SELECT_MAP_TARGET' }, content);
+    assert.equal(failed.stage, 'GALAXY_MAP');
+    assert.equal(failed.timeUnits, poor.timeUnits);
+    assert.equal(failed.fuel, poor.fuel);
+    assert.ok(failed.travelWarning);
   }
+});
+
+test('star selection pays before an encounter and completes the jump even if resources run out', () => {
+  const content = fixture({ text: 'Seguís el viaje.', effects: [
+    { do: 'fuel', delta: -100 }, { do: 'timeUnits', delta: -1000 }
+  ] });
+  const state = startGame(content);
+  const system = state.galaxy.systems.find(entry => entry.id !== state.position.systemId && entry.planets.length);
+  const pending = reduce({ ...state, selectedSystemId: system.id }, { type: 'SELECT_MAP_TARGET' }, content);
+  assert.equal(pending.stage, 'TRAVEL_CHOICE');
+  assert.equal(pending.timeUnits, state.timeUnits - content.config.timeUnits.costs.starTravel);
+  assert.equal(pending.fuel, state.fuel - 1);
+  assert.equal(pending.position.systemId, state.position.systemId);
+  const result = control(pending, content, 'travel_choice', 'actuar');
+  const arrived = control(result, content, 'continue');
+  assert.equal(arrived.stage, 'PLANET_MAP');
+  assert.deepEqual(arrived.position, { systemId: system.id, planetId: null, locationId: null });
+  assert.equal(arrived.timeUnits, 0);
+  assert.equal(arrived.fuel, 0);
+  const planet = control(arrived, content, 'mapNavigation', 'select');
+  const landed = control(planet, content, 'mapNavigation', 'select');
+  assert.equal(landed.stage, 'ROOM_SCENE');
+  assert.equal(landed.timeUnits, 0);
+  assert.equal(landed.fuel, 0);
 });
 
 test('hull damage clamps and adrift shows a result before requiring pass turn', () => {
@@ -237,11 +265,15 @@ test('pending encounters survive saving and version 9 saves get a jump counter',
   const directory = mkdtempSync(path.join(tmpdir(), 'adastra-travel-'));
   const file = path.join(directory, 'game.json');
   try {
-    const pending = selectJump(startGame(content), content).next;
+    const initial = startGame(content);
+    const system = initial.galaxy.systems.find(entry => entry.id !== initial.position.systemId && entry.planets.length);
+    const pending = reduce({ ...initial, selectedSystemId: system.id }, { type: 'SELECT_MAP_TARGET' }, content);
     writeSave(file, pending);
     const loaded = loadSave(file, createInitialState, content);
     assert.equal(loaded.jumpCounter, 1);
-    assert.deepEqual(control(loaded, content, 'travel_choice', 'actuar'), control(pending, content, 'travel_choice', 'actuar'));
+    const loadedResult = control(loaded, content, 'travel_choice', 'actuar');
+    assert.deepEqual(loadedResult, control(pending, content, 'travel_choice', 'actuar'));
+    assert.equal(control(loadedResult, content, 'continue').position.systemId, system.id);
     const old = { ...startGame(content), schemaVersion: 9 };
     delete old.jumpCounter;
     writeSave(file, old);

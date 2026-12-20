@@ -4,7 +4,7 @@ import { applyEffects } from './effects.js';
 import { assignKeyEvents, createVisitQueue, getClueDestination, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
-import { canAfford, getFuelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
+import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
 import { createRng, int } from '../../shared/rng.js';
 import { getShipServices, isServiceLocation } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade } from './upgrades.js';
@@ -53,6 +53,89 @@ function completeLanding(state, content, planet, locationId) {
     upgradeMenuOpen: false,
     interactionQueue: visit.queue,
     encounterCounter: visit.encounterCounter
+  };
+}
+
+function travelFailure(state, kind, reason) {
+  const position = state.position;
+  const planet = state.galaxy.planets.find(entry => entry.id === position?.planetId);
+  const systemId = position?.systemId ?? state.galaxy.homeSystemId;
+  const warningId = (state.travelWarningId ?? 0) + 1;
+  return {
+    ...state,
+    stage: planet ? 'LOCATION_MAP' : 'GALAXY_MAP',
+    selectedSystemId: systemId,
+    currentSystemId: planet ? systemId : null,
+    selectedPlanetId: planet?.id ?? null,
+    selectedLocationId: planet ? (position.locationId ?? getPlanetLocations(planet)[0]?.id ?? null) : null,
+    currentPlanetId: position?.locationId != null ? planet?.id ?? null : null,
+    currentLocationId: position?.locationId ?? null,
+    mapNavigation: null,
+    travelWarningId: warningId,
+    travelWarning: { id: warningId, text: `No tienes suficiente ${reason} para viajar a ${kind === 'star' ? 'otra estrella' : kind === 'planet' ? 'otro planeta' : 'otra ubicación'}.` }
+  };
+}
+
+function enterSystem(state, system) {
+  return {
+    ...state,
+    stage: 'PLANET_MAP',
+    position: { systemId: system.id, planetId: null, locationId: null },
+    currentSystemId: system.id,
+    selectedSystemId: system.id,
+    selectedPlanetId: system.planets[0].id,
+    selectedLocationId: null,
+    currentPlanetId: null,
+    currentLocationId: null,
+    travel: null,
+    mapNavigation: null
+  };
+}
+
+function selectSystem(state, content) {
+  const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
+  if (!system?.planets.length) return state;
+  if (system.id === (state.position?.systemId ?? state.galaxy.homeSystemId)) {
+    return { ...state, stage: 'PLANET_MAP', currentSystemId: system.id,
+      selectedPlanetId: state.position?.planetId ?? system.planets[0].id, selectedLocationId: null, mapNavigation: null };
+  }
+  const time = getStarTravelCost(state, content);
+  const fuel = getStarFuelCost(state, content);
+  if (!canAfford(state, time)) return travelFailure(state, 'star', 'tiempo');
+  if (state.fuel < fuel) return travelFailure(state, 'star', 'combustible');
+  const event = selectTravelEvent(state, content, system.id);
+  const paid = { ...spendTimeUnits(state, time), fuel: state.fuel - fuel, jumpCounter: state.jumpCounter + 1 };
+  if (!event) return enterSystem(paid, system);
+  return {
+    ...paid, stage: 'TRAVEL_CHOICE',
+    travel: { type: 'jump', systemId: system.id, jumpIndex: state.jumpCounter },
+    lastResult: '', resultVisual: null, resultSecondaryVisual: null, lastRoll: null, interactionQueue: [],
+    interaction: {
+      kind: 'travel', eventId: event.id, title: event.name, text: event.text,
+      visual: { category: 'encounter', id: event.id, ...(event.image ? { image: event.image } : {}) }
+    }
+  };
+}
+
+function selectPlanet(state, content) {
+  const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
+  const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
+  if (!planet) return state;
+  const locations = getPlanetLocations(planet);
+  if (!locations.length) return state;
+  const time = getTravelCost(state, content, planet, state.position?.locationId);
+  const fuel = getFuelCost(state, content, planet);
+  if (!canAfford(state, time)) return travelFailure(state, 'planet', 'tiempo');
+  if (state.fuel < fuel) return travelFailure(state, 'planet', 'combustible');
+  const samePlanet = state.position?.planetId === planet.id;
+  return {
+    ...spendTimeUnits(state, time), fuel: state.fuel - fuel,
+    stage: 'LOCATION_MAP',
+    position: { systemId: planet.systemId, planetId: planet.id, locationId: samePlanet ? state.position.locationId : null },
+    currentPlanetId: samePlanet ? state.currentPlanetId : null,
+    currentLocationId: samePlanet ? state.currentLocationId : null,
+    selectedLocationId: (samePlanet ? state.position.locationId : null) ?? locations[0].id,
+    mapNavigation: null
   };
 }
 
@@ -426,8 +509,8 @@ export function reduce(state, action, content) {
     && !['RESOLVE_TRAVEL', 'CONTINUE', 'RESET'].includes(action.type)) return state;
   if (state.stage === 'TRAVEL_ADRIFT' && !['PASS_TURN', 'RESET'].includes(action.type)) return state;
   const baseState = state.showStarPath && action.type !== 'TOGGLE_STAR_PATH'
-    ? { ...state, showStarPath: false }
-    : state;
+    ? { ...state, showStarPath: false, travelWarning: null }
+    : state.travelWarning ? { ...state, travelWarning: null } : state;
   let nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
   const shipAdrift = state.activePlayerId && nextState.activePlayerId === state.activePlayerId
@@ -488,6 +571,11 @@ function reduceAction(state, action, content) {
           };
         }
         if (state.travel?.type !== 'jump') return state;
+        if (state.travel.systemId != null) {
+          const system = state.galaxy.systems.find(entry => entry.id === state.travel.systemId);
+          if (!system?.planets.length) throw new Error('No se pudo completar el viaje pendiente.');
+          return enterSystem(state, system);
+        }
         const planet = state.galaxy.planets.find(entry => entry.id === state.travel.planetId);
         const location = planet && getPlanetLocations(planet).find(entry => entry.id === state.travel.locationId);
         if (!planet || !location) throw new Error('No se pudo completar el viaje pendiente.');
@@ -722,28 +810,10 @@ function reduceAction(state, action, content) {
         return state;
       }
       if (state.stage === 'GALAXY_MAP') {
-        const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
-        if (!system?.planets.length) return state;
-        return {
-          ...state,
-          stage: 'PLANET_MAP',
-          currentSystemId: system.id,
-          selectedPlanetId: system.planets[0].id,
-          selectedLocationId: null,
-          mapNavigation: null
-        };
+        return selectSystem(state, content);
       }
       if (state.stage === 'PLANET_MAP') {
-        const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
-        const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
-        if (!planet) return state;
-        const locations = getPlanetLocations(planet);
-        return {
-          ...state,
-          stage: 'LOCATION_MAP',
-          selectedLocationId: locations[0]?.id || null,
-          mapNavigation: null
-        };
+        return selectPlanet(state, content);
       }
       return state;
     }
@@ -751,28 +821,10 @@ function reduceAction(state, action, content) {
     case 'SELECT_MAP_TARGET': {
       if (!state.galaxy) return state;
       if (state.stage === 'GALAXY_MAP') {
-        const system = state.galaxy.systems.find(entry => entry.id === state.selectedSystemId);
-        if (!system?.planets.length) return state;
-        return {
-          ...state,
-          stage: 'PLANET_MAP',
-          currentSystemId: system.id,
-          selectedPlanetId: system.planets[0].id,
-          selectedLocationId: null,
-          mapNavigation: null
-        };
+        return selectSystem(state, content);
       }
       if (state.stage === 'PLANET_MAP') {
-        const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
-        const planet = system?.planets.find(entry => entry.id === state.selectedPlanetId);
-        if (!planet) return state;
-        const locations = getPlanetLocations(planet);
-        return {
-          ...state,
-          stage: 'LOCATION_MAP',
-          selectedLocationId: locations[0].id,
-          mapNavigation: null
-        };
+        return selectPlanet(state, content);
       }
       if (state.stage === 'LOCATION_MAP') {
         const planet = state.galaxy.planets.find(entry => entry.id === state.selectedPlanetId);
@@ -780,9 +832,9 @@ function reduceAction(state, action, content) {
         const location = getPlanetLocations(planet).find(entry => entry.id === state.selectedLocationId);
         if (!location) return state;
         const fuelCost = getFuelCost(state, content, planet);
-        if (state.fuel < fuelCost) return state;
         const travelCost = getTravelCost(state, content, planet, location.id);
-        if (!canAfford(state, travelCost)) return state;
+        if (!canAfford(state, travelCost)) return travelFailure(state, 'location', 'tiempo');
+        if (state.fuel < fuelCost) return travelFailure(state, 'location', 'combustible');
         const isJump = (state.position?.systemId ?? state.galaxy.homeSystemId) !== planet.systemId;
         const event = isJump ? selectTravelEvent(state, content, planet.systemId) : null;
         const paid = {

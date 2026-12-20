@@ -1,6 +1,6 @@
 import { getPlanetLocations } from './locations.js';
 import { getExplorationProgress } from './exploration.js';
-import { canAfford, getFuelCost, getTravelCost, mustPassTurn } from './timeUnits.js';
+import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost } from './timeUnits.js';
 import { getClueDestination } from './encounters.js';
 import { getShipServices } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade, UPGRADE_TRACKS } from './upgrades.js';
@@ -230,14 +230,18 @@ export function buildPadView(state, content) {
       : null;
     const travelCost = targetLocation ? getTravelCost(state, content, planet, targetLocation.id) : 0;
     const fuelCost = targetLocation ? getFuelCost(state, content, planet) : 0;
-    const cannotAffordTravel = Boolean(targetLocation)
-      && (!canAfford(state, travelCost) || state.fuel < fuelCost);
     if (targetLocation) prompt = `Viaje: ${travelCost} TU y ${fuelCost} de combustible.`;
+    if (state.stage === 'GALAXY_MAP' && system && system.id !== (state.position?.systemId ?? state.galaxy.homeSystemId)) {
+      prompt = `Viaje: ${getStarTravelCost(state, content)} TU y ${getStarFuelCost(state, content)} de combustible.`;
+    }
+    if (state.stage === 'PLANET_MAP' && planet) {
+      prompt = `Viaje: ${getTravelCost(state, content, planet, state.position?.locationId)} TU y ${getFuelCost(state, content, planet)} de combustible.`;
+    }
     const selectDisabled = state.stage === 'GALAXY_MAP'
       ? !system || !system.planets.length
       : state.stage === 'PLANET_MAP'
         ? !planet
-        : !planet || !targetLocation || cannotAffordTravel;
+        : !planet || !targetLocation;
     const zoomInDisabled = state.stage === 'LOCATION_MAP' || selectDisabled;
     controls = [{
       type: 'dpad',
@@ -317,17 +321,6 @@ export function buildPadView(state, content) {
   if (state.stage === 'ROOM_RESULT' && state.interactionQueue?.length) {
     controls = controls.filter(control => control.id !== 'inventory');
   }
-  const canTravelWithEngine = state.ship.engineLevel > 0 && state.galaxy?.planets.some(planet => (
-    planet.systemId !== (state.position?.systemId ?? state.galaxy.homeSystemId)
-    && planet.locations.length > 0
-    && canAfford(state, getTravelCost(state, content, planet, planet.locations[0].id))
-    && state.fuel >= getFuelCost(state, content, planet)
-  ));
-  if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(state.stage)
-    && mustPassTurn(state, content) && !canTravelWithEngine) {
-    controls = [controlButton('pass_turn', 'Pasar turno', 'secondary')];
-  }
-
   return {
     turn: padCharacter ? padCharacter.name : 'Equipo',
     prompt,
@@ -470,6 +463,7 @@ export function buildScreenView(state, content, padConnected = false) {
   return {
     stage: state.stage,
     title: 'Ad Astra K',
+    travelWarning: state.travelWarning ?? null,
     narration: stageText,
     activePlayer: activeCharacter ? {
       name: activeCharacter.name,
