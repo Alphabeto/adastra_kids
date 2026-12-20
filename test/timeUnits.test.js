@@ -107,10 +107,10 @@ test('location changes and exploration have their own costs', () => {
   assert.ok(next);
   state = { ...state, site: { ...state.site, occupants: {} } };
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: state.site.places[0].id }, content);
-  assert.equal(state.timeUnits, 1000 - costs.explore);
+  assert.equal(state.timeUnits, 1000 - costs.explore - costs.placeTravel);
   state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
   state = select({ ...state, selectedLocationId: next.id });
-  assert.equal(state.timeUnits, 1000 - costs.explore - costs.locationTravel);
+  assert.equal(state.timeUnits, 1000 - costs.explore - costs.placeTravel - costs.locationTravel);
 });
 
 test('engine multipliers apply to star jumps, including visited systems', () => {

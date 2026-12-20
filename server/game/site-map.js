@@ -55,7 +55,10 @@ export function getSitePlaceVisit(state, content, placeId) {
   });
   const index = entries.findIndex(occupant => !['service', 'hospital'].includes(occupant.kind));
   const occupant = index < 0 ? entries.find(entry => ['service', 'hospital'].includes(entry.kind)) : entries[index];
-  const travel = occupant ? content.config.timeUnits.costs.placeTravel : 0;
+  const samePlace = state.site.currentPlaceId === placeId;
+  const freeRevisit = samePlace && (state.site.placeStatus[placeId] === 'done'
+    || entries.some(entry => ['service', 'hospital'].includes(entry.kind)));
+  const travel = freeRevisit ? 0 : content.config.timeUnits.costs.placeTravel;
   const exploration = !state.site.explorationPaid && !['service', 'hospital'].includes(occupant?.kind)
     ? content.config.timeUnits.costs.explore : 0;
   return { entries, index, occupant, cost: travel + exploration };

@@ -551,30 +551,36 @@ test('multiple occupants resolve separately and an empty place produces a result
   assert.equal(state.lastResult, 'Nada interesante aquí.');
 });
 
-test('empty places cost no travel time, and focusing is free', () => {
+test('moving between empty places costs travel time, but revisiting the current completed place is free', () => {
   let state = startGame('place-travel');
   const planet = state.galaxy.planets[0];
   state = land(state, planet, planet.locations[0].id);
   const [first, second] = state.site.places;
   state = { ...state, site: { ...state.site, occupants: {} } };
   const start = state.timeUnits;
+  const { placeTravel, explore } = content.config.timeUnits.costs;
   state = reduce(state, { type: 'FOCUS_SITE_PLACE', placeId: first.id }, content);
   assert.equal(state.timeUnits, start);
+  assert.equal(buildScreenView(state, content).site.cost, placeTravel + explore);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: first.id }, content);
-  assert.equal(state.timeUnits, start - content.config.timeUnits.costs.explore);
+  assert.equal(state.timeUnits, start - placeTravel - explore);
   state = reduce(state, { type: 'CONTINUE' }, content);
+  assert.equal(buildScreenView(state, content).site.cost, 0);
+  assert.match(buildPadView(state, content).prompt, /0 TU/);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: first.id }, content);
-  assert.equal(state.timeUnits, start - content.config.timeUnits.costs.explore);
+  assert.equal(state.timeUnits, start - placeTravel - explore);
   state = reduce(state, { type: 'CONTINUE' }, content);
   state = reduce(state, { type: 'FOCUS_SITE_PLACE', placeId: second.id }, content);
-  assert.equal(state.timeUnits, start - content.config.timeUnits.costs.explore);
+  assert.equal(state.timeUnits, start - placeTravel - explore);
+  assert.equal(buildScreenView(state, content).site.cost, placeTravel);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: second.id }, content);
-  assert.equal(state.timeUnits, start - content.config.timeUnits.costs.explore);
+  assert.equal(state.timeUnits, start - 2 * placeTravel - explore);
   state = reduce(state, { type: 'CONTINUE' }, content);
-  state = { ...state, timeUnits: content.config.timeUnits.costs.placeTravel - 1 };
+  state = { ...state, timeUnits: placeTravel - 1 };
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: first.id }, content);
   assert.equal(state.stage, 'ROOM_RESULT');
-  assert.equal(state.site.currentPlaceId, first.id);
+  assert.match(state.lastResult, /No tienes suficiente tiempo/);
+  assert.equal(state.site.currentPlaceId, second.id);
 });
 
 test('site controls validate current view, charge occupied selections, and preserve focus on failure', () => {
@@ -688,6 +694,49 @@ test('occupied place travel is added to the first exploration cost, including on
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   assert.equal(state.timeUnits, initialTime - 2 * cost - explore);
   assert.equal(state.fuel, fuel);
+});
+
+test('reselecting the current hospital or repair place is free, even with another occupant', () => {
+  for (const kind of ['service', 'hospital']) {
+    let state = startGame(`same-place-${kind}`);
+    const planet = state.galaxy.planets.find(entry => entry.locations.some(location => location.type === 'city'));
+    const location = planet.locations.find(entry => entry.type === 'city');
+    state = land(state, planet, location.id);
+    const placeId = findOccupant(state.site, entry => entry.kind === kind);
+    assert.ok(placeId);
+    state = {
+      ...state,
+      site: {
+        ...state.site,
+        focusPlaceId: placeId,
+        currentPlaceId: placeId,
+        explorationPaid: true,
+        placeStatus: { ...state.site.placeStatus, [placeId]: 'seen' },
+        occupants: {
+          ...state.site.occupants,
+          [placeId]: [
+            { kind: 'encounter', content: { type: 'random', eventId: 'descubrimiento_cientifico' } },
+            { kind, content: null }
+          ]
+        }
+      }
+    };
+    const start = state.timeUnits;
+    assert.equal(buildScreenView(state, content).site.cost, 0);
+    assert.match(buildPadView(state, content).prompt, /0 TU/);
+    state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
+    assert.equal(state.timeUnits, start);
+    state = reduce(state, { type: 'CONTINUE' }, content);
+    state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
+    assert.equal(state.timeUnits, start);
+    assert.equal(kind === 'service' ? state.serviceMenuOpen : state.healthMenuOpen, true);
+    const otherPlace = state.site.places.find(place => place.id !== placeId && place.selectable !== false);
+    const moved = { ...state, stage: 'ROOM_SCENE', serviceMenuOpen: false, healthMenuOpen: false,
+      site: { ...state.site, currentPlaceId: otherPlace.id } };
+    assert.equal(buildScreenView(moved, content).site.cost, content.config.timeUnits.costs.placeTravel);
+    assert.equal(reduce(moved, { type: 'SELECT_SITE_PLACE', placeId }, content).timeUnits,
+      start - content.config.timeUnits.costs.placeTravel);
+  }
 });
 
 test('service is activated at its place and per-player sites survive turn changes', () => {
