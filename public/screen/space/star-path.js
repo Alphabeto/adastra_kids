@@ -3,15 +3,19 @@ import { getInclinedOrbitPosition } from './star-camera.js';
 
 const OVERVIEW_HEIGHT_RATIO = 0.3;
 
-export function getStarPathPoints(systems, visitedStars, scale) {
+export function getStarPathPoints(systems, visitedStars, scale, homeSystemId) {
   const positions = new Map(systems.map(system => [system.id, system.position]));
-  return visitedStars.flatMap(id => {
+  const visited = visitedStars.filter(id => positions.has(id));
+  if (visited.length && visited[0] !== homeSystemId && positions.has(homeSystemId)) {
+    visited.unshift(homeSystemId);
+  }
+  return visited.flatMap(id => {
     const position = positions.get(id);
     return position ? [new THREE.Vector3(position.x * scale, position.y * scale, position.z * scale)] : [];
   });
 }
 
-export function getGalaxyOverview(systems, scale, camera, visitedStars = []) {
+export function getGalaxyOverview(systems, scale, camera, visitedStars = [], homeSystemId) {
   const points = systems.map(system => new THREE.Vector3(
     system.position.x * scale, system.position.y * scale, system.position.z * scale
   ));
@@ -22,7 +26,7 @@ export function getGalaxyOverview(systems, scale, camera, visitedStars = []) {
   const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * camera.aspect);
   const halfFov = Math.min(verticalHalfFov, horizontalHalfFov);
   const galaxyDistance = radius / Math.sin(halfFov) * 1.2;
-  const pathPoints = getStarPathPoints(systems, visitedStars, scale);
+  const pathPoints = getStarPathPoints(systems, visitedStars, scale, homeSystemId);
   if (!pathPoints.length) {
     return { center: galaxyCenter.clone(), galaxyCenter, distance: galaxyDistance, radius };
   }

@@ -315,11 +315,11 @@ export class SpaceScene {
     if (!this.starPathRoot) return;
     this.starPathRoot.visible = this.showStarPath;
     if (!this.showStarPath) return;
-    const key = JSON.stringify(visitedStars);
+    const key = JSON.stringify([galaxy.homeSystemId, visitedStars]);
     if (key === this.starPathKey) return;
     this.clearGroup(this.starPathRoot);
     this.starPathKey = key;
-    const points = getStarPathPoints(galaxy.systems, visitedStars, SYSTEM_SCALE);
+    const points = getStarPathPoints(galaxy.systems, visitedStars, SYSTEM_SCALE, galaxy.homeSystemId);
     if (!points.length) return;
     if (points.length > 1) {
       this.starPathRoot.add(new THREE.Line(
@@ -335,7 +335,7 @@ export class SpaceScene {
 
   focusGalaxyOverview() {
     const { center, galaxyCenter, distance, radius } = getGalaxyOverview(
-      this.lastGalaxy.systems, SYSTEM_SCALE, this.camera, this.visitedStars
+      this.lastGalaxy.systems, SYSTEM_SCALE, this.camera, this.visitedStars, this.lastGalaxy.homeSystemId
     );
     this.starRoot.updateMatrixWorld(true);
     center.applyMatrix4(this.starRoot.matrixWorld);

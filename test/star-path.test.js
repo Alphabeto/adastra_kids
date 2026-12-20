@@ -164,6 +164,22 @@ test('overview fits every star in the viewport and paths follow visit order', ()
   }
 });
 
+test('star paths start at home while preserving visits and empty routes', () => {
+  const systems = [
+    { id: 1, position: { x: -100, y: 0, z: 0 } },
+    { id: 2, position: { x: 80, y: 0, z: 0 } },
+    { id: 3, position: { x: 90, y: 0, z: 0 } }
+  ];
+  const visits = [999, 2, 1, 3];
+  const coordinates = ids => ids.map(id => systems.find(system => system.id === id).position.x);
+  assert.deepEqual(getStarPathPoints(systems, visits, 1, 1).map(point => point.x), coordinates([1, 2, 1, 3]));
+  assert.deepEqual(visits, [999, 2, 1, 3]);
+  assert.deepEqual(getStarPathPoints(systems, [1, 2], 1, 1).map(point => point.x), coordinates([1, 2]));
+  assert.deepEqual(getStarPathPoints(systems, [2], 1, 999).map(point => point.x), coordinates([2]));
+  assert.deepEqual(getStarPathPoints(systems, [], 1, 1), []);
+  assert.deepEqual(getStarPathPoints(systems, [999], 1, 1), []);
+});
+
 test('route overview keeps the track visible throughout an inclined circular orbit', () => {
   const systems = [
     { id: 1, position: { x: -100, y: -70, z: -30 } },
@@ -174,15 +190,15 @@ test('route overview keeps the track visible throughout an inclined circular orb
   for (const aspect of [0.5, 1, 2]) {
     const camera = new THREE.PerspectiveCamera(48, aspect, 0.05, 1000);
     const full = getGalaxyOverview(systems, 1, camera);
-    const route = getGalaxyOverview(systems, 1, camera, [3, 4]);
+    const route = getGalaxyOverview(systems, 1, camera, [3, 4], 1);
     assert.ok(route.distance >= full.distance * 0.7);
-    assert.ok(route.center.x > full.center.x);
-    assert.ok(route.center.y > full.center.y);
+    assert.ok(route.center.x < full.center.x);
+    assert.ok(route.center.y < full.center.y);
     for (let seconds = 0; seconds <= 90; seconds += 1.5) {
       camera.position.copy(getOverviewCameraPosition(route.center, route.galaxyCenter, route.distance, seconds));
       camera.lookAt(route.center);
       camera.updateMatrixWorld();
-      for (const point of getStarPathPoints(systems, [3, 4], 1)) {
+      for (const point of getStarPathPoints(systems, [3, 4], 1, 1)) {
         const projected = point.project(camera);
         assert.ok(Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1 && Math.abs(projected.z) < 1);
       }
