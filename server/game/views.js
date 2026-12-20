@@ -559,7 +559,10 @@ export function buildScreenView(state, content, padConnected = false) {
           visual: {
             category: 'location',
             id: selectedLocation?.id,
-            image: selectedLocationRecord?.image,
+            image: state.stage === 'ROOM_SCENE'
+              && (state.serviceMenuOpen || (state.upgradeMenuOpen && !state.upgradePurchasedInMenu))
+              ? '/img/locations/hangar.jpeg'
+              : selectedLocationRecord?.image,
             locationType: selectedLocationRecord?.type
           }
         }

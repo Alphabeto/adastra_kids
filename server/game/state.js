@@ -31,6 +31,7 @@ const playerStateFields = [
   'inventoryOpen',
   'serviceMenuOpen',
   'upgradeMenuOpen',
+  'upgradePurchasedInMenu',
   'currentLocationId',
   'lockedPlanetId',
   'fx',
@@ -97,6 +98,7 @@ export function activatePlayer(state, playerId) {
   return {
     ...state,
     ...player.gameState,
+    upgradePurchasedInMenu: player.gameState.upgradePurchasedInMenu ?? false,
     resultVisual: player.gameState.resultVisual ?? null,
     resultSecondaryVisual: player.gameState.resultSecondaryVisual ?? null,
     travelWarning: player.gameState.travelWarning ?? null,
@@ -246,6 +248,7 @@ export function createInitialState(content, seed = randomUUID()) {
     interaction: null,
     serviceMenuOpen: false,
     upgradeMenuOpen: false,
+    upgradePurchasedInMenu: false,
     interactionQueue: [],
     encounterCounter: 0,
     rollCounter: 0,

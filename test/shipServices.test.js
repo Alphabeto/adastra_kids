@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent, validateContent } from '../server/game/content.js';
-import { createInitialState } from '../server/game/state.js';
+import { activatePlayer, createInitialState } from '../server/game/state.js';
 import { reduce } from '../server/game/reducer.js';
 import { resolvePadAction } from '../server/game/actions.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { loadSave, writeSave, SAVE_SCHEMA_VERSION } from '../server/game/save.js';
 import { getTravelCost } from '../server/game/timeUnits.js';
+import { contentImageSources } from '../public/shared/content-images.js';
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -74,6 +75,47 @@ test('repair and upgrade menus are separate and return to the location controls'
   const upgrades = reduce(closed, padAction(closed, 'open_upgrades'), content);
   assert.equal(padAction(upgrades, 'open_services'), null);
   assert.equal(reduce(upgrades, { type: 'OPEN_SERVICES' }, content), upgrades);
+});
+
+test('screen shows the hangar during services and until an upgrade is purchased', () => {
+  const landedState = landed();
+  const initial = { ...landedState, ship: { ...landedState.ship, credits: 1000 } };
+  const image = state => contentImageSources(buildScreenView(state, content).location.visual).primary;
+  const locationImage = image(initial);
+  const hangarImage = '/img/locations/hangar.jpeg';
+  assert.notEqual(locationImage, hangarImage);
+
+  let state = openServices(initial);
+  assert.equal(image(state), hangarImage);
+  state = reduce(state, padAction(state, 'repair'), content);
+  assert.equal(image(state), hangarImage);
+  state = reduce(state, padAction(state, 'close_services'), content);
+  assert.equal(image(state), locationImage);
+
+  state = reduce(state, padAction(state, 'open_upgrades'), content);
+  assert.equal(image(state), hangarImage);
+  assert.equal(image({ ...state, upgradePurchasedInMenu: undefined }), hangarImage);
+  const legacyPlayer = {
+    ...state.characters[1],
+    gameState: { ...state.characters[0].gameState, upgradePurchasedInMenu: undefined }
+  };
+  const legacySwitch = activatePlayer({
+    ...state,
+    upgradePurchasedInMenu: true,
+    characters: [state.characters[0], legacyPlayer]
+  }, legacyPlayer.id);
+  assert.equal(image(legacySwitch), hangarImage);
+  assert.equal(reduce(state, { type: 'BUY_UPGRADE', upgradeId: 'invalid' }, content), state);
+  state = reduce(state, padAction(state, 'upgrade', 'hull_1'), content);
+  assert.equal(image(state), locationImage);
+  assert.equal(state.upgradeMenuOpen, true);
+  assert.ok(buildPadView(state, content).controls.some(control => control.id === 'upgrade'));
+  state = reduce(state, padAction(state, 'close_upgrades'), content);
+  assert.equal(image(state), locationImage);
+  state = reduce(state, padAction(state, 'open_upgrades'), content);
+  assert.equal(image(state), hangarImage);
+  state = reduce(state, padAction(state, 'close_upgrades'), content);
+  assert.equal(image(state), locationImage);
 });
 
 test('services charge credits and time, show results and preserve the encounter queue', () => {
@@ -310,6 +352,8 @@ test('upgrade levels and open menu survive saving and player switches', () => {
   let state = { ...landed(), ship: { ...landed().ship, credits: 100 } };
   state = reduce(state, padAction(state, 'open_upgrades'), content);
   state = reduce(state, padAction(state, 'upgrade', 'shields_1'), content);
+  const locationImage = contentImageSources(buildScreenView(state, content).location.visual).primary;
+  assert.notEqual(locationImage, '/img/locations/hangar.jpeg');
   const directory = mkdtempSync(path.join(tmpdir(), 'adastra-upgrades-'));
   const file = path.join(directory, 'game.json');
   try {
@@ -317,6 +361,7 @@ test('upgrade levels and open menu survive saving and player switches', () => {
     let restored = loadSave(file, createInitialState, content);
     assert.equal(restored.ship.shieldsLevel, 1);
     assert.equal(restored.upgradeMenuOpen, true);
+    assert.equal(contentImageSources(buildScreenView(restored, content).location.visual).primary, locationImage);
     assert.equal(restored.characters[0].gameState.ship.shieldsLevel, 1);
     restored = reduce(restored, { type: 'PASS_TURN' }, content);
     assert.equal(restored.ship.shieldsLevel, 0);
@@ -325,6 +370,7 @@ test('upgrade levels and open menu survive saving and player switches', () => {
     restored = reduce(restored, { type: 'PASS_TURN' }, content);
     assert.equal(restored.ship.shieldsLevel, 1);
     assert.equal(restored.upgradeMenuOpen, true);
+    assert.equal(contentImageSources(buildScreenView(restored, content).location.visual).primary, locationImage);
     assert.deepEqual(buildScreenView(restored, content).status.upgrades.map(upgrade => upgrade.id), ['shields_1']);
   } finally {
     rmSync(file, { force: true });

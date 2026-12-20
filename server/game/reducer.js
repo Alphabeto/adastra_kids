@@ -692,7 +692,7 @@ function reduceAction(state, action, content) {
 
     case 'OPEN_UPGRADES':
       if (state.upgradeMenuOpen || state.serviceMenuOpen || !isServiceLocation(state, content)) return state;
-      return { ...state, upgradeMenuOpen: true };
+      return { ...state, upgradeMenuOpen: true, upgradePurchasedInMenu: false };
 
     case 'CLOSE_UPGRADES':
       if (!state.upgradeMenuOpen || state.stage !== 'ROOM_SCENE') return state;
@@ -704,6 +704,7 @@ function reduceAction(state, action, content) {
       if (!upgrade || upgrade.disabled) return state;
       return {
         ...state,
+        upgradePurchasedInMenu: true,
         ship: {
           ...state.ship,
           [`${upgrade.track}Level`]: upgrade.level,
