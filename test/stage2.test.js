@@ -171,20 +171,11 @@ test('inventory is limited to cargo slots and full pickup creates a drop interac
   assert.equal(state.inventory.length, 6);
 });
 
-test('character selection stores senior, junior and adult age tiers', () => {
-  let state = createInitialState(content);
-  state = reduce(state, { type: 'START_GAME' }, content);
-  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 1 }, content);
-  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 3 }, content);
-  state = reduce(state, { type: 'SELECT_CHARACTER', characterId: 9 }, content);
-  assert.deepEqual(state.characters.map(player => player.ageTier), ['senior', 'junior', 'adult']);
-});
-
 test('pad view includes details for the active character', () => {
   const state = {
     ...createInitialState(content),
     stage: 'ROOM_TURN',
-        characters: [{ seat: 'kid1', characterId: 1 }],
+    characters: [{ id: 'player-1', characterId: 1 }],
     roomIndex: 0,
     turnIndex: 0
   };
@@ -231,7 +222,7 @@ test('saved artifact IDs migrate without losing placements, progress, or queued 
       clueLevels: { nucleo_azul: 2 },
       interactionQueue: [{ type: 'key', keyEventId: 'artifact:nucleo_azul' }],
       characters: [{
-        seat: 'kid1',
+        id: 'player-1',
         gameState: {
           interactionQueue: [{ type: 'key', keyEventId: 'artifact:nucleo_azul' }],
           resultVisual: { category: 'item', id: 'engranaje_lunar' },
@@ -284,7 +275,7 @@ test('version 3 saves migrate the shared travel and ship state to each player', 
   writeSave(file, state);
   const loaded = loadSave(file, createInitialState, content);
   assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
-  assert.equal(loaded.activePlayerSeat, 'kid1');
+  assert.equal(loaded.activePlayerId, 'player-1');
   assert.equal(loaded.characters[0].gameState.stage, 'LOCATION_MAP');
   assert.equal(loaded.characters[0].gameState.currentLocationId, 9);
   assert.equal(loaded.characters[1].gameState.currentLocationId, 9);
@@ -293,6 +284,86 @@ test('version 3 saves migrate the shared travel and ship state to each player', 
   assert.equal(loaded.absoluteDay, 3546);
   assert.equal(loaded.gameDay, 1);
   rmSync(directory, { recursive: true, force: true });
+});
+
+test('version 13 saves migrate active players and unfinished character selection', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-v13-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    const base = createInitialState(content);
+    const characters = [
+      { seat: 'kid1', characterId: 1, ageTier: 'senior', gameState: { stage: 'GALAXY_MAP', fuel: 2 } },
+      { seat: 'kid2', characterId: 3, ageTier: 'junior', gameState: { stage: 'GALAXY_MAP', fuel: 4 } },
+      { seat: 'captain', characterId: 9, ageTier: 'adult', gameState: { stage: 'GALAXY_MAP', fuel: 5 } }
+    ];
+    writeSave(file, { ...base, schemaVersion: 13, stage: 'GALAXY_MAP', activePlayerSeat: 'kid2', characters });
+    const loaded = loadSave(file, createInitialState, content);
+    assert.equal(loaded.activePlayerId, 'player-2');
+    assert.deepEqual(loaded.characters.map(player => player.id), ['player-1', 'player-2', 'player-3']);
+    assert.equal(loaded.characters[1].gameState.fuel, 4);
+    assert.equal('activePlayerSeat' in loaded, false);
+    assert.ok(loaded.characters.every(player => !('seat' in player) && !('ageTier' in player)));
+    writeSave(file, loaded);
+    assert.deepEqual(loadSave(file, createInitialState, content), loaded);
+
+    writeSave(file, { ...base, schemaVersion: 13, stage: 'CHARACTER_SELECT', characters: characters.slice(0, 1) });
+    const setup = loadSave(file, createInitialState, content);
+    assert.equal(setup.activePlayerId, null);
+    assert.ok(buildPadView(setup, content).controls.find(control => control.id === 'character').options.some(option => option.id === 9));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('version 14 setup saves resume character selection without a fixed player count', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-save-v14-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    const base = createInitialState(content);
+    writeSave(file, { ...base, schemaVersion: 14, stage: 'PLAYER_COUNT_SELECT', playerCount: null });
+    let loaded = loadSave(file, createInitialState, content);
+    assert.equal(loaded.stage, 'CHARACTER_SELECT');
+    assert.equal(buildPadView(loaded, content).controls.find(control => control.id === 'confirm_characters').disabled, true);
+
+    writeSave(file, { ...base, schemaVersion: 14, stage: 'CHARACTER_SELECT', playerCount: 6,
+      characters: [{ id: 'player-1', characterId: 1 }] });
+    loaded = loadSave(file, createInitialState, content);
+    assert.equal('playerCount' in loaded, false);
+    assert.equal(loaded.characters[0].characterId, 1);
+    loaded = reduce(loaded, { type: 'CONFIRM_CHARACTERS' }, content);
+    assert.equal(loaded.stage, 'MISSION_SELECT');
+    writeSave(file, loaded);
+    assert.deepEqual(loadSave(file, createInitialState, content), loaded);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('six-player setup and turn state survive saving', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-six-players-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    let state = reduce(createInitialState(content, 'six-players'), { type: 'START_GAME' }, content);
+    for (const character of content.characters.slice(0, 3)) {
+      state = reduce(state, { type: 'SELECT_CHARACTER', characterId: character.id }, content);
+    }
+    writeSave(file, state);
+    state = loadSave(file, createInitialState, content);
+    assert.equal(state.characters.length, 3);
+    for (const character of content.characters.slice(3, 6)) {
+      state = reduce(state, { type: 'SELECT_CHARACTER', characterId: character.id }, content);
+    }
+    state = reduce(state, { type: 'CONFIRM_CHARACTERS' }, content);
+    state = reduce(state, { type: 'SELECT_MISSION', missionId: content.missions[0].id }, content);
+    state = reduce(state, { type: 'CONTINUE' }, content);
+    for (let index = 0; index < 5; index += 1) state = reduce(state, { type: 'PASS_TURN' }, content);
+    writeSave(file, state);
+    state = loadSave(file, createInitialState, content);
+    assert.equal(state.activePlayerId, 'player-6');
+    assert.equal(reduce(state, { type: 'PASS_TURN' }, content).activePlayerId, 'player-1');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('version 4 saves gain stable key-event placements and new player stats', () => {

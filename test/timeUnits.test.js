@@ -17,7 +17,7 @@ function startMap(seed = 'tu-seed') {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return state;
@@ -145,12 +145,12 @@ test('passing the turn adds time units to the next player capped at the maximum'
   const { perTurn, max, start } = content.config.timeUnits;
   assert.equal(state.timeUnits, start);
   state = reduce(state, { type: 'PASS_TURN' }, content);
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.equal(state.timeUnits, start);
 
   state = reduce({ ...state, timeUnits: max - 10 }, { type: 'PASS_TURN' }, content);
   state = reduce(state, { type: 'PASS_TURN' }, content);
-  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.timeUnits, Math.min(max, start + perTurn));
   state = reduce({ ...state, timeUnits: max - 10 }, { type: 'PASS_TURN' }, content);
   state = reduce(state, { type: 'PASS_TURN' }, content);

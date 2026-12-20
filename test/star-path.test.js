@@ -22,7 +22,7 @@ function startMap() {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return state;
@@ -72,7 +72,7 @@ test('home and path controls are restricted to galaxy mode and dismiss the overv
   });
   assert.equal(pass.type, 'DISMISS_STAR_PATH');
   const afterPass = reduce(state, pass, content);
-  assert.equal(afterPass.activePlayerSeat, state.activePlayerSeat);
+  assert.equal(afterPass.activePlayerId, state.activePlayerId);
   assert.equal(afterPass.selectedSystemId, selected);
   assert.equal(afterPass.showStarPath, false);
   state = padAction(state, 'home');

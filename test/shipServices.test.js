@@ -5,7 +5,7 @@ import { createInitialState } from '../server/game/state.js';
 import { reduce } from '../server/game/reducer.js';
 import { resolvePadAction } from '../server/game/actions.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
-import { loadSave, writeSave } from '../server/game/save.js';
+import { loadSave, writeSave, SAVE_SCHEMA_VERSION } from '../server/game/save.js';
 import { getTravelCost } from '../server/game/timeUnits.js';
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,7 @@ function landed(type = 'Orbit') {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   const matches = location => type === null
@@ -95,7 +95,7 @@ test('services charge credits and time, show results and preserve the encounter 
     assert.equal(refueled.ship.credits, 20);
     assert.equal(refueled.timeUnits, 480);
     assert.match(buildScreenView(refueled, content).encounter.text, /1 de combustible/);
-    assert.equal(refueled.characters.find(player => player.seat === refueled.activePlayerSeat).gameState.fuel, 3);
+    assert.equal(refueled.characters.find(player => player.id === refueled.activePlayerId).gameState.fuel, 3);
   }
 });
 
@@ -161,7 +161,7 @@ test('serviced resources survive saving and switching players', () => {
     restored = reduce(restored, { type: 'PASS_TURN' }, content);
     assert.equal(restored.serviceMenuOpen, false);
     for (let turn = 0; turn < 2; turn += 1) restored = reduce(restored, { type: 'PASS_TURN' }, content);
-    assert.equal(restored.activePlayerSeat, repaired.activePlayerSeat);
+    assert.equal(restored.activePlayerId, repaired.activePlayerId);
     assert.equal(restored.ship.hull, 90);
     assert.equal(restored.ship.credits, 30);
     assert.equal(restored.serviceMenuOpen, true);
@@ -180,7 +180,7 @@ test('version 11 saves preserve player data and default the repair menu to close
   try {
     writeSave(file, old);
     const restored = loadSave(file, createInitialState, content);
-    assert.equal(restored.schemaVersion, 13);
+    assert.equal(restored.schemaVersion, SAVE_SCHEMA_VERSION);
     assert.equal(restored.serviceMenuOpen, false);
     assert.deepEqual(restored.ship, old.ship);
     assert.ok(restored.characters.every(player => player.gameState.serviceMenuOpen === false));
@@ -347,7 +347,7 @@ test('version 10 saves add zero upgrade levels to each ship without changing res
   try {
     writeSave(file, old);
     const loaded = loadSave(file, createInitialState, content);
-    assert.equal(loaded.schemaVersion, 13);
+    assert.equal(loaded.schemaVersion, SAVE_SCHEMA_VERSION);
     for (const playerState of [loaded, ...loaded.characters.map(player => player.gameState)]) {
       assert.equal(playerState.upgradeMenuOpen, false);
       for (const field of ['hullLevel', 'tankLevel', 'shieldsLevel', 'scannerLevel']) assert.equal(playerState.ship[field], 0);

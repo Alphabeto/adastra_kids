@@ -34,7 +34,7 @@
     "id": "gremlin",
     "name": "Gremlin",
     "kind": "foe",
-    "image": "/img/character/char5.png",
+    "image": "/img/character/char5.jpg",
     "description": "Un travieso alienígena acorazado que dispara chispas desde su escondite.",
     "dialogue": ["¡Je, je! ¡A ver si esquiváis esto!"],
     "defenseText": "Un Alien os lanza un rayo. Eige como defenderte!"

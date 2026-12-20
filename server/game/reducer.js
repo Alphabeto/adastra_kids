@@ -9,9 +9,6 @@ import { createRng, int } from '../../shared/rng.js';
 import { getShipServices, isServiceLocation } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade } from './upgrades.js';
 
-const seats = ['kid1', 'kid2', 'captain'];
-const ageTiers = { kid1: 'senior', kid2: 'junior', captain: 'adult' };
-
 function completeLanding(state, content, planet, locationId) {
   const continuingPlanet = planet.id === state.currentPlanetId;
   const visit = createVisitQueue(state, content, locationId);
@@ -158,7 +155,7 @@ function withEffectResult(state, effects, content) {
     maxTimeUnits: content.config.timeUnits.max,
     narrate: text => text.replaceAll(
       '{player}',
-      content.characters.find(character => character.id === state.characters.find(player => player.seat === state.activePlayerSeat)?.characterId)?.name || ''
+      content.characters.find(character => character.id === state.characters.find(player => player.id === state.activePlayerId)?.characterId)?.name || ''
     )
   });
   return {
@@ -347,7 +344,7 @@ function resolveDefense(state, skill, content) {
   if (state.stage !== 'ROOM_DEFENSE' || state.interaction?.kind !== 'foe') return state;
   const rules = content.config.encounters;
   if (!rules.defenseSkills.includes(skill)) return state;
-  const activePlayer = state.characters.find(player => player.seat === state.activePlayerSeat);
+  const activePlayer = state.characters.find(player => player.id === state.activePlayerId);
   const character = content.characters.find(entry => entry.id === activePlayer?.characterId);
   const classInfo = content.classes.find(entry => entry.id === character?.class);
   const modifier = character?.bonusSkill === skill || classInfo?.bonusSkill === skill
@@ -389,7 +386,7 @@ function resolveTravelChoice(state, choiceId, content) {
   const choice = event?.choices.find(entry => entry.id === choiceId);
   if (!choice) return state;
   const rules = content.config.encounters;
-  const player = state.characters.find(entry => entry.seat === state.activePlayerSeat);
+  const player = state.characters.find(entry => entry.id === state.activePlayerId);
   const character = content.characters.find(entry => entry.id === player?.characterId);
   const classInfo = content.classes.find(entry => entry.id === character?.class);
   const modifier = character?.bonusSkill === choice.skill || classInfo?.bonusSkill === choice.skill
@@ -433,20 +430,20 @@ export function reduce(state, action, content) {
     : state;
   let nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
-  const shipAdrift = state.activePlayerSeat && nextState.activePlayerSeat === state.activePlayerSeat
+  const shipAdrift = state.activePlayerId && nextState.activePlayerId === state.activePlayerId
     && state.galaxy && state.ship.hull > 0 && nextState.ship.hull === 0;
   if (shipAdrift) {
     nextState = sendShipAdrift(nextState, content);
   }
-  if (state.activePlayerSeat && state.galaxy && (state.health ?? 0) > 0
-    && nextState.activePlayerSeat === state.activePlayerSeat && nextState.health === 0) {
+  if (state.activePlayerId && state.galaxy && (state.health ?? 0) > 0
+    && nextState.activePlayerId === state.activePlayerId && nextState.health === 0) {
     nextState = sendPlayerHomeForRecovery({
       ...nextState,
       lastResult: `${nextState.lastResult || 'Te has quedado sin salud.'} Regresas al sistema de origen para recuperarte durante dos turnos.`
     });
     if (shipAdrift) nextState = { ...nextState, stage: 'TRAVEL_RESULT', travel: { type: 'adrift' } };
   }
-  return nextState.activePlayerSeat === state.activePlayerSeat
+  return nextState.activePlayerId === state.activePlayerId
     ? saveActivePlayer(nextState)
     : nextState;
 }
@@ -457,20 +454,18 @@ function reduceAction(state, action, content) {
       if (state.stage !== 'TITLE') return state;
       return { ...state, stage: 'CHARACTER_SELECT' };
 
+    case 'CONFIRM_CHARACTERS':
+      if (state.stage !== 'CHARACTER_SELECT' || state.characters.length < 1 || state.characters.length > 6) return state;
+      return { ...state, stage: 'MISSION_SELECT' };
+
     case 'SELECT_CHARACTER': {
       if (state.stage !== 'CHARACTER_SELECT') return state;
-      const seat = seats[state.characters.length];
-      if (!seat || state.characters.some(player => player.characterId === action.characterId)) return state;
+      if (state.characters.length >= 6
+        || state.characters.some(player => player.characterId === action.characterId)) return state;
       const character = content.characters.find(entry => entry.id === action.characterId);
       if (!character) return state;
-      const classInfo = content.classes.find(entry => entry.id === character.class);
-      if (!classInfo || classInfo.isAdultClass !== (seat === 'captain')) return state;
-      const characters = [...state.characters, { seat, characterId: character.id, ageTier: ageTiers[seat] }];
-      return {
-        ...state,
-        characters,
-        stage: characters.length === seats.length ? 'MISSION_SELECT' : state.stage
-      };
+      const characters = [...state.characters, { id: `player-${state.characters.length + 1}`, characterId: character.id }];
+      return { ...state, characters };
     }
 
     case 'SELECT_MISSION':
@@ -529,7 +524,7 @@ function reduceAction(state, action, content) {
             ...initialized,
             position: { systemId: galaxy.homeSystemId, planetId: null, locationId: null }
           }, content.config.timeUnits),
-          initialized.characters[0]?.seat
+          initialized.characters[0]?.id
         );
       }
       if (state.stage === 'ROOM_SCENE') {

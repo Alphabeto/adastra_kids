@@ -4,39 +4,34 @@
     "name": "Piloto",
     "bonusSkill": "agilidad",
     "tool": "brujula_estelar",
-    "ability": { "id": "vuelo_preciso", "name": "Vuelo preciso", "description": "" },
-    "isAdultClass": false
+    "ability": { "id": "vuelo_preciso", "name": "Vuelo preciso", "description": "" }
   },
   {
     "id": "ingeniero",
     "name": "Ingeniero",
     "bonusSkill": "ingenio",
     "tool": "llave_multiversal",
-    "ability": { "id": "arreglo_rapido", "name": "Arreglo rápido", "description": "" },
-    "isAdultClass": false
+    "ability": { "id": "arreglo_rapido", "name": "Arreglo rápido", "description": "" }
   },
   {
     "id": "xenobiologo",
     "name": "Xenobiólogo",
     "bonusSkill": "labia",
     "tool": "traductor_cosmico",
-    "ability": { "id": "charla_estelar", "name": "Charla estelar", "description": "" },
-    "isAdultClass": false
+    "ability": { "id": "charla_estelar", "name": "Charla estelar", "description": "" }
   },
   {
     "id": "explorador",
     "name": "Explorador",
     "bonusSkill": "treasure",
     "tool": "visor_de_rastros",
-    "ability": { "id": "ojo_explorador", "name": "Ojo explorador", "description": "" },
-    "isAdultClass": false
+    "ability": { "id": "ojo_explorador", "name": "Ojo explorador", "description": "" }
   },
   {
     "id": "capitan",
     "name": "Capitán",
     "bonusSkill": null,
     "tool": "mapa_de_mando",
-    "ability": { "id": "plan_de_equipo", "name": "Plan de equipo", "description": "" },
-    "isAdultClass": true
+    "ability": { "id": "plan_de_equipo", "name": "Plan de equipo", "description": "" }
   }
 ]

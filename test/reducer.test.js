@@ -9,12 +9,55 @@ import { getPlanetLocations } from '../server/game/locations.js';
 
 const content = loadContent();
 
-test('starting skips the removed duration-selection step', () => {
+test('starting opens character selection and requires at least one player', () => {
   let state = createInitialState(content);
   state = reduce(state, { type: 'START_GAME' }, content);
   assert.equal(state.stage, 'CHARACTER_SELECT');
-  assert.equal(buildPadView(state, content).controls[0].id, 'character');
-  assert.equal(Object.hasOwn(state, 'length'), false);
+  assert.equal(buildPadView(state, content).controls.find(control => control.id === 'confirm_characters').disabled, true);
+  assert.equal(reduce(state, { type: 'CONFIRM_CHARACTERS' }, content), state);
+  assert.equal(resolvePadAction(state, content, {
+    type: 'control', payload: { controlId: 'confirm_characters', value: true }
+  }), null);
+});
+
+test('one to six equal players select distinct characters and take turns', () => {
+  const captain = content.characters.find(character => character.class === 'capitan');
+  const choices = [captain, ...content.characters.filter(character => character.id !== captain.id).slice(0, 5)];
+  for (let count = 1; count <= 6; count += 1) {
+    let state = reduce(createInitialState(content, `players-${count}`), { type: 'START_GAME' }, content);
+    for (let index = 0; index < count; index += 1) {
+      const options = buildPadView(state, content).controls.find(control => control.id === 'character').options;
+      assert.deepEqual(options.map(option => option.id),
+        content.characters.filter(character => !choices.slice(0, index).some(chosen => chosen.id === character.id)).map(character => character.id));
+      assert.match(buildScreenView(state, content).narration, new RegExp(`${index}/6`));
+      if (index) {
+        assert.equal(reduce(state, { type: 'SELECT_CHARACTER', characterId: choices[0].id }, content), state);
+        assert.equal(resolvePadAction(state, content, {
+          type: 'control', payload: { controlId: 'character', value: choices[0].id }
+        }), null);
+      }
+      state = reduce(state, { type: 'SELECT_CHARACTER', characterId: choices[index].id }, content);
+    }
+    assert.equal(state.stage, 'CHARACTER_SELECT');
+    assert.equal(buildPadView(state, content).controls.find(control => control.id === 'confirm_characters').disabled, false);
+    if (count === 6) {
+      assert.equal(buildPadView(state, content).controls.some(control => control.id === 'character'), false);
+      const extra = content.characters.find(character => !choices.some(chosen => chosen.id === character.id));
+      assert.equal(reduce(state, { type: 'SELECT_CHARACTER', characterId: extra.id }, content), state);
+    }
+    const action = resolvePadAction(state, content, {
+      type: 'control', payload: { controlId: 'confirm_characters', value: true }
+    });
+    state = reduce(state, action, content);
+    assert.equal(state.stage, 'MISSION_SELECT');
+    assert.deepEqual(state.characters.map(player => player.characterId), choices.slice(0, count).map(character => character.id));
+    state = reduce(state, { type: 'SELECT_MISSION', missionId: content.missions[0].id }, content);
+    state = reduce(state, { type: 'CONTINUE' }, content);
+    for (let index = 0; index < count * 2; index += 1) {
+      assert.equal(state.activePlayerId, `player-${index % count + 1}`);
+      state = reduce(state, { type: 'PASS_TURN' }, content);
+    }
+  }
 });
 
 function startMap(seed = 'test-map-seed') {
@@ -24,7 +67,7 @@ function startMap(seed = 'test-map-seed') {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return state;
@@ -47,7 +90,7 @@ function changeMapLevel(state, value) {
 
 function passTurn(state) {
   const control = buildPadView(state, content).controls.find(entry => ['pass', 'pass_turn'].includes(entry.id));
-  if (!control) throw new Error(`No pass-turn control for ${state.activePlayerSeat} in ${state.stage}.`);
+  if (!control) throw new Error(`No pass-turn control for ${state.activePlayerId} in ${state.stage}.`);
   const action = resolvePadAction(state, content, {
     type: 'control',
     payload: { controlId: control.id, value: true }
@@ -56,20 +99,20 @@ function passTurn(state) {
 }
 
 function completeCurrentPlanet(state) {
-  const playerSeat = state.activePlayerSeat;
+  const playerSeat = state.activePlayerId;
   const locations = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId).locations;
   for (let index = 0; index < locations.length; index += 1) {
     let turns = 0;
-    while (state.activePlayerSeat !== playerSeat && turns < state.characters.length * 2) {
+    while (state.activePlayerId !== playerSeat && turns < state.characters.length * 2) {
       turns += 1;
       state = passTurn(state);
     }
-    if (state.activePlayerSeat !== playerSeat
-      || state.characters.find(player => player.seat === playerSeat)?.gameState?.stage === 'ENDING') break;
+    if (state.activePlayerId !== playerSeat
+      || state.characters.find(player => player.id === playerSeat)?.gameState?.stage === 'ENDING') break;
     if (state.stage === 'LOCATION_MAP') state = selectMapTarget({ ...state, timeUnits: 1000 });
     state = { ...state, timeUnits: 1000 };
     let safety = 0;
-    while (state.activePlayerSeat === playerSeat && safety < 20) {
+    while (state.activePlayerId === playerSeat && safety < 20) {
       safety += 1;
       state = { ...state, health: state.maxHealth };
       if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_DIALOGUE' || state.stage === 'ROOM_RESULT') {
@@ -83,7 +126,7 @@ function completeCurrentPlanet(state) {
         break;
       }
     }
-    if (state.activePlayerSeat === playerSeat) state = reduce(state, { type: 'PASS_TURN' }, content);
+    if (state.activePlayerId === playerSeat) state = reduce(state, { type: 'PASS_TURN' }, content);
   }
   return state;
 }
@@ -299,12 +342,12 @@ test('location progress is tracked independently for each player', () => {
   assert.equal(state.stage, 'ROOM_SCENE');
 
   state = completeCurrentPlanet(state);
-  const firstPlayer = state.characters.find(player => player.seat === 'kid1').gameState;
+  const firstPlayer = state.characters.find(player => player.id === 'player-1').gameState;
   assert.equal(firstPlayer.stage, 'GALAXY_MAP');
   assert.equal(firstPlayer.visitedPlanets.length, 1);
   assert.equal(firstPlayer.currentPlanetId, null);
   assert.equal(firstPlayer.selectedSystemId, firstSystem.id);
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.deepEqual(
     new Set(firstPlayer.completedLocations),
     new Set(firstSystem.planets[0].locations.map(location => location.id))
@@ -347,7 +390,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(buildPadView(state, content).resources.timeUnits, 237);
   state = passTurn(state);
 
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.equal(state.selectedSystemId, firstSystemId);
   assert.equal(state.fuel, content.config.ship.fuel);
@@ -390,7 +433,7 @@ test('players keep independent map, ship, and inventory state while mission prog
 
   state = passTurn(state);
   state = passTurn(state);
-  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.selectedSystemId, firstPlayerSystemId);
   assert.equal(state.fuel, content.config.ship.fuel - 2);
   assert.deepEqual(state.ship, { hull: 70, hullMax: 120, fuelMax: 8, engineLevel: 2, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 7 });
@@ -436,14 +479,14 @@ test('turn changes restore a player location scene and refresh shared pad contro
   assert.equal(state.stage, 'ROOM_SCENE');
 
   state = passTurn(state);
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.equal(buildScreenView(state, content).scene.params.navigationLevel, 'system');
   assert.equal(buildPadView(state, content).controls.some(control => control.id === 'mapNavigation'), true);
 
   state = passTurn(state);
   state = passTurn(state);
-  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.stage, 'ROOM_SCENE');
   assert.equal(state.currentPlanetId, playerPlanetId);
   assert.equal(state.currentLocationId, playerLocationId);

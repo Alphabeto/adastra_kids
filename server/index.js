@@ -134,7 +134,7 @@ io.on('connection', socket => {
     };
     gameState = activatePlayer(
       initializePlayers(regenerated, content.config.timeUnits),
-      regenerated.characters[0]?.seat
+      regenerated.characters[0]?.id
     );
     publishViews();
   });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 13;
+export const SAVE_SCHEMA_VERSION = 15;
 
 const playerStateFields = [
   'stage',
@@ -73,24 +73,24 @@ export function initializePlayers(state, timeConfig = { start: 500, perTurn: 500
   return {
     ...state,
     characters,
-    activePlayerSeat: characters[0].seat
+    activePlayerId: characters[0].id
   };
 }
 
 export function saveActivePlayer(state) {
-  const seat = state.activePlayerSeat;
-  if (!seat || !state.characters?.some(player => player.seat === seat)) return state;
+  const playerId = state.activePlayerId;
+  if (!playerId || !state.characters?.some(player => player.id === playerId)) return state;
   const gameState = capturePlayerState(state);
   return {
     ...state,
-    characters: state.characters.map(player => player.seat === seat
+    characters: state.characters.map(player => player.id === playerId
       ? { ...player, gameState }
       : player)
   };
 }
 
-export function activatePlayer(state, seat) {
-  const player = state.characters.find(entry => entry.seat === seat);
+export function activatePlayer(state, playerId) {
+  const player = state.characters.find(entry => entry.id === playerId);
   if (!player?.gameState) return state;
   return {
     ...state,
@@ -99,7 +99,7 @@ export function activatePlayer(state, seat) {
     resultSecondaryVisual: player.gameState.resultSecondaryVisual ?? null,
     recoveryTurns: player.gameState.recoveryTurns ?? 0,
     recoveryPendingStart: player.gameState.recoveryPendingStart ?? false,
-    activePlayerSeat: seat
+    activePlayerId: playerId
   };
 }
 
@@ -141,8 +141,8 @@ export function passPlayerTurn(state, timeConfig = { perTurn: 500, max: 1000 }) 
     };
   }
   const savedState = saveActivePlayer(leavingState);
-  const currentIndex = savedState.characters.findIndex(player => player.seat === savedState.activePlayerSeat);
-  const characters = savedState.characters.map(player => player.seat === savedState.activePlayerSeat
+  const currentIndex = savedState.characters.findIndex(player => player.id === savedState.activePlayerId);
+  const characters = savedState.characters.map(player => player.id === savedState.activePlayerId
     && player.gameState?.stage === 'ROOM_RESULT'
     ? { ...player, gameState: { ...player.gameState, stage: 'ROOM_TURN' } }
     : player);
@@ -158,7 +158,7 @@ export function passPlayerTurn(state, timeConfig = { perTurn: 500, max: 1000 }) 
     if (nextPlayer.gameState?.stage !== 'ENDING') {
       const refreshedState = {
         ...nextState,
-        characters: characters.map(player => player.seat === nextPlayer.seat
+        characters: characters.map(player => player.id === nextPlayer.id
           ? {
             ...player,
             gameState: {
@@ -168,7 +168,7 @@ export function passPlayerTurn(state, timeConfig = { perTurn: 500, max: 1000 }) 
           }
           : player)
       };
-      return activatePlayer(refreshedState, nextPlayer.seat);
+      return activatePlayer(refreshedState, nextPlayer.id);
     }
   }
   return { ...nextState, stage: 'ENDING' };
@@ -179,7 +179,7 @@ export function createInitialState(content, seed = randomUUID()) {
     schemaVersion: SAVE_SCHEMA_VERSION,
     stage: 'TITLE',
     characters: [],
-    activePlayerSeat: null,
+    activePlayerId: null,
     selectedMissionId: null,
     seed,
     jumpCounter: 0,

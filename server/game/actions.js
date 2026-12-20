@@ -2,6 +2,7 @@ import { buildPadView } from './views.js';
 
 const buttonActions = {
   start: { type: 'START_GAME' },
+  confirm_characters: { type: 'CONFIRM_CHARACTERS' },
   continue: { type: 'CONTINUE' },
   pass_turn: { type: 'PASS_TURN' },
   leave_location: { type: 'LEAVE_LOCATION' },

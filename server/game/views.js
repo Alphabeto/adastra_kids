@@ -5,8 +5,6 @@ import { getClueDestination } from './encounters.js';
 import { getShipServices } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade, UPGRADE_TRACKS } from './upgrades.js';
 
-const seatNames = { kid1: 'Explorador 1', kid2: 'Explorador 2', captain: 'Capitán' };
-
 function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
@@ -34,13 +32,9 @@ function getPlayerResources(state, content) {
 }
 
 function getPadCharacter(state, content) {
-  const seat = state.activePlayerSeat
-    || (state.stage === 'ROOM_TURN'
-      ? ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]
-    : state.characters.some(player => player.seat === 'kid1')
-      ? 'kid1'
-      : state.characters[state.characters.length - 1]?.seat);
-  const selectedCharacter = state.characters.find(player => player.seat === seat);
+  if (state.stage === 'CHARACTER_SELECT') return null;
+  const selectedCharacter = state.characters.find(player => player.id === state.activePlayerId)
+    || state.characters[0];
   const character = content.characters.find(entry => entry.id === selectedCharacter?.characterId);
   if (!character) return null;
 
@@ -161,7 +155,9 @@ export function buildPadView(state, content) {
 
   let prompt = {
     TITLE: '¡La aventura está a punto de empezar!',
-    CHARACTER_SELECT: 'Elige personaje',
+    CHARACTER_SELECT: state.characters.length < 6
+      ? `Jugador ${state.characters.length + 1}: elige personaje o empieza la partida.`
+      : 'Ya habéis elegido 6 personajes. Empezad la partida.',
     MISSION_SELECT: '¿Qué misión vais a realizar?',
     BRIEFING: 'BIP tiene algo que contaros.',
     GALAXY_MAP: '',
@@ -184,13 +180,10 @@ export function buildPadView(state, content) {
   if (state.stage === 'TITLE') {
     controls = [controlButton('start', 'Empezar')];
   } else if (state.stage === 'CHARACTER_SELECT') {
-    const seat = ['kid1', 'kid2', 'captain'][state.characters.length];
     const usedIds = new Set(state.characters.map(player => player.characterId));
-    const allowed = content.characters.filter(character => {
-      const classInfo = content.classes.find(entry => entry.id === character.class);
-      return !usedIds.has(character.id) && classInfo.isAdultClass === (seat === 'captain');
-    });
-    controls = [{
+    const allowed = content.characters.filter(character => !usedIds.has(character.id));
+    controls = [{ ...controlButton('confirm_characters', 'Empezar partida'), disabled: !state.characters.length }];
+    if (state.characters.length < 6 && allowed.length) controls.push({
       type: 'choice',
       id: 'character',
       options: allowed.map(character => ({
@@ -198,7 +191,7 @@ export function buildPadView(state, content) {
         label: character.name,
         image: character.image
       }))
-    }];
+    });
   } else if (state.stage === 'MISSION_SELECT') {
     controls = [{
       type: 'choice',
@@ -258,9 +251,8 @@ export function buildPadView(state, content) {
       }
     }, controlButton('pass_turn', 'Pasar turno', 'secondary')];
   } else if (state.stage === 'ROOM_TURN') {
-    const activeSeat = state.activePlayerSeat
-      || ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3];
-    const activeCharacter = state.characters.find(player => player.seat === activeSeat);
+    const activeCharacter = state.characters.find(player => player.id === state.activePlayerId)
+      || state.characters[0];
     const character = content.characters.find(entry => entry.id === activeCharacter?.characterId);
     controls = [
       controlButton('skill_ingenio', 'Ingenio', 'secondary'),
@@ -270,7 +262,7 @@ export function buildPadView(state, content) {
       controlButton('leave_location', 'Salir al mapa', 'secondary')
     ];
     return {
-      turn: character ? character.name : seatNames[activeSeat],
+      turn: character ? character.name : 'Equipo',
       prompt,
       character: padCharacter,
       controls,
@@ -337,7 +329,7 @@ export function buildPadView(state, content) {
   }
 
   return {
-    turn: padCharacter ? padCharacter.name : seatNames[state.characters[state.characters.length - 1]?.seat] || 'Equipo',
+    turn: padCharacter ? padCharacter.name : 'Equipo',
     prompt,
     character: padCharacter,
     controls,
@@ -374,12 +366,12 @@ function buildArtifactMarkers(state, content) {
 
 function buildPlayerMarkers(state, content) {
   return (state.characters || []).flatMap(player => {
-    const live = player.seat === state.activePlayerSeat ? state : player.gameState;
+    const live = player.id === state.activePlayerId ? state : player.gameState;
     const position = live?.position;
     const character = content.characters.find(entry => entry.id === player.characterId);
     if (!position || !character) return [];
     return [{
-      seat: player.seat,
+      id: player.id,
       name: character.name,
       color: character.color,
       image: character.image,
@@ -429,7 +421,7 @@ export function buildScreenView(state, content, padConnected = false) {
           selectedLocationId: state.selectedLocationId,
           locations: state.stage === 'LOCATION_MAP' ? planetLocations : [],
           selectedLocation,
-          focusKey: `${state.activePlayerSeat || ''}:${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
+          focusKey: `${state.activePlayerId || ''}:${state.stage}:${state.selectedSystemId || ''}:${state.currentSystemId || ''}:${focusedPlanetId || ''}:${state.selectedLocationId || ''}`,
           visitedIds: state.visitedPlanets,
           visitedStars: state.visitedStars || [],
           showStarPath: state.stage === 'GALAXY_MAP' && Boolean(state.showStarPath),
@@ -444,15 +436,15 @@ export function buildScreenView(state, content, padConnected = false) {
         }
       }
       : { name: 'none' };
-  const activeCharacterEntry = state.characters.find(player => player.seat === state.activePlayerSeat)
-    || state.characters.find(player => player.seat === ['kid1', 'kid2', 'captain'][(state.roomIndex + state.turnIndex) % 3]);
+  const activeCharacterEntry = state.stage === 'CHARACTER_SELECT' ? null
+    : state.characters.find(player => player.id === state.activePlayerId) || state.characters[0];
   const activeCharacter = content.characters.find(entry => entry.id === activeCharacterEntry?.characterId);
   const roomLabel = inRoom
     ? `Ubicación ${state.roomIndex + 1}`
     : '';
   const stageText = state.saveMessage ? state.saveMessage : {
     TITLE: 'Preparad el móvil y poneos cómodos.',
-    CHARACTER_SELECT: `Elegid vuestros personajes (${state.characters.length}/3).`,
+    CHARACTER_SELECT: `Elegid vuestros personajes (${state.characters.length}/6) y empezad la partida.`,
     MISSION_SELECT: 'Escoged una misión para la tripulación.',
     BRIEFING: mission?.briefing || 'La aventura está a punto de comenzar. El texto de introducción se añadirá más adelante.',
     GALAXY_MAP: state.recoveryTurns > 0
@@ -515,9 +507,9 @@ export function buildScreenView(state, content, padConnected = false) {
     playerScores: state.characters.map(player => {
       const character = content.characters.find(entry => entry.id === player.characterId);
       return {
-        seat: player.seat,
+        id: player.id,
         name: character?.name || 'Jugador',
-        score: player.seat === state.activePlayerSeat
+        score: player.id === state.activePlayerId
           ? state.artifactScore ?? 0
           : player.gameState?.artifactScore ?? 0
       };

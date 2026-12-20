@@ -19,6 +19,8 @@ Abre `http://localhost:3000/screen` y `http://localhost:3000/pad` en el mismo or
 
 Ejemplos con la dirección local: `http://192.168.1.50:3000/screen` y `http://192.168.1.50:3000/pad`.
 
+En Android puedes instalar la pantalla y el mando por separado desde el menú del navegador («Añadir a pantalla de inicio» o «Instalar aplicación»). Al abrirlos desde sus iconos se muestran sin la barra del navegador. Para que Chrome permita instalarlos como aplicaciones, sirve la app por HTTPS con un certificado de confianza en el teléfono; la dirección HTTP de la red local puede crear solo un acceso directo con barra de navegador. El servidor incluido sirve HTTP, por lo que HTTPS requiere un proxy inverso configurado aparte.
+
 ## Firewall de Windows
 
 Permite el puerto `3000` en el firewall privado de Windows para conexiones TCP. Si cambias el puerto, usa `PORT=3001 npm start` (PowerShell: `$env:PORT=3001; npm start`).
@@ -44,6 +46,8 @@ La validación comprueba los campos esenciales, IDs únicos y referencias entre 
 ## Protocolo del mando
 
 El servidor envía `pad:view` con `{ turn, prompt, controls }` y actualiza esa vista después de cada acción y cambio de jugador. El mando solo representa los controles; al interactuar envía `{ type: "control", payload: { controlId, value } }`. El servidor valida el control y su valor contra la vista del jugador activo antes de cambiar el estado. La misión y su progreso son compartidos; cada jugador conserva su navegación, ubicación, nave, combustible e inventario.
+
+Al empezar una partida, elegid entre 1 y 6 personajes en el mando y pulsad «Empezar partida». Cada personaje elegido representa a un jugador; no se puede repetir ni hay personajes reservados.
 
 ## Depuración en pantalla
 

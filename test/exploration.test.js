@@ -19,7 +19,7 @@ function startGame() {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return state;
@@ -35,7 +35,7 @@ test('location visits are shared between players, survive saves and do not dupli
   state = reduce(state, { type: 'SELECT_MAP_TARGET' }, content);
   assert.deepEqual(state.teamVisitedLocations, [first]);
   state = reduce(state, { type: 'PASS_TURN' }, content);
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.deepEqual(buildScreenView(state, content).scene.params.exploration.locationIds, [first]);
 
   const planet = state.galaxy.planets.find(entry => entry.locations.some(location => location.id !== first));

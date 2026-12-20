@@ -72,7 +72,7 @@ export function createPlanet(THREE, data, textureCache) {
   mesh.userData.baseRotation = data.rotation || 0;
   mesh.userData.locations = data.locations;
 
-  const glowGeometry = new THREE.SphereGeometry(data.visualRadius * 1.08, 20, 14);
+  const glowGeometry = new THREE.SphereGeometry(data.visualRadius, 20, 14);
   const glowMaterial = new THREE.MeshBasicMaterial({
     color: GLOW_BY_BODY_TYPE.get(data.type) || '#b7b7b7',
     side: THREE.BackSide,

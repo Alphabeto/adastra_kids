@@ -267,12 +267,11 @@ export function validateContent(content) {
 
   const classById = new Map(content.classes.map(entry => [entry.id, entry]));
   for (const [index, entry] of content.classes.entries()) {
-    assertFields(entry, ['name', 'bonusSkill', 'tool', 'ability', 'isAdultClass'], `classes.json[${index}]`);
+    assertFields(entry, ['name', 'bonusSkill', 'tool', 'ability'], `classes.json[${index}]`);
     assertString(entry.name, `classes.json[${index}].name`);
     assert(entry.bonusSkill === null || skills.has(entry.bonusSkill), `classes.json[${index}].bonusSkill no es válido.`);
     assertString(entry.tool, `classes.json[${index}].tool`);
     assertFields(entry.ability, ['id', 'name', 'description'], `classes.json[${index}].ability`);
-    assert(typeof entry.isAdultClass === 'boolean', `classes.json[${index}].isAdultClass debe ser booleano.`);
   }
 
   for (const [index, character] of content.characters.entries()) {

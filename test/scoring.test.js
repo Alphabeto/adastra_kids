@@ -19,7 +19,7 @@ function start(rules = content) {
   for (const action of [
     { type: 'START_GAME' }, { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 }, { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' }, { type: 'CONTINUE' }
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' }, { type: 'CONTINUE' }
   ]) state = reduce(state, action, rules);
   return state;
 }
@@ -166,6 +166,12 @@ test('old saves reconstruct known histories without awarding retroactive or repe
   const visited = land(initial, planet, planet.locations[0].id);
   const old = structuredClone(visited);
   old.schemaVersion = 12;
+  old.activePlayerSeat = 'kid1';
+  delete old.activePlayerId;
+  for (const [index, player] of old.characters.entries()) {
+    player.seat = ['kid1', 'kid2', 'captain'][index];
+    delete player.id;
+  }
   const secondPlayer = old.characters[1].gameState;
   secondPlayer.visitedPlanets = [planet.id];
   secondPlayer.visitedStars = [planet.systemId];

@@ -21,7 +21,7 @@ function startGame(seed = 'encounter-seed') {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return state;
@@ -140,7 +140,7 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
   assert.deepEqual(state.collectedArtifacts, [artifact.id]);
   assert.equal(state.artifactScore, scoreBeforeArtifact + artifact.score);
   assert.equal(state.ship.credits, creditsBeforeArtifact + content.config.scoring.artifactCredits);
-  assert.equal(state.characters.find(player => player.seat === 'kid1').gameState.artifactScore, state.artifactScore);
+  assert.equal(state.characters.find(player => player.id === 'player-1').gameState.artifactScore, state.artifactScore);
   assert.equal(buildPadView(state, content).resources.artifactsFound, 1);
   assert.equal(buildPadView(state, content).resources.artifactScore, state.artifactScore);
   assert.equal(buildScreenView(state, content).missionProgress.artifactsFound, 1);
@@ -154,8 +154,8 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
   assert.equal(buildScreenView(state, content).narration, '');
 
   state = reduce(state, { type: 'PASS_TURN' }, content);
-  assert.equal(state.activePlayerSeat, 'kid2');
-  assert.equal(state.characters.find(player => player.seat === 'kid2').gameState.artifactScore, 0);
+  assert.equal(state.activePlayerId, 'player-2');
+  assert.equal(state.characters.find(player => player.id === 'player-2').gameState.artifactScore, 0);
   assert.deepEqual(collection(state).filter(entry => entry.found).map(entry => entry.id), [artifact.id]);
   state = reduce(locateEvent(state, keyEvent), { type: 'SELECT_MAP_TARGET' }, content);
   assert.ok(state.interactionQueue.every(entry => entry.keyEventId !== keyEvent.id));
@@ -280,18 +280,18 @@ test('event and NPC visuals follow the active encounter and survive player state
   assert.equal(buildScreenView(state, content).encounter.visual.id, 'meteoritos');
   assert.equal(buildScreenView(state, content).encounter.visual.category, 'encounter');
   assert.equal(state.characters[0].gameState.resultVisual.id, 'meteoritos');
-  const otherPlayer = activatePlayer(state, 'kid2');
+  const otherPlayer = activatePlayer(state, 'player-2');
   assert.equal(otherPlayer.resultVisual, null);
-  assert.equal(activatePlayer(otherPlayer, 'kid1').resultVisual.id, 'meteoritos');
+  assert.equal(activatePlayer(otherPlayer, 'player-1').resultVisual.id, 'meteoritos');
   const legacyPlayers = {
     ...state,
     characters: state.characters.map(player => {
-      if (player.seat !== 'kid2') return player;
+      if (player.id !== 'player-2') return player;
       const { resultVisual, ...gameState } = player.gameState;
       return { ...player, gameState };
     })
   };
-  assert.equal(activatePlayer(legacyPlayers, 'kid2').resultVisual, null);
+  assert.equal(activatePlayer(legacyPlayers, 'player-2').resultVisual, null);
 
   state = {
     ...state,
@@ -462,24 +462,24 @@ test('defeat sends only the active player home and requires two subsequent recov
   assert.equal(resolvePadAction(state, content, { type: 'control', payload: { controlId: 'mapNavigation', value: 'select' } }), null);
 
   state = control(state, 'pass_turn');
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.equal(state.health, 100);
   state = control(state, 'pass_turn');
   state = control(state, 'pass_turn');
-  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.health, 0);
   assert.equal(state.recoveryTurns, 2);
   assert.match(buildPadView(state, content).prompt, /2 turnos/);
   state = control(state, 'pass_turn');
   state = control(state, 'pass_turn');
   state = control(state, 'pass_turn');
-  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.recoveryTurns, 1);
   assert.match(buildPadView(state, content).prompt, /1 turno/);
   state = control(state, 'pass_turn');
   state = control(state, 'pass_turn');
   state = control(state, 'pass_turn');
-  assert.equal(state.activePlayerSeat, 'kid1');
+  assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.recoveryTurns, 0);
   assert.equal(state.health, 100);
   assert.equal(state.selectedSystemId, state.galaxy.homeSystemId);
@@ -562,7 +562,7 @@ test('scanner levels increase seeded extra clue chances without changing event d
       const visitState = { ...state, encounterCounter, ship: { ...state.ship, scannerLevel: level } };
       const visit = createVisitQueue(visitState, content, locationId);
       const actual = visit.queue.some(entry => entry.type === 'bonusClue');
-      const random = createRng(`${state.seed}:${state.activePlayerSeat}:${locationId}:clue:${encounterCounter}`);
+      const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:clue:${encounterCounter}`);
       const bonus = level ? content.upgrades.scanner[level - 1].effects.clueChanceBonus : 0;
       assert.equal(actual, random() < 1 / 3 + bonus);
       if (actual) counts[level] += 1;
@@ -602,7 +602,7 @@ test('bonus clues progressively reveal only their level and persist across playe
     });
   }
   state = reduce(state, { type: 'PASS_TURN' }, content);
-  assert.equal(state.activePlayerSeat, 'kid2');
+  assert.equal(state.activePlayerId, 'player-2');
   assert.equal(state.clueLevels[clue.artifactId], 3);
   assert.equal(buildScreenView(state, content).clueJournal.length, 1);
 });

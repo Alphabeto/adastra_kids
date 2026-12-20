@@ -78,7 +78,7 @@ export function createLabels(container, galaxy) {
       return;
     }
     const row = getMarkerRow(key);
-    const signature = players.map(player => `${player.seat}:${player.color}:${player.image}`).join('|');
+    const signature = players.map(player => `${player.id}:${player.color}:${player.image}`).join('|');
     if (row.dataset.signature !== signature) {
       row.dataset.signature = signature;
       row.replaceChildren(...players.map(player => {

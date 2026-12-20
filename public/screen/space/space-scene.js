@@ -113,10 +113,10 @@ export class SpaceScene {
     this.selectionHalo = new THREE.Mesh(
       new THREE.SphereGeometry(1, 24, 16),
       new THREE.MeshBasicMaterial({
-        color: 0xf6d67e,
+        color: 0xf6d67f,
         side: THREE.BackSide,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.24,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
@@ -263,7 +263,7 @@ export class SpaceScene {
       this.starRoot.add(star);
       this.starObjects.set(system.id, star);
       const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(STAR_VISUAL_RADIUS * 1.8, 16, 12),
+        new THREE.SphereGeometry(STAR_VISUAL_RADIUS * 1.3, 16, 12),
         new THREE.MeshBasicMaterial({
           color: system.starColor,
           side: THREE.BackSide,
@@ -279,7 +279,7 @@ export class SpaceScene {
       this.systemPlanetGroups.set(system.id, systemGroup);
       const planets = getSystemPlanetRenderData(
         system.planets,
-        STAR_VISUAL_RADIUS * 1.8
+        STAR_VISUAL_RADIUS * 1.2
       );
       for (const planet of planets) {
         const renderData = {
@@ -401,7 +401,7 @@ export class SpaceScene {
     if (showSelectionHalo) {
       if (this.selectionHalo.parent !== selected) selected.add(this.selectionHalo);
       this.selectionHalo.position.set(0, 0, 0);
-      this.selectionHalo.scale.setScalar(selected.geometry.parameters.radius * 1.18);
+      this.selectionHalo.scale.setScalar(selected.geometry.parameters.radius * 1.04);
     } else {
       this.selectionHalo.removeFromParent();
     }

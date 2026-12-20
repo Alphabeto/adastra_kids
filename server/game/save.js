@@ -203,6 +203,30 @@ function migrateSave(save, content) {
   };
 }
 
+function migratePlayers(save) {
+  const { activePlayerSeat, ...rest } = save;
+  const oldPlayers = save.characters || [];
+  const characters = oldPlayers.map((player, index) => {
+    const { seat, ageTier, ...details } = player;
+    return { ...details, id: `player-${index + 1}` };
+  });
+  const activeIndex = activePlayerSeat == null ? -1 : oldPlayers.findIndex(player => player.seat === activePlayerSeat);
+  return {
+    ...rest,
+    characters,
+    activePlayerId: activeIndex < 0 ? null : characters[activeIndex].id
+  };
+}
+
+function migrateSetup(save) {
+  const { playerCount, ...rest } = save;
+  return {
+    ...rest,
+    stage: save.stage === 'PLAYER_COUNT_SELECT' ? 'CHARACTER_SELECT' : save.stage,
+    schemaVersion: SAVE_SCHEMA_VERSION
+  };
+}
+
 function migrateHealth(save, content) {
   const maxHealth = content.config.player.maxHealth;
   const scale = playerState => {
@@ -235,10 +259,16 @@ export function loadSave(filePath, createInitialState, content) {
   try {
     const save = JSON.parse(readFileSync(filePath, 'utf8'));
     if (save?.schemaVersion === SAVE_SCHEMA_VERSION) return migrateArtifactIds(restoreStarVisits(save), content);
+    if (save?.schemaVersion === 14) {
+      return migrateArtifactIds(restoreStarVisits(migrateSetup(save)), content);
+    }
+    if (save?.schemaVersion === 13) {
+      return migrateArtifactIds(restoreStarVisits(migrateSetup(migratePlayers(save))), content);
+    }
     const migrated = migrateSave(migrateShip(save, content), content);
     if (migrated) {
       const withHealth = save.schemaVersion >= 8 ? migrated : migrateHealth(migrated, content);
-      return migrateArtifactIds(migrateScoringHistory(restoreStarVisits({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 })), content);
+      return migrateArtifactIds(migrateScoringHistory(restoreStarVisits(migrateSetup(migratePlayers({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 })))), content);
     }
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };
   } catch {

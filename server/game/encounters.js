@@ -109,7 +109,7 @@ export function createVisitQueue(state, content, locationId) {
   const keyEvents = state.keyEventAssignments
     .filter(entry => entry.locationId === locationId && !state.resolvedKeyEvents.includes(entry.id))
     .map(entry => ({ type: 'key', keyEventId: entry.id }));
-  const random = createRng(`${state.seed}:${state.activePlayerSeat}:${locationId}:visit:${state.encounterCounter || 0}`);
+  const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:visit:${state.encounterCounter || 0}`);
   const totalWeight = content.events.reduce((sum, event) => sum + event.weight, 0);
   function drawEvent(excludedId) {
     const candidates = content.events.filter(event => event.id !== excludedId);
@@ -123,7 +123,7 @@ export function createVisitQueue(state, content, locationId) {
     return { type: 'random', eventId: event.id };
   }
   const first = drawEvent();
-  const clueRandom = createRng(`${state.seed}:${state.activePlayerSeat}:${locationId}:clue:${state.encounterCounter || 0}`);
+  const clueRandom = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:clue:${state.encounterCounter || 0}`);
   const clues = content.clues.filter(clue => (
     !(state.collectedArtifacts || []).includes(clue.artifactId)
     && !(state.revealedClues || []).includes(clue.id)

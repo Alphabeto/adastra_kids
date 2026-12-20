@@ -35,7 +35,7 @@ function startGame(content, seed = 'jump-test') {
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },
-    { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
+    { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
   return { ...state, timeUnits: 1000 };
@@ -156,8 +156,8 @@ test('hull damage clamps and adrift shows a result before requiring pass turn', 
   assert.deepEqual(buildPadView(adrift, content).controls.map(entry => entry.id), ['pass_turn']);
   assert.equal(reduce(adrift, { type: 'SELECT_MAP_TARGET' }, content), adrift);
   const nextPlayer = control(adrift, content, 'pass_turn');
-  assert.equal(nextPlayer.activePlayerSeat, 'kid2');
-  const saved = nextPlayer.characters.find(entry => entry.seat === 'kid1').gameState;
+  assert.equal(nextPlayer.activePlayerId, 'player-2');
+  const saved = nextPlayer.characters.find(entry => entry.id === 'player-1').gameState;
   assert.equal(saved.stage, 'GALAXY_MAP');
   assert.equal(saved.position.systemId, nextPlayer.galaxy.homeSystemId);
   assert.equal(saved.ship.hull, content.config.travel.adrift.hull);
@@ -212,7 +212,7 @@ test('simultaneous health and hull loss shows adrift before health recovery', ()
   const adrift = control(result, content, 'continue');
   assert.deepEqual(buildPadView(adrift, content).controls.map(entry => entry.id), ['pass_turn']);
   const next = control(adrift, content, 'pass_turn');
-  const saved = next.characters.find(entry => entry.seat === 'kid1').gameState;
+  const saved = next.characters.find(entry => entry.id === 'player-1').gameState;
   assert.equal(saved.recoveryTurns, 2);
   assert.equal(saved.recoveryPendingStart, false);
 });

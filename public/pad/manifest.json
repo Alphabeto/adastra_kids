@@ -1,0 +1,14 @@
+{
+  "id": "/pad/",
+  "name": "Adastra Kids - Mando",
+  "short_name": "Mando",
+  "start_url": "/pad/",
+  "scope": "/pad/",
+  "display": "standalone",
+  "background_color": "#080d24",
+  "theme_color": "#080d24",
+  "icons": [
+    { "src": "/img/app-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/app-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
