@@ -105,7 +105,8 @@ test('location changes and exploration have their own costs', () => {
   const planet = state.galaxy.planets.find(entry => entry.id === state.position.planetId);
   const next = planet.locations.find(location => location.id !== state.position.locationId);
   assert.ok(next);
-  state = reduce(state, { type: 'CONTINUE' }, content);
+  state = { ...state, site: { ...state.site, occupants: {} } };
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: state.site.places[0].id }, content);
   assert.equal(state.timeUnits, 1000 - costs.explore);
   state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
   state = select({ ...state, selectedLocationId: next.id });

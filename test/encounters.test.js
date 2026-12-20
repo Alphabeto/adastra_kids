@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
-import { assignKeyEvents, createVisitQueue, getClueDestination } from '../server/game/encounters.js';
+import { assignKeyEvents, selectVisitEvents, getClueDestination } from '../server/game/encounters.js';
 import { reduce } from '../server/game/reducer.js';
 import { activatePlayer, createInitialState } from '../server/game/state.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
@@ -28,12 +28,43 @@ function startGame(seed = 'encounter-seed') {
 }
 
 function control(state, controlId, value = true) {
+  if (controlId === 'continue' && state.stage === 'ROOM_SCENE') {
+    const entries = Object.entries(state.site.occupants);
+    const chosen = entries.find(([, occupants]) => occupants.some(entry => entry.content?.type === 'key'))
+      || entries.find(([, occupants]) => occupants.some(entry => entry.kind !== 'service'));
+    assert.ok(chosen, 'Expected a selectable occupant.');
+    return reduce(state, { type: 'SELECT_SITE_PLACE', placeId: chosen[0] }, content);
+  }
   const action = resolvePadAction(state, content, {
     type: 'control',
     payload: { controlId, value }
   });
   assert.ok(action, `Expected valid control ${controlId}:${value}.`);
   return reduce(state, action, content);
+}
+
+function withOccupants(state, entries) {
+  const locationId = state.currentLocationId ?? state.selectedLocationId;
+  const placeId = `test:${locationId}`;
+  return {
+    ...state,
+    currentLocationId: locationId,
+    site: {
+      locationId,
+      places: [{ id: placeId, types: ['encounter', 'informant', 'key', 'puzzle'] }],
+      focusPlaceId: placeId,
+      currentPlaceId: null,
+      placeStatus: { [placeId]: 'unknown' },
+      explorationPaid: false,
+      activeOccupant: null,
+      occupants: {
+        [placeId]: entries.map(entry => ({
+          kind: entry.type === 'bonusClue' ? 'informant' : entry.type === 'key' ? 'key' : 'encounter',
+          content: entry
+        }))
+      }
+    }
+  };
 }
 
 function locateEvent(state, keyEvent) {
@@ -158,7 +189,7 @@ test('artifacts are shared, scored once for their finder, and visible in both vi
   assert.equal(state.characters.find(player => player.id === 'player-2').gameState.artifactScore, 0);
   assert.deepEqual(collection(state).filter(entry => entry.found).map(entry => entry.id), [artifact.id]);
   state = reduce(locateEvent(state, keyEvent), { type: 'SELECT_MAP_TARGET' }, content);
-  assert.ok(state.interactionQueue.every(entry => entry.keyEventId !== keyEvent.id));
+  assert.ok(Object.values(state.site.occupants).flat().every(entry => entry.content?.keyEventId !== keyEvent.id));
   assert.deepEqual(state.collectedArtifacts, [artifact.id]);
   assert.ok(collection(createInitialState(content)).every(entry => !entry.found));
 });
@@ -208,15 +239,14 @@ test('fixed riddle clues reveal their assigned artifact location only when solve
 test('enemy defense is validated on the server and returns a display-only dial result', () => {
   let state = startGame('defense-seed');
   const locationId = state.galaxy.planets[0].locations[0].id;
-  state = {
+  state = withOccupants({
     ...state,
     stage: 'ROOM_SCENE',
     currentPlanetId: state.galaxy.planets[0].id,
     currentLocationId: locationId,
     selectedPlanetId: state.galaxy.planets[0].id,
-    selectedLocationId: locationId,
-    interactionQueue: [{ type: 'random', eventId: 'zorak_aparece' }]
-  };
+    selectedLocationId: locationId
+  }, [{ type: 'random', eventId: 'zorak_aparece' }]);
   state = control(state, 'continue');
   assert.equal(state.stage, 'ROOM_DEFENSE');
   assert.equal(buildPadView(state, content).prompt, '');
@@ -261,15 +291,14 @@ test('event and NPC visuals follow the active encounter and survive player state
   let state = startGame('visuals');
   const planet = state.galaxy.planets[0];
   const location = planet.locations[0];
-  state = {
+  state = withOccupants({
     ...state,
     stage: 'ROOM_SCENE',
     currentPlanetId: planet.id,
     currentLocationId: location.id,
     selectedPlanetId: planet.id,
-    selectedLocationId: location.id,
-    interactionQueue: [{ type: 'random', eventId: 'meteoritos' }]
-  };
+    selectedLocationId: location.id
+  }, [{ type: 'random', eventId: 'meteoritos' }]);
   assert.deepEqual(buildScreenView(state, content).location.visual, {
     category: 'location',
     id: location.id,
@@ -293,11 +322,10 @@ test('event and NPC visuals follow the active encounter and survive player state
   };
   assert.equal(activatePlayer(legacyPlayers, 'player-2').resultVisual, null);
 
-  state = {
+  state = withOccupants({
     ...state,
-    stage: 'ROOM_SCENE',
-    interactionQueue: [{ type: 'random', eventId: 'luma_aparece' }]
-  };
+    stage: 'ROOM_SCENE'
+  }, [{ type: 'random', eventId: 'luma_aparece' }]);
   state = control(state, 'continue');
   assert.equal(buildScreenView(state, content).encounter.visual.category, 'npc');
   assert.equal(buildPadView(state, content).prompt, '');
@@ -314,14 +342,13 @@ test('all six portrait NPCs can be triggered and send their images to the screen
     let state = startGame(`portrait-${npcId}`);
     const planet = state.galaxy.planets[0];
     const location = planet.locations[0];
-    state = {
+    state = withOccupants({
       ...state,
       stage: 'ROOM_SCENE',
       currentPlanetId: planet.id,
       currentLocationId: location.id,
-      selectedLocationId: location.id,
-      interactionQueue: [{ type: 'random', eventId: `${npcId}_aparece` }]
-    };
+      selectedLocationId: location.id
+    }, [{ type: 'random', eventId: `${npcId}_aparece` }]);
     state = control(state, 'continue');
     const encounter = buildScreenView(state, content).encounter;
     assert.equal(encounter.visual.id, npcId);
@@ -348,14 +375,13 @@ test('configured artifact and item artwork reaches the screen', () => {
     effects: [{ do: 'giveItem', itemId: 'celda_combustible' }]
   };
   const customContent = { ...content, events: [event, ...content.events.filter(entry => entry.id !== event.id)] };
-  state = {
+  state = withOccupants({
     ...state,
     stage: 'ROOM_SCENE',
     currentPlanetId: planet.id,
-    selectedLocationId: planet.locations[0].id,
-    interactionQueue: [{ type: 'random', eventId: event.id }]
-  };
-  state = reduce(state, { type: 'CONTINUE' }, customContent);
+    selectedLocationId: planet.locations[0].id
+  }, [{ type: 'random', eventId: event.id }]);
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: state.site.focusPlaceId }, customContent);
   assert.equal(buildScreenView(state, customContent).encounter.visual.image, '/img/item/green_pod.png');
   assert.equal(buildScreenView(state, customContent).encounter.visual.celebration, undefined);
 });
@@ -370,19 +396,18 @@ test('an event that gives an item displays the item instead of the event', () =>
     effects: [{ do: 'giveItem', itemId: item.id }]
   };
   const customContent = { ...content, events: [event, ...content.events.filter(entry => entry.id !== event.id)] };
-  state = {
+  state = withOccupants({
     ...state,
     stage: 'ROOM_SCENE',
     currentPlanetId: planet.id,
-    selectedLocationId: location.id,
-    interactionQueue: [{ type: 'random', eventId: event.id }]
-  };
-  state = reduce(state, { type: 'CONTINUE' }, customContent);
+    selectedLocationId: location.id
+  }, [{ type: 'random', eventId: event.id }]);
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: state.site.focusPlaceId }, customContent);
   assert.equal(state.resultVisual.category, 'item');
   assert.equal(state.resultVisual.id, item.id);
 });
 
-test('assembling all five pieces ends the mission after the location queue is resolved', () => {
+test('assembling all five pieces ends the mission after the result', () => {
   let state = startGame('mission-finale');
   const artifactEvents = state.keyEventAssignments.filter(entry => entry.type === 'artifact');
   const finalEvent = artifactEvents.at(-1);
@@ -436,7 +461,7 @@ test('defeat sends only the active player home and requires two subsequent recov
   let state = startGame('recovery');
   const planet = state.galaxy.planets[0];
   const location = planet.locations[0];
-  state = {
+  state = withOccupants({
     ...state,
     stage: 'ROOM_SCENE',
     currentPlanetId: planet.id,
@@ -444,16 +469,15 @@ test('defeat sends only the active player home and requires two subsequent recov
     currentLocationId: location.id,
     selectedPlanetId: planet.id,
     selectedLocationId: location.id,
-    health: 10,
-    interactionQueue: [{ type: 'random', eventId: 'meteoritos' }, { type: 'random', eventId: 'luma_aparece' }]
-  };
+    health: 10
+  }, [{ type: 'random', eventId: 'meteoritos' }, { type: 'random', eventId: 'luma_aparece' }]);
   state = control(state, 'continue');
   assert.equal(state.health, 0);
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.equal(state.selectedSystemId, state.galaxy.homeSystemId);
   assert.deepEqual(state.position, { systemId: state.galaxy.homeSystemId, planetId: null, locationId: null });
   assert.equal(state.currentPlanetId, null);
-  assert.deepEqual(state.interactionQueue, []);
+  assert.equal(state.site, null);
   assert.match(buildScreenView(state, content).encounter.text, /Pierdes 10 de salud/);
   assert.equal(state.recoveryTurns, 2);
   assert.equal(state.recoveryPendingStart, true);
@@ -495,21 +519,20 @@ test('health events display the actual random change and respect the maximum', (
   ]) {
     let state = startGame(`health-${eventId}-${initialHealth}`);
     const planet = state.galaxy.planets[0];
-    state = {
+    state = withOccupants({
       ...state,
       stage: 'ROOM_SCENE',
       currentPlanetId: planet.id,
       selectedLocationId: planet.locations[0].id,
-      health: initialHealth,
-      interactionQueue: [{ type: 'random', eventId }]
-    };
+      health: initialHealth
+    }, [{ type: 'random', eventId }]);
     state = control(state, 'continue');
     assert.ok(state.health >= minHealth && state.health <= maxHealth);
     assert.match(buildScreenView(state, content).encounter.text, message);
   }
 });
 
-test('each new location visit draws two different weighted random encounters after fixed events', () => {
+test('each new location visit draws two different weighted random encounters', () => {
   let state = startGame('visit-randomization');
   const locationId = state.galaxy.planets[0].locations[0].id;
   state = {
@@ -520,16 +543,18 @@ test('each new location visit draws two different weighted random encounters aft
   };
   state = reduce(state, { type: 'SELECT_MAP_TARGET' }, content);
   assert.equal(state.encounterCounter, 1);
-  const randomEvents = state.interactionQueue.filter(entry => entry.type === 'random');
+  const randomEvents = Object.values(state.site.occupants).flat()
+    .filter(entry => entry.kind === 'encounter').map(entry => entry.content);
   assert.equal(randomEvents.length, 2);
   assert.notEqual(randomEvents[0].eventId, randomEvents[1].eventId);
-  const firstEvent = state.interactionQueue.at(-1);
+  const firstEvent = randomEvents[0];
   assert.ok(content.events.some(event => event.id === firstEvent.eventId));
 
   state = control(state, 'leave_location');
   state = reduce(state, { type: 'SELECT_MAP_TARGET' }, content);
   assert.equal(state.encounterCounter, 2);
-  assert.ok(content.events.some(event => event.id === state.interactionQueue.at(-1).eventId));
+  assert.ok(Object.values(state.site.occupants).flat()
+    .some(entry => entry.kind === 'encounter' && content.events.some(event => event.id === entry.content.eventId)));
 });
 
 test('roughly one third of visits offer a bonus clue for an undiscovered artifact', () => {
@@ -539,8 +564,8 @@ test('roughly one third of visits offer a bonus clue for an undiscovered artifac
   let clues = 0;
   let exact = 0;
   for (let encounterCounter = 0; encounterCounter < trials; encounterCounter += 1) {
-    const visit = createVisitQueue({ ...state, encounterCounter }, content, locationId);
-    const clue = visit.queue.find(entry => entry.type === 'bonusClue');
+    const visit = selectVisitEvents({ ...state, encounterCounter }, content, locationId);
+    const clue = visit.bonusClue;
     if (clue) {
       clues += 1;
       if (clue.roll > 95) exact += 1;
@@ -549,7 +574,7 @@ test('roughly one third of visits offer a bonus clue for an undiscovered artifac
   assert.ok(clues / trials > 0.31 && clues / trials < 0.35, `${clues}/${trials}`);
   assert.ok(exact / clues > 0.03 && exact / clues < 0.07, `${exact}/${clues}`);
   const noTargets = { ...state, collectedArtifacts: content.artifacts.map(artifact => artifact.id) };
-  assert.equal(createVisitQueue(noTargets, content, locationId).queue.some(entry => entry.type === 'bonusClue'), false);
+  assert.equal(selectVisitEvents(noTargets, content, locationId).bonusClue, null);
 });
 
 test('scanner levels increase seeded extra clue chances without changing event draws', () => {
@@ -560,20 +585,20 @@ test('scanner levels increase seeded extra clue chances without changing event d
     let events;
     for (let level = 0; level <= 2; level += 1) {
       const visitState = { ...state, encounterCounter, ship: { ...state.ship, scannerLevel: level } };
-      const visit = createVisitQueue(visitState, content, locationId);
-      const actual = visit.queue.some(entry => entry.type === 'bonusClue');
+      const visit = selectVisitEvents(visitState, content, locationId);
+      const actual = Boolean(visit.bonusClue);
       const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:clue:${encounterCounter}`);
       const bonus = level ? content.upgrades.scanner[level - 1].effects.clueChanceBonus : 0;
       assert.equal(actual, random() < 1 / 3 + bonus);
       if (actual) counts[level] += 1;
-      const drawn = visit.queue.filter(entry => entry.type === 'random');
+      const drawn = visit.encounters;
       if (events) assert.deepEqual(drawn, events);
       events = drawn;
     }
   }
   assert.ok(counts[0] < counts[1] && counts[1] < counts[2]);
   const noTargets = { ...state, ship: { ...state.ship, scannerLevel: 2 }, collectedArtifacts: content.artifacts.map(entry => entry.id) };
-  assert.equal(createVisitQueue(noTargets, content, locationId).queue.some(entry => entry.type === 'bonusClue'), false);
+  assert.equal(selectVisitEvents(noTargets, content, locationId).bonusClue, null);
 });
 
 test('bonus clues progressively reveal only their level and persist across players', () => {
@@ -582,12 +607,11 @@ test('bonus clues progressively reveal only their level and persist across playe
   const placement = state.keyEventAssignments.find(entry => entry.id === `artifact:${clue.artifactId}`);
   const planet = state.galaxy.planets.find(entry => entry.id === placement.planetId);
   for (let level = 0; level < 4; level += 1) {
-    state = {
+    state = withOccupants({
       ...state,
       stage: 'ROOM_SCENE',
-      interactionQueue: [{ type: 'bonusClue', clueId: clue.id, roll: 1 }],
       timeUnits: 1000
-    };
+    }, [{ type: 'bonusClue', clueId: clue.id, roll: 1 }]);
     state = control(state, 'continue');
     assert.equal(state.interaction.kind, 'bonusClue');
     state = control(state, 'continue');

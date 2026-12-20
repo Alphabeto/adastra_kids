@@ -34,14 +34,14 @@
   },
   "keyEvents": {
     "firstClueMaxSystemDistance": 1,
-    "chainHint": "Alguien en este sistema quizá sepa dónde está la siguiente pieza."
+    "chainHint": "Alguien en este sistema quizá sepa dónde está lo que andais buscando."
   },
   "timeUnits": {
     "start": 500,
     "perTurn": 500,
     "max": 1000,
     "minActionCost": 50,
-    "costs": { "starTravel": 400, "planetTravel": 100, "locationTravel": 50, "explore": 100 }
+    "costs": { "starTravel": 400, "planetTravel": 100, "locationTravel": 50, "placeTravel": 50, "explore": 100 }
   },
   "skillBonus": 2,
   "dice": "d6"

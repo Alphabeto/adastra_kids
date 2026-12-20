@@ -205,7 +205,7 @@ export function buildPadView(state, content) {
     controls = [controlButton(
       'continue',
       state.stage === 'ROOM_RESULT'
-        ? state.interactionQueue?.length ? 'Continuar exploración' : 'Continuar'
+        ? 'Continuar'
         : state.stage === 'ROOM_SCENE' ? 'Explorar ubicación' : 'Continuar'
     )];
     if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
@@ -316,9 +316,6 @@ export function buildPadView(state, content) {
   //   controls = [...controls, controlButton('inventory', 'Mochila', 'secondary')];
   // }
   if (['ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)) {
-    controls = controls.filter(control => control.id !== 'inventory');
-  }
-  if (state.stage === 'ROOM_RESULT' && state.interactionQueue?.length) {
     controls = controls.filter(control => control.id !== 'inventory');
   }
   return {

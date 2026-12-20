@@ -1,0 +1,119 @@
+{
+  "Orbit": {
+    "count": [3, 4],
+    "places": [
+      { "id": "spaceport", "name": "Puerto Orbital de {planet}", "icon": "/img/places/service.svg", "types": ["service"] },
+      { "id": "observation-deck", "name": "Observatorio de Neutrinos de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "abandoned-module", "name": "Módulo Fantasma de {location}", "icon": "/img/places/encounter.svg", "types": ["encounter", "key"] },
+      { "id": "navigation-archive", "name": "Archivo Holográfico de {planet}", "icon": "/img/places/puzzle.svg", "types": ["puzzle"] },
+      { "id": "fusion-dock", "name": "Dársena de Fusión Andrómeda", "icon": "/img/places/service.svg", "types": ["service"] },
+      { "id": "signal-lounge", "name": "Cantina de la Última Señal", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "derelict-array", "name": "Antena Perdida del Vacío", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "debris-field", "name": "Cinturón de Chatarra Cósmica", "icon": "/img/places/encounter.svg", "types": ["encounter"] }
+    ]
+  },
+  "city": {
+    "count": [3, 4],
+    "places": [
+      { "id": "workshop", "name": "Taller de Motores Cuánticos de {location}", "icon": "/img/places/service.svg", "types": ["service"] },
+      { "id": "cantina", "name": "Cantina del Neón Azul", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "dark-quarter", "name": "Distrito de las Sombras Sintéticas", "icon": "/img/places/encounter.svg", "types": ["encounter", "key"] },
+      { "id": "notice-board", "name": "Red de Anuncios de {location}", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "plasma-garage", "name": "Hangar de Plasma de {planet}", "icon": "/img/places/service.svg", "types": ["service"] },
+      { "id": "android-market", "name": "Mercado de los Androides Errantes", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "cipher-vault", "name": "Bóveda de Códigos de {location}", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "medical-tower", "name": "Torre Médica de Fotones", "icon": "/img/places/hospital.svg", "types": ["hospital"] }
+    ]
+  },
+  "forest": {
+    "count": [3, 4],
+    "places": [
+      { "id": "forest-camp", "name": "Campamento de Xenobotánicos de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "ancient-ruins", "name": "Ruinas del Portal Viviente", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "shadow-grove", "name": "Arboleda de Esporas Sombrías", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "healers-hut", "name": "Biodomo de Regeneración Silvestre", "icon": "/img/places/hospital.svg", "types": ["hospital"] },
+      { "id": "crystal-canopy", "name": "Dosel de Cristales Resonantes", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "ranger-outpost", "name": "Puesto de Guardabosques Estelares", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "bioluminescent-marsh", "name": "Pantano de Luces Extraterrestres", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "forest-beacon", "name": "Baliza del Bosque de {planet}", "icon": "/img/places/board.svg", "types": ["board"] }
+    ]
+  },
+  "sea": {
+    "count": [3, 4],
+    "places": [
+      { "id": "harbor", "name": "Puerto de Hidronaves de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "sunken-ruins", "name": "Ciudad Sumergida de los Antiguos", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "dark-reef", "name": "Arrecife de la Sombra Abisal", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "coastal-board", "name": "Faro de Mensajes Subespaciales", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "abyssal-laboratory", "name": "Laboratorio Abisal de {planet}", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "floating-station", "name": "Estación Flotante de las Mareas", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "storm-trench", "name": "Fosa de las Tormentas Magnéticas", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "coral-clinic", "name": "Clínica del Coral Bioluminiscente", "icon": "/img/places/hospital.svg", "types": ["hospital"] }
+    ]
+  },
+  "mountain": {
+    "count": [3, 4],
+    "places": [
+      { "id": "mountain-refuge", "name": "Refugio de los Cartógrafos Siderales", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "stone-temple", "name": "Templo del Monolito Celeste", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "dark-pass", "name": "Paso de los Drones Perdidos", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "mountain-clinic", "name": "Módulo Médico de Gran Altitud", "icon": "/img/places/hospital.svg", "types": ["hospital"] },
+      { "id": "gravity-spire", "name": "Aguja Gravitatoria de {location}", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "summit-observatory", "name": "Observatorio de Rayos Cósmicos", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "meteor-crater", "name": "Cráter del Meteorito Errante", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "ridge-relay", "name": "Repetidor de la Cresta Polar", "icon": "/img/places/board.svg", "types": ["board"] }
+    ]
+  },
+  "mountains": {
+    "count": [3, 4],
+    "places": [
+      { "id": "summit-camp", "name": "Campamento de Exploradores del Firmamento", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "summit-ruins", "name": "Ruinas del Ascensor Orbital de {location}", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "narrow-pass", "name": "Desfiladero de las Máquinas Dormidas", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "summit-clinic", "name": "Estación Sanitaria de la Cumbre Boreal", "icon": "/img/places/hospital.svg", "types": ["hospital"] },
+      { "id": "stellar-vault", "name": "Santuario de la Estrella Caída", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "cloud-platform", "name": "Plataforma Aérea de {planet}", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "ion-cavern", "name": "Caverna de la Tormenta Iónica", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "summit-transmitter", "name": "Transmisor de las Siete Cimas", "icon": "/img/places/board.svg", "types": ["board"] }
+    ]
+  },
+  "desert": {
+    "count": [3, 4],
+    "places": [
+      { "id": "oasis", "name": "Oasis de los Navegantes del Polvo", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "buried-temple", "name": "Templo Enterrado del Sol Binario", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "dark-dunes", "name": "Dunas de la Tormenta Solar", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "caravan-board", "name": "Terminal de las Caravanas Estelares", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "buried-starship", "name": "Nave Sepultada de {location}", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "solar-traders", "name": "Mercado de los Comerciantes Solares", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "glass-wastes", "name": "Mar de Cristal de {planet}", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "desert-medic", "name": "Refugio Médico de las Arenas Rojas", "icon": "/img/places/hospital.svg", "types": ["hospital"] }
+    ]
+  },
+  "plain": {
+    "count": [3, 4],
+    "places": [
+      { "id": "traveler-camp", "name": "Campamento de Exogeólogos de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "stone-circle", "name": "Círculo de Antenas Ancestrales", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "storm-field", "name": "Llanura de Rayos de {planet}", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "field-hospital", "name": "Hospital Móvil del Horizonte", "icon": "/img/places/hospital.svg", "types": ["hospital"] },
+      { "id": "alien-obelisk", "name": "Obelisco de la Civilización Perdida", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
+      { "id": "rover-station", "name": "Estación de Vehículos Exploradores", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "fallen-probe", "name": "Sonda Caída del Horizonte Gris", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "horizon-relay", "name": "Relevo de Comunicaciones del Horizonte", "icon": "/img/places/board.svg", "types": ["board"] }
+    ]
+  },
+  "default": {
+    "count": [3, 4],
+    "places": [
+      { "id": "meeting-point", "name": "Enclave de Viajeros Interestelares", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
+      { "id": "ancient-site", "name": "Vestigios de la Puerta Dimensional", "icon": "/img/places/key.svg", "types": ["puzzle", "key"] },
+      { "id": "unknown-zone", "name": "Anomalía Desconocida de {location}", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "signal-board", "name": "Nodo de Señales de {planet}", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "alien-sanctum", "name": "Santuario del Núcleo Alienígena", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
+      { "id": "scout-outpost", "name": "Avanzadilla de la Flota Exploradora", "icon": "/img/places/informant.svg", "types": ["informant"] },
+      { "id": "energy-rift", "name": "Grieta de Energía Oscura", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "recovery-pod", "name": "Cápsula de Recuperación Galáctica", "icon": "/img/places/hospital.svg", "types": ["hospital"] }
+    ]
+  }
+}

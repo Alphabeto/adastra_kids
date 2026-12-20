@@ -2,6 +2,10 @@ import { canAfford } from './timeUnits.js';
 
 export function isServiceLocation(state, content) {
   if (state.stage !== 'ROOM_SCENE' || state.inventoryOpen || state.interaction) return false;
+  const placeId = state.site?.servicePlaceId;
+  if (!placeId || state.site.locationId !== state.currentLocationId || state.site.focusPlaceId !== placeId
+    || !state.site.places.some(place => place.id === placeId && place.types.includes('service'))
+    || !state.site.occupants[placeId]?.some(entry => entry.kind === 'service')) return false;
   const position = state.position;
   const location = content.adastra_locations.find(entry => entry.id === position?.locationId && entry.body === position?.planetId);
   const planet = state.galaxy?.planets.find(entry => entry.id === position?.planetId && entry.systemId === position?.systemId);

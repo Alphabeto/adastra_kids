@@ -35,6 +35,11 @@ function landed(type = 'Orbit') {
     selectedSystemId: planet.systemId, selectedPlanetId: planet.id, selectedLocationId: location.id
   }, { type: 'SELECT_MAP_TARGET' }, content);
   assert.equal(state.stage, 'ROOM_SCENE');
+  const servicePlace = state.site.places.find(place => place.types.includes('service'));
+  if (servicePlace) {
+    state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: servicePlace.id }, content);
+    state = reduce(state, { type: 'CLOSE_SERVICES' }, content);
+  }
   return { ...state, timeUnits: 500, fuel: 2, ship: { ...state.ship, hull: 80, credits: 50 } };
 }
 
@@ -118,7 +123,7 @@ test('screen shows the hangar during services and until an upgrade is purchased'
   assert.equal(image(state), locationImage);
 });
 
-test('services charge credits and time, show results and preserve the encounter queue', () => {
+test('services charge credits and time, show results and preserve occupants', () => {
   for (const type of ['Orbit', 'city']) {
     const state = openServices(landed(type));
     const repair = buildPadView(state, content).controls.find(entry => entry.id === 'repair');
@@ -130,7 +135,7 @@ test('services charge credits and time, show results and preserve the encounter 
     assert.equal(repaired.ship.hull, 90);
     assert.equal(repaired.ship.credits, 30);
     assert.equal(repaired.timeUnits, 490);
-    assert.deepEqual(repaired.interactionQueue, state.interactionQueue);
+    assert.deepEqual(repaired.site.occupants, state.site.occupants);
     assert.match(buildScreenView(repaired, content).encounter.text, /recuperas 10 de casco.*20 créditos.*10 TU/);
     const refueled = reduce(repaired, padAction(repaired, 'refuel'), content);
     assert.equal(refueled.fuel, 3);
@@ -257,8 +262,11 @@ test('services require an actual eligible location, not a selected or forged one
 test('configured event rewards increase the active player credits and appear on screen', () => {
   for (const [eventId, amount] of [['senal_misteriosa', 20], ['refugio_calido', 10]]) {
     const initial = landed();
-    const state = { ...initial, interactionQueue: [{ type: 'event', eventId }] };
-    const result = reduce(state, { type: 'CONTINUE' }, content);
+    const place = initial.site.places.find(entry => entry.types.includes('encounter'));
+    const state = { ...initial, site: { ...initial.site, occupants: {
+      [place.id]: [{ kind: 'encounter', content: { type: 'random', eventId } }]
+    } } };
+    const result = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: place.id }, content);
     assert.equal(result.ship.credits, state.ship.credits + amount);
     assert.match(buildScreenView(result, content).encounter.text, new RegExp(`${amount} créditos`));
   }

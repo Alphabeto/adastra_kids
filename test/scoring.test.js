@@ -153,8 +153,16 @@ test('travel rewards require no hull damage; event effects show their score reas
   assert.equal(damaged.artifactScore, 0);
   for (const eventId of ['descubrimiento_cientifico', 'rescate_espacial', 'comercio_amistoso', 'animales_espaciales']) {
     const event = rules.events.find(entry => entry.id === eventId);
-    const queued = { ...start(rules), stage: 'ROOM_SCENE', interactionQueue: [{ type: 'random', eventId }] };
-    const result = reduce(queued, { type: 'CONTINUE' }, rules);
+    const queued = {
+      ...start(rules), stage: 'ROOM_SCENE', currentLocationId: 1,
+      site: {
+        locationId: 1, places: [{ id: 'test-place' }], focusPlaceId: 'test-place',
+        placeStatus: { 'test-place': 'unknown' }, occupants: {
+          'test-place': [{ kind: 'encounter', content: { type: 'random', eventId } }]
+        }
+      }
+    };
+    const result = reduce(queued, { type: 'SELECT_SITE_PLACE', placeId: 'test-place' }, rules);
     assert.equal(result.artifactScore, event.effects.find(effect => effect.do === 'score').delta);
     assert.match(result.lastResult, new RegExp(`\\+${result.artifactScore} puntos por`));
   }

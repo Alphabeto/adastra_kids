@@ -47,7 +47,7 @@ const playerStateFields = [
   'recoveryTurns',
   'recoveryPendingStart',
   'artifactScore',
-  'interactionQueue',
+  'site',
   'interaction',
   'encounterCounter',
   'rollCounter',
@@ -130,7 +130,7 @@ export function sendPlayerHomeForRecovery(state) {
     serviceMenuOpen: false,
     upgradeMenuOpen: false,
     interaction: null,
-    interactionQueue: [],
+    site: null,
     recoveryTurns: 2,
     recoveryPendingStart: true
   };
@@ -150,10 +150,7 @@ export function passPlayerTurn(state, timeConfig = { perTurn: 500, max: 1000 }) 
   }
   const savedState = saveActivePlayer(leavingState);
   const currentIndex = savedState.characters.findIndex(player => player.id === savedState.activePlayerId);
-  const characters = savedState.characters.map(player => player.id === savedState.activePlayerId
-    && player.gameState?.stage === 'ROOM_RESULT'
-    ? { ...player, gameState: { ...player.gameState, stage: 'ROOM_TURN' } }
-    : player);
+  const characters = savedState.characters;
   const nextState = {
     ...savedState,
     characters,
@@ -223,6 +220,7 @@ export function createInitialState(content, seed = randomUUID()) {
     scoredSystems: [],
     showStarPath: false,
     teamVisitedLocations: [],
+    revealedHiddenPlaces: [],
     currentPlanetId: null,
     inventory: [],
     cargoSlots: content?.config?.ship?.cargoSlots ?? 6,
@@ -246,10 +244,10 @@ export function createInitialState(content, seed = randomUUID()) {
     clearedPlanets: [],
     focusId: null,
     interaction: null,
+    site: null,
     serviceMenuOpen: false,
     upgradeMenuOpen: false,
     upgradePurchasedInMenu: false,
-    interactionQueue: [],
     encounterCounter: 0,
     rollCounter: 0,
     lastRoll: null,

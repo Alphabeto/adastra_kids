@@ -105,8 +105,8 @@ export function assignKeyEvents(seed, galaxy, content) {
   ];
 }
 
-export function createVisitQueue(state, content, locationId) {
-  const keyEvents = state.keyEventAssignments
+export function selectVisitEvents(state, content, locationId) {
+  const fixed = state.keyEventAssignments
     .filter(entry => entry.locationId === locationId && !state.resolvedKeyEvents.includes(entry.id))
     .map(entry => ({ type: 'key', keyEventId: entry.id }));
   const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:visit:${state.encounterCounter || 0}`);
@@ -131,14 +131,48 @@ export function createVisitQueue(state, content, locationId) {
   ));
   const scanner = getOwnedUpgrade(state.ship, content, 'scanner');
   const bonusClue = clues.length && clueRandom() < 1 / 3 + (scanner?.effects.clueChanceBonus ?? 0)
-    ? [{ type: 'bonusClue', clueId: clues[int(clueRandom, 0, clues.length - 1)].id,
-      roll: int(clueRandom, 1, 100) }]
-    : [];
+    ? { type: 'bonusClue', clueId: clues[int(clueRandom, 0, clues.length - 1)].id,
+      roll: int(clueRandom, 1, 100) }
+    : null;
 
   return {
-    queue: [...keyEvents, first, ...bonusClue, drawEvent(first.eventId)],
+    fixed,
+    encounters: [first, drawEvent(first.eventId)],
+    bonusClue,
     encounterCounter: (state.encounterCounter || 0) + 1
   };
+}
+
+export function createVisitOccupants(state, content, locationId, places) {
+  const visit = selectVisitEvents(state, content, locationId);
+  const occupants = {};
+  const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:places:${state.encounterCounter || 0}`);
+  const add = (place, occupant) => {
+    if (!occupants[place.id]) occupants[place.id] = [];
+    occupants[place.id].push(occupant);
+  };
+  const placeFor = (role, rng) => {
+    const candidates = places.filter(place => place.types.includes(role));
+    if (!candidates.length) throw new RangeError(`No hay un lugar compatible con ${role} en ${locationId}.`);
+    return candidates[int(rng, 0, candidates.length - 1)];
+  };
+
+  for (const entry of visit.fixed) {
+    const fixedRandom = createRng(`${state.seed}:${locationId}:fixed-place:${entry.keyEventId}`);
+    const keyEvent = state.keyEventAssignments.find(item => item.id === entry.keyEventId);
+    const clue = keyEvent.type === 'clue' && content.clues.find(item => item.id === keyEvent.contentId);
+    if (keyEvent.type === 'clue' && !clue) throw new Error(`No se pudo encontrar la pista ${keyEvent.contentId}.`);
+    const kind = clue ? (clue.riddleId ? 'puzzle' : 'informant') : 'key';
+    add(placeFor(kind, fixedRandom), { kind, content: entry });
+  }
+  for (const entry of visit.encounters) {
+    add(placeFor('encounter', random), { kind: 'encounter', content: entry });
+  }
+  if (visit.bonusClue) add(placeFor('informant', random), { kind: 'informant', content: visit.bonusClue });
+  for (const place of places.filter(entry => entry.types.includes('service'))) {
+    add(place, { kind: 'service', content: null });
+  }
+  return { occupants, encounterCounter: visit.encounterCounter };
 }
 
 export function rollDefense(sides) {

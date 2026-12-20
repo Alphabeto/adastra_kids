@@ -34,5 +34,17 @@
       "answer": "Un eco",
       "hint": "Puedes oírme en una montaña."
     }
+  },
+  {
+    "id": "masa",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Cuál de estas cosas es más pesada (más masa)?",
+      "choices": ["Un agujero negro", "Una estrella de neutrones", "Un quásar"],
+      "answer": "Un agujero negro",
+      "hint": "Es un objeto astronómico extremadamente denso."
+    }
   }
 ]

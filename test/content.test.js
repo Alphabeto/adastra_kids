@@ -29,6 +29,86 @@ test('rejects duplicate identifiers', () => {
   assert.throws(() => validateContent(content), /id duplicado/);
 });
 
+test('loads a complete place catalogue with available SVG icons', () => {
+  const content = loadContent();
+  assert.equal(validateContent(content), content);
+  assert.ok(Object.isFrozen(content.places.default.places[0]));
+  const names = new Set();
+  for (const type of ['Orbit', 'city', 'forest', 'sea', 'mountain', 'mountains', 'desert', 'plain', 'default']) {
+    const catalogue = content.places[type];
+    assert.equal(catalogue.places.length, 8, type);
+    assert.ok(catalogue.places.filter(place => place.types.includes('key')).length >= 2, type);
+    for (const place of catalogue.places) {
+      assert.ok(!names.has(place.name), `Nombre duplicado: ${place.name}`);
+      names.add(place.name);
+      assert.ok(existsSync(new URL(`../public${place.icon}`, import.meta.url)), `${type}:${place.id}`);
+    }
+  }
+  for (const location of content.adastra_locations) {
+    assert.ok(Object.hasOwn(content.places, location.type) || content.places.default);
+  }
+});
+
+test('validates place catalogues and their entries', () => {
+  const original = loadContent();
+  for (const [change, error] of [
+    [places => { delete places.default; }, /places\.json.*default/],
+    [places => { places.forest = []; }, /places\.json\.forest debe ser un objeto/],
+    [places => { delete places.forest.places; }, /places\.json\.forest.*places/],
+    [places => { places.forest.places = {}; }, /places debe ser una lista/],
+    [places => { places.forest.count = [0, 4]; }, /count debe ser un rango válido/],
+    [places => { places.forest.count = [4, 3]; }, /count debe ser un rango válido/],
+    [places => { places.forest.count = [1, 9]; }, /count debe ser un rango válido/],
+    [places => { places.forest.count = [1, 2.5]; }, /count debe ser un rango válido/],
+    [places => { places.forest.count = [1]; }, /count debe ser un rango válido/],
+    [places => { places.forest.places[1].id = places.forest.places[0].id; }, /id duplicado/],
+    [places => { places.forest.places[0].name = ''; }, /name no puede estar vacío/],
+    [places => { delete places.forest.places[0].icon; }, /icon/],
+    [places => { places.forest.places[0].icon = '/img/places/missing.png'; }, /icon debe ser una ruta SVG/],
+    [places => { places.forest.places[0].types = ['unknown']; }, /types debe contener tipos de lugar válidos/],
+    [places => { places.forest.places[0].types = []; }, /types debe contener tipos de lugar válidos/],
+    [places => { places.forest.places[0].types = ['key', 'key']; }, /types contiene tipos duplicados/],
+    [places => {
+      places.forest.places.filter(place => place.types.includes('key'))
+        .slice(1).forEach(place => { place.types = ['puzzle']; });
+    }, /al menos dos lugares de tipo key/],
+    [places => {
+      places.Orbit.places.filter(place => place.types.includes('service'))
+        .forEach(place => { place.types = ['encounter']; });
+    }, /places\.json\.Orbit.*service/],
+    [places => {
+      places.city.places.filter(place => place.types.includes('service'))
+        .forEach(place => { place.types = ['encounter']; });
+    }, /places\.json\.city.*service/],
+    [places => {
+      places.forest.places.forEach(place => {
+        place.types = place.types.map(type => type === 'encounter' ? 'board' : type);
+      });
+    }, /lugares compatibles con los papeles requeridos en forest/]
+  ]) {
+    const invalid = copyContent(original);
+    change(invalid.places);
+    assert.throws(() => validateContent(invalid), error);
+  }
+});
+
+test('uses the default place catalogue for unspecified location types', () => {
+  const content = copyContent(loadContent());
+  delete content.places.forest;
+  content.places.sea.places[0].id = content.places.city.places[0].id;
+  assert.equal(validateContent(content), content);
+
+  delete content.places.Orbit;
+  assert.throws(() => validateContent(content), /places\.json\.Orbit.*service/);
+  content.places.default.places.push({
+    id: 'fallback-service',
+    name: 'Taller',
+    icon: '/img/places/service.svg',
+    types: ['service']
+  });
+  assert.equal(validateContent(content), content);
+});
+
 test('validates engine upgrade identifiers, levels, costs and multipliers', () => {
   const original = loadContent();
   for (const [change, error] of [

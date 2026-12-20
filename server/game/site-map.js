@@ -1,0 +1,84 @@
+import { createRng, int, shuffle } from '../../shared/rng.js';
+
+const EDGE_MARGIN = 0.06;
+const JITTER = 0.15;
+
+function selectWithRoles(candidates, count, roles, nameKey, index = 0, selected = [], names = new Set()) {
+  if (selected.length === count) {
+    return roles.every(role => selected.some(place => place.types.includes(role))) ? selected : null;
+  }
+  if (candidates.length - index < count - selected.length) return null;
+  for (let cursor = index; cursor < candidates.length; cursor += 1) {
+    const place = candidates[cursor];
+    const name = nameKey(place);
+    if (names.has(name)) continue;
+    const result = selectWithRoles(candidates, count, roles, nameKey, cursor + 1,
+      [...selected, place], new Set([...names, name]));
+    if (result) return result;
+  }
+  return null;
+}
+
+export function generateSiteMap(seed, locationId, locationType, placesCatalog, { requiredRoles = [] } = {}) {
+  const catalogue = placesCatalog && (Object.hasOwn(placesCatalog, locationType)
+    ? placesCatalog[locationType]
+    : placesCatalog.default);
+  if (!catalogue) throw new Error(`No hay catálogo de lugares para ${locationType}.`);
+
+  const nameKey = place => place.name.trim().normalize('NFC').toLowerCase();
+  const uniqueNames = new Set(catalogue.places.map(nameKey));
+  const [min, max] = catalogue.count;
+  if (uniqueNames.size < min) {
+    throw new RangeError(`No hay suficientes nombres distintos para ${locationType}.`);
+  }
+
+  const random = createRng(JSON.stringify([seed, locationId, locationType, 'site-map']));
+  let count = int(random, min, Math.min(max, uniqueNames.size));
+  const services = catalogue.places.filter(place => place.types.includes('service'));
+  let selected;
+  if (requiredRoles.length) {
+    const candidates = shuffle(random, catalogue.places);
+    const roles = [...new Set([...requiredRoles, ...(services.length ? ['service'] : [])])];
+    const counts = [count, ...Array.from({ length: Math.min(max, uniqueNames.size) - min + 1 }, (_, index) => min + index)
+      .filter(value => value !== count)];
+    for (const candidateCount of counts) {
+      selected = selectWithRoles(candidates, candidateCount, roles, nameKey);
+      if (selected) {
+        count = candidateCount;
+        break;
+      }
+    }
+    if (!selected) throw new RangeError(`No hay lugares compatibles con los papeles requeridos en ${locationType}.`);
+  } else {
+    selected = services.length ? [services[int(random, 0, services.length - 1)]] : [];
+    const usedNames = new Set(selected.map(nameKey));
+    for (const place of shuffle(random, catalogue.places)) {
+      if (selected.length === count) break;
+      const name = nameKey(place);
+      if (usedNames.has(name)) continue;
+      selected.push(place);
+      usedNames.add(name);
+    }
+  }
+
+  const columns = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / columns);
+  const width = (1 - 2 * EDGE_MARGIN) / columns;
+  const height = (1 - 2 * EDGE_MARGIN) / rows;
+  const cells = shuffle(random, Array.from({ length: columns * rows }, (_, index) => index));
+
+  return {
+    places: shuffle(random, selected).map((place, index) => {
+      const cell = cells[index];
+      return {
+        id: `site:${locationId}:${place.id}`,
+        placeId: place.id,
+        name: place.name,
+        icon: place.icon,
+        types: [...place.types],
+        x: EDGE_MARGIN + (cell % columns + 0.5 + (random() * 2 - 1) * JITTER) * width,
+        y: EDGE_MARGIN + (Math.floor(cell / columns) + 0.5 + (random() * 2 - 1) * JITTER) * height
+      };
+    })
+  };
+}

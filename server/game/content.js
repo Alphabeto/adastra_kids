@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { validateEffectList } from './effects.js';
 import { validateCondition } from './conditions.js';
 import { UPGRADE_TRACKS } from './upgrades.js';
+import { generateSiteMap } from './site-map.js';
 
 const dataDirectory = fileURLToPath(new URL('../../data/', import.meta.url));
 
@@ -21,6 +22,7 @@ const contentFiles = [
   'clues',
   'upgrades',
   'config',
+  'places',
   'adastra_systems',
   'adastra_bodies',
   'adastra_locations'
@@ -28,6 +30,7 @@ const contentFiles = [
 
 const skills = new Set(['agilidad', 'ingenio', 'labia', 'treasure']);
 const roomTypes = new Set(['puzzle', 'creature', 'friendly', 'treasure', 'hazard', 'rest']);
+const placeTypes = new Set(['service', 'informant', 'encounter', 'puzzle', 'key', 'board', 'hospital']);
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -69,12 +72,50 @@ export function validateContent(content) {
     'characters', 'classes', 'missions', 'rooms', 'items',
      'npcs', 'events', 'travelEvents', 'puzzles', 'artifacts', 'clues'
   ];
-  assertFields(content, [...collectionFields, 'config', 'upgrades', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
+  assertFields(content, [...collectionFields, 'config', 'upgrades', 'places', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
   }
   for (const field of ['adastra_systems', 'adastra_bodies', 'adastra_locations']) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
+  }
+
+  assertFields(content.places, ['default'], 'places.json');
+  for (const [locationType, catalogue] of Object.entries(content.places)) {
+    const label = `places.json.${locationType}`;
+    assertFields(catalogue, ['count', 'places'], label);
+    assert(Array.isArray(catalogue.places), `${label}.places debe ser una lista.`);
+    assert(Array.isArray(catalogue.count) && catalogue.count.length === 2
+      && catalogue.count.every(Number.isSafeInteger)
+      && catalogue.count[0] > 0 && catalogue.count[0] <= catalogue.count[1]
+      && catalogue.count[1] <= catalogue.places.length,
+    `${label}.count debe ser un rango válido dentro de los lugares disponibles.`);
+    assertUniqueIds(catalogue.places, `${label}.places`);
+    for (const [index, place] of catalogue.places.entries()) {
+      const placeLabel = `${label}.places[${index}]`;
+      assertFields(place, ['id', 'name', 'icon', 'types'], placeLabel);
+      for (const field of ['id', 'name', 'icon']) {
+        assertString(place[field], `${placeLabel}.${field}`);
+        assert(place[field].trim().length > 0, `${placeLabel}.${field} no puede estar vacío.`);
+      }
+      assert(/^\/img\/places\/[\w-]+\.svg$/.test(place.icon), `${placeLabel}.icon debe ser una ruta SVG en /img/places/.`);
+      assert(Array.isArray(place.types) && place.types.length > 0
+        && place.types.every(type => placeTypes.has(type)),
+      `${placeLabel}.types debe contener tipos de lugar válidos.`);
+      assert(new Set(place.types).size === place.types.length, `${placeLabel}.types contiene tipos duplicados.`);
+    }
+    assert(catalogue.places.filter(place => place.types.includes('key')).length >= 2,
+      `${label}.places debe contener al menos dos lugares de tipo key.`);
+  }
+  for (const type of ['Orbit', 'city']) {
+    const catalogue = Object.hasOwn(content.places, type) ? content.places[type] : content.places.default;
+    assert(catalogue.places.some(place => place.types.includes('service')),
+      `places.json.${type} debe ofrecer un lugar de tipo service.`);
+  }
+  for (const type of Object.keys(content.places)) {
+    generateSiteMap('validación', 0, type, content.places, {
+      requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
+    });
   }
 
   assertFields(content.upgrades, UPGRADE_TRACKS, 'upgrades.json');
@@ -85,8 +126,8 @@ export function validateContent(content) {
     assertUniqueIds(entries, `upgrades.json.${track}`);
     entries.forEach((upgrade, index) => {
       const label = `upgrades.json.${track}[${index}]`;
-      assertFields(upgrade, ['id', 'level', 'name', 'description', 'icon', 'cost', 'effects'], label);
-      for (const field of ['id', 'name', 'description', 'icon']) {
+      assertFields(upgrade, ['id', 'level', 'name', 'description', 'cost', 'effects'], label);
+      for (const field of ['id', 'name', 'description']) {
         assertString(upgrade[field], `${label}.${field}`);
         assert(upgrade[field].trim().length > 0, `${label}.${field} no puede estar vacío.`);
       }
@@ -207,7 +248,7 @@ export function validateContent(content) {
     assert(config.services[service].timeUnits <= config.timeUnits.max,
       `config.json.services.${service}.timeUnits no puede superar el máximo de TU.`);
   }
-  assertFields(config.timeUnits.costs, ['starTravel', 'planetTravel', 'locationTravel', 'explore'], 'config.json.timeUnits.costs');
+  assertFields(config.timeUnits.costs, ['starTravel', 'planetTravel', 'locationTravel', 'placeTravel', 'explore'], 'config.json.timeUnits.costs');
   for (const [key, value] of Object.entries(config.timeUnits.costs)) {
     assert(Number.isInteger(value) && value >= 0, `config.json.timeUnits.costs.${key} debe ser un entero no negativo.`);
   }

@@ -1,8 +1,9 @@
 import { generateGalaxy, moveSelection, moveSystemSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitQueue, getClueDestination, rollDefense, selectTravelEvent } from './encounters.js';
+import { assignKeyEvents, createVisitOccupants, getClueDestination, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
+import { generateSiteMap } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
 import { createRng, int } from '../../shared/rng.js';
@@ -11,7 +12,12 @@ import { getNextUpgrades, getOwnedUpgrade } from './upgrades.js';
 
 function completeLanding(state, content, planet, locationId) {
   const continuingPlanet = planet.id === state.currentPlanetId;
-  const visit = createVisitQueue(state, content, locationId);
+  const location = getPlanetLocations(planet).find(entry => entry.id === locationId);
+  if (!location) throw new Error('No se pudo encontrar la ubicación del mapa.');
+  const map = generateSiteMap(state.seed, locationId, location.type, content.places, {
+    requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
+  });
+  const visit = createVisitOccupants(state, content, locationId, map.places);
   const before = new Set(state.personalVisitedLocations);
   const after = new Set([...before, locationId]);
   const system = state.galaxy.systems.find(entry => entry.id === planet.systemId);
@@ -51,7 +57,16 @@ function completeLanding(state, content, planet, locationId) {
     interaction: null,
     serviceMenuOpen: false,
     upgradeMenuOpen: false,
-    interactionQueue: visit.queue,
+    site: {
+      locationId,
+      places: map.places,
+      occupants: visit.occupants,
+      focusPlaceId: map.places[0].id,
+      currentPlaceId: null,
+      placeStatus: Object.fromEntries(map.places.map(place => [place.id, 'unknown'])),
+      explorationPaid: false,
+      activeOccupant: null
+    },
     encounterCounter: visit.encounterCounter
   };
 }
@@ -109,7 +124,7 @@ function selectSystem(state, content) {
   return {
     ...paid, stage: 'TRAVEL_CHOICE',
     travel: { type: 'jump', systemId: system.id, jumpIndex: state.jumpCounter },
-    lastResult: '', resultVisual: null, resultSecondaryVisual: null, lastRoll: null, interactionQueue: [],
+    lastResult: '', resultVisual: null, resultSecondaryVisual: null, lastRoll: null, site: null,
     interaction: {
       kind: 'travel', eventId: event.id, title: event.name, text: event.text,
       visual: { category: 'encounter', id: event.id, ...(event.image ? { image: event.image } : {}) }
@@ -173,7 +188,7 @@ function sendShipAdrift(state, content) {
     serviceMenuOpen: false,
     upgradeMenuOpen: false,
     interaction: null,
-    interactionQueue: [],
+    site: null,
     travel: { type: 'adrift' },
     ship: { ...state.ship, hull: Math.min(state.ship.hullMax, penalty.hull) },
     timeUnits: state.timeUnits - timeLoss,
@@ -195,7 +210,7 @@ function finishPlayerLocation(state, content) {
       roomIndex,
       completedLocations,
       interaction: null,
-      interactionQueue: []
+      site: null
     };
   }
   const nextLocation = currentPlanet
@@ -210,7 +225,7 @@ function finishPlayerLocation(state, content) {
       completedLocations,
       travel: null,
       interaction: null,
-      interactionQueue: []
+      site: null
     };
   }
   return {
@@ -227,7 +242,7 @@ function finishPlayerLocation(state, content) {
     mapNavigation: null,
     interaction: null,
     completedLocations,
-    interactionQueue: []
+    site: null
   };
 }
 
@@ -291,18 +306,14 @@ function bonusClueResult(state, interaction, content) {
   };
 }
 
-function beginNextInteraction(state, content) {
-  if (!state.interactionQueue.length) {
-    return { ...state, stage: 'ROOM_RESULT', interaction: null };
-  }
-  const [next, ...interactionQueue] = state.interactionQueue;
-  const base = { ...state, interactionQueue, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
+function beginSiteInteraction(state, content, next) {
+  const base = { ...state, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
   if (next.type === 'bonusClue') {
     const clue = content.clues.find(entry => entry.id === next.clueId);
     if (!clue || state.collectedArtifacts.includes(clue.artifactId)
       || state.revealedClues.includes(clue.id)
       || (state.clueLevels?.[clue.artifactId] ?? -1) >= 3) {
-      return beginNextInteraction(base, content);
+      return { ...base, stage: 'ROOM_RESULT', lastResult: 'Nada interesante aquí.' };
     }
     const npc = content.npcs.find(entry => entry.id === clue.npcId);
     return {
@@ -321,15 +332,17 @@ function beginNextInteraction(state, content) {
   if (next.type === 'key') {
     const keyEvent = state.keyEventAssignments.find(entry => entry.id === next.keyEventId);
     if (!keyEvent || state.resolvedKeyEvents.includes(keyEvent.id)) {
-      return beginNextInteraction(base, content);
+      return { ...base, stage: 'ROOM_RESULT', lastResult: 'Nada interesante aquí.' };
     }
     if (keyEvent.type === 'artifact') {
       const artifact = content.artifacts.find(entry => entry.id === keyEvent.contentId);
       if (!artifact || state.collectedArtifacts.includes(artifact.id)) {
-        return beginNextInteraction({
+        return {
           ...base,
+          stage: 'ROOM_RESULT',
+          lastResult: 'Nada interesante aquí.',
           resolvedKeyEvents: [...state.resolvedKeyEvents, keyEvent.id]
-        }, content);
+        };
       }
       const chain = [...content.clues].sort((first, second) => first.order - second.order);
       const position = chain.findIndex(entry => entry.artifactId === artifact.id);
@@ -348,7 +361,7 @@ function beginNextInteraction(state, content) {
       };
     }
     const clue = content.clues.find(entry => entry.id === keyEvent.contentId);
-    if (!clue) return beginNextInteraction(base, content);
+    if (!clue) throw new Error(`No se pudo encontrar la pista ${keyEvent.contentId}.`);
     const npc = content.npcs.find(entry => entry.id === clue.npcId);
     const puzzle = content.puzzles.find(entry => entry.id === clue.riddleId && entry.type === 'riddle');
     return {
@@ -371,7 +384,7 @@ function beginNextInteraction(state, content) {
   }
 
   const event = content.events.find(entry => entry.id === next.eventId);
-  if (!event) return beginNextInteraction(base, content);
+  if (!event) throw new Error(`No se pudo encontrar el encuentro ${next.eventId}.`);
   if (event.type === 'event') {
     const withEffects = withEffectResult(base, event.effects, content);
     return {
@@ -388,7 +401,7 @@ function beginNextInteraction(state, content) {
     };
   }
   const npc = content.npcs.find(entry => entry.id === event.npcId);
-  if (!npc) return beginNextInteraction(base, content);
+  if (!npc) throw new Error(`No se pudo encontrar el personaje ${event.npcId}.`);
   const isFoe = npc.kind === 'foe';
   return {
     ...base,
@@ -403,10 +416,94 @@ function beginNextInteraction(state, content) {
   };
 }
 
+function finishSiteInteraction(state) {
+  const active = state.site?.activeOccupant;
+  if (!active) return state;
+  const remaining = state.site.occupants[active.placeId].filter((_, index) => index !== active.index);
+  const occupants = { ...state.site.occupants };
+  if (remaining.length) occupants[active.placeId] = remaining;
+  else delete occupants[active.placeId];
+  return {
+    ...state,
+    site: {
+      ...state.site,
+      occupants,
+      activeOccupant: null,
+      placeStatus: {
+        ...state.site.placeStatus,
+        [active.placeId]: remaining.length ? 'seen' : 'done'
+      }
+    }
+  };
+}
+
+function selectSitePlace(state, content, placeId) {
+  if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
+    || state.site?.locationId !== state.currentLocationId
+    || !state.site?.places.some(place => place.id === placeId)) return state;
+  const entries = (state.site.occupants[placeId] || []).filter(occupant => {
+    if (occupant.content?.type === 'key') {
+      return !state.resolvedKeyEvents.includes(occupant.content.keyEventId);
+    }
+    if (occupant.content?.type === 'bonusClue') {
+      const clue = content.clues.find(entry => entry.id === occupant.content.clueId);
+      return clue && !state.collectedArtifacts.includes(clue.artifactId)
+        && !state.revealedClues.includes(clue.id) && (state.clueLevels?.[clue.artifactId] ?? -1) < 3;
+    }
+    return true;
+  });
+  const occupants = { ...state.site.occupants };
+  if (entries.length) occupants[placeId] = entries;
+  else delete occupants[placeId];
+  const index = entries.findIndex(occupant => occupant.kind !== 'service');
+  const occupant = index < 0 ? entries.find(entry => entry.kind === 'service') : entries[index];
+  const site = {
+    ...state.site,
+    occupants,
+    focusPlaceId: placeId,
+    placeStatus: { ...state.site.placeStatus, [placeId]: occupant ? 'seen' : 'done' }
+  };
+  const travelCost = site.currentPlaceId && site.currentPlaceId !== placeId
+    ? content.config.timeUnits.costs.placeTravel : 0;
+  const exploreCost = !site.explorationPaid && occupant?.kind !== 'service'
+    ? content.config.timeUnits.costs.explore : 0;
+  const cost = travelCost + exploreCost;
+  if (!canAfford(state, cost)) {
+    return { ...state, stage: 'ROOM_RESULT', lastResult: 'No tienes suficiente tiempo para visitar este lugar.' };
+  }
+  const ready = {
+    ...spendTimeUnits(state, cost),
+    site: {
+      ...site,
+      currentPlaceId: placeId,
+      explorationPaid: site.explorationPaid || occupant?.kind !== 'service',
+      servicePlaceId: occupant?.kind === 'service' ? placeId : null
+    },
+    lastResult: '',
+    resultVisual: null,
+    resultSecondaryVisual: null,
+    lastRoll: null
+  };
+  if (occupant?.kind === 'service') {
+    if (!isServiceLocation(ready, content)) {
+      return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Los servicios no están disponibles en esta ubicación.' };
+    }
+    return { ...ready, serviceMenuOpen: true };
+  }
+  if (!occupant) return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Nada interesante aquí.' };
+  return beginSiteInteraction({
+    ...ready,
+    site: { ...ready.site, activeOccupant: { placeId, index } }
+  }, content, occupant.content);
+}
+
 function resolveRiddle(state, answer, content) {
   if (state.stage !== 'ROOM_RIDDLE' || state.interaction?.kind !== 'clue') return state;
   const puzzle = content.puzzles.find(entry => entry.id === state.interaction.puzzleId);
   if (!puzzle?.data.choices.includes(answer)) return state;
+  if (state.resolvedKeyEvents.includes(state.interaction.keyEventId)) {
+    return { ...state, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Esta pista ya se ha descubierto.' };
+  }
   if (answer !== puzzle.data.answer) {
     return { ...state, lastResult: `¡Casi! ${puzzle.data.hint}` };
   }
@@ -513,6 +610,7 @@ export function reduce(state, action, content) {
     : state.travelWarning ? { ...state, travelWarning: null } : state;
   let nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
+  if (nextState.stage === 'ROOM_RESULT') nextState = finishSiteInteraction(nextState);
   const shipAdrift = state.activePlayerId && nextState.activePlayerId === state.activePlayerId
     && state.galaxy && state.ship.hull > 0 && nextState.ship.hull === 0;
   if (shipAdrift) {
@@ -616,13 +714,14 @@ function reduceAction(state, action, content) {
         );
       }
       if (state.stage === 'ROOM_SCENE') {
-        const cost = content.config.timeUnits.costs.explore;
-        if (!canAfford(state, cost)) return state;
-        return beginNextInteraction(spendTimeUnits(state, cost), content);
+        return state;
       }
       if (state.stage === 'ROOM_DIALOGUE') {
         if (state.interaction?.kind === 'clue') {
           const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
+          if (state.resolvedKeyEvents.includes(keyEvent.id)) {
+            return { ...state, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Esta pista ya se ha descubierto.' };
+          }
           return {
             ...clueResult(state, keyEvent, content),
             stage: 'ROOM_RESULT',
@@ -631,6 +730,11 @@ function reduceAction(state, action, content) {
           };
         }
         if (state.interaction?.kind === 'bonusClue') {
+          const clue = content.clues.find(entry => entry.id === state.interaction.clueId);
+          if (state.collectedArtifacts.includes(clue.artifactId) || state.revealedClues.includes(clue.id)
+            || (state.clueLevels?.[clue.artifactId] ?? -1) >= 3) {
+            return { ...state, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Esta pista ya se ha descubierto.' };
+          }
           return {
             ...bonusClueResult(state, state.interaction, content),
             stage: 'ROOM_RESULT',
@@ -641,8 +745,10 @@ function reduceAction(state, action, content) {
         return { ...state, stage: 'ROOM_RESULT', resultVisual: state.interaction?.visual, interaction: null };
       }
       if (state.stage === 'ROOM_RESULT') {
-        if (state.interactionQueue.length) return beginNextInteraction(state, content);
-        return finishPlayerLocation(state, content);
+        if (state.collectedArtifacts.length === content.artifacts.length) {
+          return { ...state, stage: 'MISSION_COMPLETE', interaction: null };
+        }
+        return { ...state, stage: 'ROOM_SCENE', lastResult: '', lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
       }
       if (state.stage === 'MISSION_COMPLETE') return createInitialState(content);
       if (state.stage === 'ENDING') return createInitialState(content);
@@ -652,6 +758,32 @@ function reduceAction(state, action, content) {
       return passPlayerTurn(state.stage === 'TRAVEL_ADRIFT'
         ? { ...state, stage: 'GALAXY_MAP', travel: null, lastResult: '', lastRoll: null, resultVisual: null }
         : state, content.config.timeUnits);
+
+    case 'FOCUS_SITE_PLACE':
+      if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
+        || state.site?.locationId !== state.currentLocationId
+        || !state.site?.places.some(place => place.id === action.placeId)) return state;
+      return {
+        ...state,
+        site: {
+          ...state.site,
+          focusPlaceId: action.placeId,
+          servicePlaceId: null,
+          placeStatus: {
+            ...state.site.placeStatus,
+            [action.placeId]: state.site.placeStatus[action.placeId] === 'unknown'
+              ? 'seen' : state.site.placeStatus[action.placeId]
+          }
+        }
+      };
+
+    case 'SELECT_SITE_PLACE':
+      return selectSitePlace(state, content, action.placeId);
+
+    case 'FINISH_SITE':
+      if (state.stage !== 'ROOM_SCENE' || !state.site || state.site.locationId !== state.currentLocationId
+        || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen) return state;
+      return finishPlayerLocation(state, content);
 
     case 'HELP_FRIEND': {
       if (state.stage !== 'ROOM_DIALOGUE' || state.interaction?.kind !== 'friend') return state;
@@ -742,7 +874,7 @@ function reduceAction(state, action, content) {
         interaction: null,
         serviceMenuOpen: false,
         upgradeMenuOpen: false,
-        interactionQueue: []
+        site: null
       };
 
     case 'NAVIGATE_MAP': {
@@ -852,7 +984,7 @@ function reduceAction(state, action, content) {
           resultVisual: null,
           resultSecondaryVisual: null,
           lastRoll: null,
-          interactionQueue: [],
+          site: null,
           interaction: {
             kind: 'travel',
             eventId: event.id,

@@ -115,7 +115,9 @@ function completeCurrentPlanet(state) {
     while (state.activePlayerId === playerSeat && safety < 20) {
       safety += 1;
       state = { ...state, health: state.maxHealth };
-      if (state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_DIALOGUE' || state.stage === 'ROOM_RESULT') {
+      if (state.stage === 'ROOM_SCENE') {
+        state = reduce(state, { type: 'FINISH_SITE' }, content);
+      } else if (state.stage === 'ROOM_DIALOGUE' || state.stage === 'ROOM_RESULT') {
         state = reduce(state, { type: 'CONTINUE' }, content);
       } else if (state.stage === 'ROOM_RIDDLE') {
         const puzzle = content.puzzles.find(entry => entry.id === state.interaction.puzzleId);
@@ -361,7 +363,7 @@ test('a player can keep exploring the current planet after fuel is exhausted', (
   state = selectMapTarget(state);
   state = selectMapTarget(state);
   assert.equal(state.fuel, 0);
-  state = reduce({ ...state, stage: 'ROOM_RESULT', interactionQueue: [] }, { type: 'CONTINUE' }, content);
+  state = reduce(state, { type: 'FINISH_SITE' }, content);
   assert.equal(state.stage, 'LOCATION_MAP');
   state = selectMapTarget({ ...state, timeUnits: 1000 });
   assert.equal(state.stage, 'ROOM_SCENE');
