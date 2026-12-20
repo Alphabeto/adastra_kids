@@ -1,9 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
-import { generateSiteMap } from '../server/game/site-map.js';
+import { generateSiteMap, nextFocus } from '../server/game/site-map.js';
 
 const placesCatalog = loadContent().places;
+
+test('directional focus scores forward places and wraps past scenery', () => {
+  const places = [
+    { id: 'origin', x: 0.5, y: 0.5 },
+    { id: 'diagonal', x: 0.6, y: 0.8 },
+    { id: 'straight', x: 0.75, y: 0.5 },
+    { id: 'scenery', x: 0.55, y: 0.5, types: ['scenery'] },
+    { id: 'behind', x: 0.1, y: 0.55 },
+    { id: 'near-behind', x: 0.3, y: 0.5 },
+    { id: 'threshold', x: 0.52, y: 0.5, selectable: false }
+  ];
+  const before = structuredClone(places);
+  assert.equal(nextFocus(places, 'origin', 'right'), 'straight');
+  assert.equal(nextFocus(places, 'straight', 'right'), 'behind');
+  assert.equal(nextFocus(places, 'origin', 'up'), 'diagonal');
+  assert.deepEqual(places, before);
+  assert.equal(nextFocus([{ id: 'only', x: 0, y: 0 }, { id: 'decoration', x: 1, y: 0, selectable: false }], 'only', 'right'), 'only');
+  assert.equal(nextFocus([
+    { id: 'center', x: 0, y: 0 },
+    { id: 'threshold', x: 0.02, y: 0 },
+    { id: 'beyond', x: 0.021, y: 0 }
+  ], 'center', 'right'), 'beyond');
+  assert.equal(nextFocus(places, 'origin', 'invalid'), 'origin');
+});
 
 test('site maps are deterministic, do not mutate the catalogue, and depend on location', () => {
   const catalog = structuredClone(placesCatalog);

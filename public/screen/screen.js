@@ -43,12 +43,85 @@ function updateLocationScreen(view) {
   const locationScreen = document.querySelector('#locationScreen');
   document.body.classList.toggle('location-active', visible);
   locationScreen.classList.toggle('in-encounter', visible && Boolean(view.encounter));
+  locationScreen.classList.toggle('has-site-map', visible && Boolean(view.site));
   locationScreen.hidden = !visible;
   if (!visible) return;
 
   renderContentImage(document.querySelector('#locationImage'), view.location.visual);
   document.querySelector('#locationName').textContent = view.location.name;
   document.querySelector('#locationPlanet').textContent = view.location.planet;
+  const map = document.querySelector('#siteMap');
+  map.hidden = !view.site;
+  if (view.site) {
+    for (const type of ['city', 'orbit', 'forest', 'sea']) {
+      map.classList.toggle(`site-map-${type}`, view.site.type.toLowerCase() === type);
+    }
+    document.querySelector('#siteMapLocation').textContent = `${view.location.name} · ${view.location.planet}`;
+    const focused = view.site.places.find(place => place.id === view.site.focus);
+    document.querySelector('#sitePlaceName').textContent = focused?.name || 'Elige un lugar';
+    document.querySelector('#sitePlaceHint').textContent = view.site.hint;
+    document.querySelector('#sitePlaceCost').textContent = `${view.site.cost} TU`;
+    const places = document.querySelector('#sitePlaces');
+    const paths = document.querySelector('#sitePaths');
+    const nearby = document.querySelector('#siteNearbyPlayers');
+    places.replaceChildren();
+    paths.replaceChildren();
+    nearby.replaceChildren();
+    for (let index = 1; index < view.site.places.length; index += 1) {
+      const previous = view.site.places[index - 1];
+      const place = view.site.places[index];
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', previous.x * 100);
+      line.setAttribute('y1', previous.y * 100);
+      line.setAttribute('x2', place.x * 100);
+      line.setAttribute('y2', place.y * 100);
+      paths.append(line);
+    }
+    for (const place of view.site.places) {
+      const marker = document.createElement('div');
+      marker.className = 'site-place';
+      marker.classList.toggle('focused', place.id === view.site.focus);
+      marker.classList.toggle('visited', place.status === 'done');
+      marker.classList.toggle('scenery', !place.selectable);
+      marker.classList.toggle('artifact', place.discovery === 'artifact');
+      marker.classList.toggle('clue', place.discovery === 'clue');
+      marker.style.left = `${place.x * 100}%`;
+      marker.style.top = `${place.y * 100}%`;
+      const icon = document.createElement('img');
+      icon.src = place.icon;
+      icon.alt = '';
+      marker.append(icon);
+      if (place.discovery) {
+        const symbol = document.createElement('span');
+        symbol.className = 'site-discovery';
+        symbol.textContent = place.discovery === 'artifact' ? '✦' : '◇';
+        symbol.setAttribute('aria-label', place.discovery === 'artifact' ? 'Pieza encontrada' : 'Pista encontrada');
+        marker.append(symbol);
+      }
+      places.append(marker);
+    }
+    const positionMarker = (marker, player) => {
+      const position = view.site.places.find(place => place.id === player.placeId);
+      marker.hidden = !position || !player.image;
+      if (marker.hidden) return;
+      if (marker.getAttribute('src') !== player.image) marker.setAttribute('src', player.image);
+      marker.alt = player.name;
+      marker.style.left = `${position.x * 100}%`;
+      marker.style.top = `${position.y * 100}%`;
+      marker.style.setProperty('--player-color', player.color || '#fff');
+    };
+    positionMarker(document.querySelector('#sitePlayer'), view.site.player);
+    const nearbyCounts = new Map();
+    for (const player of view.site.nearbyPlayers) {
+      const marker = document.createElement('img');
+      marker.className = 'site-player site-nearby-player player-marker';
+      positionMarker(marker, player);
+      const count = nearbyCounts.get(player.placeId) || 0;
+      marker.style.setProperty('--nearby-offset', `${count * 28}px`);
+      nearbyCounts.set(player.placeId, count + 1);
+      nearby.append(marker);
+    }
+  }
 }
 
 function updateEncounterScreen(view) {
@@ -58,6 +131,7 @@ function updateEncounterScreen(view) {
   const isArtifact = encounter?.visual?.celebration === 'artifact';
   panel.hidden = !encounter;
   panel.classList.toggle('artifact-found', isArtifact);
+  panel.classList.toggle('site-notice', Boolean(view.site && view.stage === 'ROOM_SCENE'));
   const nextKey = encounter ? JSON.stringify([view.stage, encounter.title, encounter.text, encounter.visual, encounter.roll?.id]) : null;
   if (nextKey !== encounterKey) {
     encounterKey = nextKey;
@@ -295,6 +369,13 @@ socket.on('screen:view', view => {
 socket.on('debug:view', ({ state, padView }) => {
   document.querySelector('#debugState').textContent = JSON.stringify(state, null, 2);
   document.querySelector('#debugPadView').textContent = JSON.stringify(padView, null, 2);
+  document.querySelector('#debugSite').textContent = JSON.stringify(state.site && {
+    focusPlaceId: state.site.focusPlaceId,
+    currentPlaceId: state.site.currentPlaceId,
+    places: state.site.places.map(place => ({
+      ...place, status: state.site.placeStatus[place.id], occupants: state.site.occupants[place.id] || []
+    }))
+  }, null, 2);
   renderControls(debugControls, padView.controls || [], (controlId, value) => {
     socket.emit('screen:debug:action', {
       type: 'control',

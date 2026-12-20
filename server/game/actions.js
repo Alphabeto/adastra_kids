@@ -42,6 +42,12 @@ export function resolvePadAction(state, content, message) {
   if (!control) return null;
 
   if (control.type === 'dpad') {
+    if (control.siteControls) {
+      if (['up', 'down', 'left', 'right'].includes(value) && !control.disabled?.[value]) return { type: 'NAVIGATE_SITE', direction: value };
+      if (value === 'select' && !control.disabled?.select) return { type: 'SELECT_SITE_PLACE', placeId: state.site.focusPlaceId };
+      if (value === 'zoomOut' && !control.disabled?.zoomOut) return { type: 'LEAVE_LOCATION' };
+      return null;
+    }
     if (value === 'dismissPath' && state.stage === 'GALAXY_MAP' && state.showStarPath) {
       return { type: 'DISMISS_STAR_PATH' };
     }

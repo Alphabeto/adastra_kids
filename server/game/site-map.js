@@ -3,6 +3,59 @@ import { createRng, int, shuffle } from '../../shared/rng.js';
 const EDGE_MARGIN = 0.06;
 const JITTER = 0.15;
 
+export function isSelectablePlace(place) {
+  return place.selectable !== false && place.type !== 'scenery' && !place.types?.includes('scenery');
+}
+
+export function getSitePlaceVisit(state, content, placeId) {
+  const entries = (state.site.occupants[placeId] || []).filter(occupant => {
+    if (occupant.content?.type === 'key') {
+      return !state.resolvedKeyEvents.includes(occupant.content.keyEventId);
+    }
+    if (occupant.content?.type === 'bonusClue') {
+      const clue = content.clues.find(entry => entry.id === occupant.content.clueId);
+      return clue && !state.collectedArtifacts.includes(clue.artifactId)
+        && !state.revealedClues.includes(clue.id) && (state.clueLevels?.[clue.artifactId] ?? -1) < 3;
+    }
+    return true;
+  });
+  const index = entries.findIndex(occupant => occupant.kind !== 'service');
+  const occupant = index < 0 ? entries.find(entry => entry.kind === 'service') : entries[index];
+  const travel = occupant ? content.config.timeUnits.costs.placeTravel : 0;
+  const exploration = !state.site.explorationPaid && occupant?.kind !== 'service'
+    ? content.config.timeUnits.costs.explore : 0;
+  return { entries, index, occupant, cost: travel + exploration };
+}
+
+export function nextFocus(places, current, dir) {
+  const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const direction = directions[dir];
+  const selectable = places.filter(isSelectablePlace);
+  const origin = selectable.find(place => place.id === current);
+  if (!direction || !origin) return current;
+  let best = null;
+  let bestScore = Infinity;
+  let wrap = null;
+  let wrapProjection = 0;
+  for (const place of selectable) {
+    if (place.id === current) continue;
+    const dx = place.x - origin.x;
+    const dy = place.y - origin.y;
+    const projection = dx * direction[0] + dy * direction[1];
+    if (projection > 0.02) {
+      const score = Math.hypot(dx, dy) + 1.5 * Math.abs(dx * direction[1] - dy * direction[0]);
+      if (score < bestScore) {
+        best = place;
+        bestScore = score;
+      }
+    } else if (projection < wrapProjection) {
+      wrap = place;
+      wrapProjection = projection;
+    }
+  }
+  return (best || wrap)?.id ?? current;
+}
+
 function selectWithRoles(candidates, count, roles, nameKey, index = 0, selected = [], names = new Set()) {
   if (selected.length === count) {
     return roles.every(role => selected.some(place => place.types.includes(role))) ? selected : null;

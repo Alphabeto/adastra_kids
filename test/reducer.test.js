@@ -191,11 +191,10 @@ test('leave location returns to its selected planet on the location map', () => 
   state = selectMapTarget(state);
   assert.equal(state.stage, 'ROOM_SCENE');
 
-  const leaveButton = buildPadView(state, content).controls.find(control => control.id === 'leave_location');
-  assert.equal(leaveButton.label, 'Salir al mapa');
+  assert.equal(buildPadView(state, content).controls.some(control => control.id === 'leave_location'), false);
   const leaveAction = resolvePadAction(state, content, {
     type: 'control',
-    payload: { controlId: leaveButton.id, value: true }
+    payload: { controlId: 'mapNavigation', value: 'zoomOut' }
   });
   assert.equal(leaveAction.type, 'LEAVE_LOCATION');
   const selectedPlanetId = state.currentPlanetId;

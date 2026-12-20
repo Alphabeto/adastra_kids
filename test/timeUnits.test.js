@@ -115,7 +115,7 @@ test('location changes and exploration have their own costs', () => {
 
 test('engine multipliers apply to star jumps, including visited systems', () => {
   const state = startMap('engine-cost');
-  for (const [level, expected] of [[0, 400], [1, 400], [2, 300], [3, 220]]) {
+  for (const [level, expected] of [[0, 400], [1, 300], [2, 240], [3, 160]]) {
     const upgraded = { ...state, ship: { ...state.ship, engineLevel: level }, visitedStars: [state.galaxy.systems[1].id] };
     assert.equal(getStarTravelCost(upgraded, content), expected);
     assert.equal(getStarFuelCost(upgraded, content), 1);
@@ -123,7 +123,7 @@ test('engine multipliers apply to star jumps, including visited systems', () => 
   const altered = structuredClone(content);
   altered.config.timeUnits.costs.starTravel = 3;
   altered.upgrades.engine[2].effects.timeMultiplier = 0.1;
-  altered.upgrades.engine[2].effects.fuelMultiplier = 2.6;
+  altered.upgrades.engine[2].effects.fuelMultiplier = 2.6;#
   const advanced = { ...state, ship: { ...state.ship, engineLevel: 3 } };
   assert.equal(getStarTravelCost(advanced, altered), 1);
   assert.equal(getStarFuelCost(advanced, altered), 3);

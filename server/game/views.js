@@ -1,4 +1,5 @@
 import { getPlanetLocations } from './locations.js';
+import { getSitePlaceVisit, isSelectablePlace } from './site-map.js';
 import { getExplorationProgress } from './exploration.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost } from './timeUnits.js';
 import { getClueDestination } from './encounters.js';
@@ -201,6 +202,20 @@ export function buildPadView(state, content) {
         { id: 'surprise', label: 'Sorpréndeme' }
       ]
     }];
+  } else if (state.stage === 'ROOM_SCENE' && state.site?.locationId === state.currentLocationId) {
+    const focused = state.site.places.find(place => place.id === state.site.focusPlaceId);
+    controls = [{
+      type: 'dpad', id: 'mapNavigation', siteControls: true,
+      disabled: { select: !focused || !isSelectablePlace(focused) }
+    }];
+    const services = getShipServices(state, content);
+    if (services.length) {
+      controls.push({ ...controlButton('open_services', 'Reparar y repostar', 'secondary'), icon: 'tools' });
+      controls.push({ ...controlButton('open_upgrades', 'Mejorar nave', 'secondary'), icon: 'gear' });
+    }
+    controls.push(controlButton('pass_turn', 'Pasar turno', 'secondary'));
+    const cost = focused ? getSitePlaceVisit(state, content, focused.id).cost : 0;
+    prompt = `Visitar: ${cost} TU y 0 de combustible.`;
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton(
       'continue',
@@ -384,6 +399,46 @@ function buildClueJournal(state, content) {
   });
 }
 
+function buildSiteView(state, content, planet, location, activeCharacter) {
+  const site = state.site;
+  const focused = site.places.find(place => place.id === site.focusPlaceId);
+  const discovery = site.discoveries?.[focused?.id];
+  const hint = discovery === 'artifact' ? 'Aquí encontraste una pieza.'
+    : discovery === 'clue' ? 'Aquí encontraste una pista.'
+      : site.placeStatus[focused?.id] === 'done' ? 'Ya has visitado este lugar.'
+        : 'Selecciona para explorar este lugar.';
+  return {
+    focus: site.focusPlaceId,
+    type: location?.type || 'default',
+    hint,
+    cost: focused ? getSitePlaceVisit(state, content, focused.id).cost : 0,
+    player: {
+      id: state.activePlayerId,
+      placeId: site.focusPlaceId,
+      image: activeCharacter?.image || null,
+      color: activeCharacter?.color || null,
+      name: activeCharacter?.name || 'Jugador'
+    },
+    nearbyPlayers: state.characters.flatMap(player => {
+      if (player.id === state.activePlayerId) return [];
+      const live = player.gameState;
+      const placeId = live?.site?.focusPlaceId;
+      const character = content.characters.find(entry => entry.id === player.characterId);
+      if (!character || live?.position?.planetId !== planet?.id || live.position.locationId !== site.locationId
+        || live.site?.locationId !== site.locationId || !site.places.some(place => place.id === placeId)) return [];
+      return [{ id: player.id, placeId, image: character.image, color: character.color, name: character.name }];
+    }),
+    places: site.places.map(place => ({
+      id: place.id, x: place.x, y: place.y, icon: place.icon,
+      status: site.placeStatus[place.id], selectable: isSelectablePlace(place),
+      discovery: site.discoveries?.[place.id] || null,
+      ...(place.id === site.focusPlaceId ? {
+        name: place.name?.replaceAll('{planet}', planet?.name || '').replaceAll('{location}', location?.name || '')
+      } : {})
+    }))
+  };
+}
+
 export function buildScreenView(state, content, padConnected = false) {
   const mission = content.missions.find(entry => entry.id === state.selectedMissionId);
   const mapStages = ['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'];
@@ -563,6 +618,10 @@ export function buildScreenView(state, content, padConnected = false) {
             locationType: selectedLocationRecord?.type
           }
         }
+      : null,
+    site: state.stage === 'ROOM_SCENE' && state.site?.locationId === state.currentLocationId
+      && !state.serviceMenuOpen && !state.upgradeMenuOpen
+      ? buildSiteView(state, content, planet, selectedLocation, activeCharacter)
       : null,
     seed: state.galaxy ? state.seed : '',
     padConnected,

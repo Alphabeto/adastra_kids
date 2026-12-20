@@ -46,5 +46,29 @@
       "answer": "Un agujero negro",
       "hint": "Es un objeto astronómico extremadamente denso."
     }
+  },
+  {
+    "id": "luz",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Cuál de estas cosas viaja más rápido?",
+      "choices": ["La luz", "El sonido", "Un cohete"],
+      "answer": "La luz",
+      "hint": "Es la velocidad máxima en el universo."
+    }
+  },
+  {
+    "id": "galaxia",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Cuál es la galaxia más próxima a la Vía Láctea?",
+      "choices": ["Aldebaran", "Andrómeda", "Betelgeuse"],
+      "answer": "Andrómeda",
+      "hint": "Es la galaxia más cercana a la Vía Láctea."
+    }
   }
 ]

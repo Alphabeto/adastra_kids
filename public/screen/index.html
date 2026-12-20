@@ -46,6 +46,24 @@
       <div id="travelWarning" class="travel-warning" role="alert" hidden></div>
       <section id="locationScreen" class="location-screen" aria-labelledby="locationName" hidden>
         <img id="locationImage" class="location-image" alt="">
+        <section id="siteMap" class="site-map" aria-label="Mapa de lugares" hidden>
+          <div class="site-map-heading"><span>MAPA DE LA UBICACIÓN</span><strong id="siteMapLocation"></strong></div>
+          <div class="site-map-layout">
+            <div class="site-board">
+              <svg id="sitePaths" class="site-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div id="sitePlaces" class="site-layer"></div>
+              <div id="siteNearbyPlayers" class="site-layer"></div>
+              <img id="sitePlayer" class="site-player player-marker" alt="">
+            </div>
+            <aside class="site-detail" aria-live="polite">
+              <p class="site-detail-kicker">LUGAR SELECCIONADO</p>
+              <h3 id="sitePlaceName"></h3>
+              <p id="sitePlaceHint"></p>
+              <p class="site-cost"><span>Coste de visita</span><strong id="sitePlaceCost"></strong></p>
+              <div class="site-legend"><span>● Visitado</span><span>✦ Pieza</span><span>◇ Pista</span></div>
+            </aside>
+          </div>
+        </section>
         <div class="location-copy">
           <p class="location-kicker">PUNTO DE EXPLORACIÓN</p>
           <h2 id="locationName"></h2>
@@ -91,6 +109,8 @@
         <section>
           <h2>Estado</h2>
           <pre id="debugState"></pre>
+          <h2>Lugares y ocupantes</h2>
+          <pre id="debugSite"></pre>
         </section>
         <section>
           <h2>Vista del mando</h2>

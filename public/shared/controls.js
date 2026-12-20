@@ -15,10 +15,17 @@ function renderControl(control, submit) {
       ['left', 'select', 'right'],
       [null, 'down', null]
     ];
-    const labels = { up: '↑', down: '↓', left: '←', right: '→', select: 'o' };
+    const labels = { up: 'Arriba', down: 'Abajo', left: 'Izquierda', right: 'Derecha', select: 'Seleccionar' };
     const icons = {
+      up: '<path d="M12 20V4m-6 6 6-6 6 6"/>',
+      down: '<path d="M12 4v16m-6-6 6 6 6-6"/>',
+      left: '<path d="M20 12H4m6-6-6 6 6 6"/>',
+      right: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+      select: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/>',
       home: '<path d="M3 11.5 12 4l9 7.5M5.5 10v9h13v-9M10 19v-5h4v5"/>',
-      path: '<circle cx="4.5" cy="17.5" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19.5" cy="15.5" r="2"/><path d="m5.6 15.8 5.3-8.1m2.4-.1 5 6.3"/>'
+      path: '<circle cx="4.5" cy="17.5" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19.5" cy="15.5" r="2"/><path d="m5.6 15.8 5.3-8.1m2.4-.1 5 6.3"/>',
+      zoomOut: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 4.5 4.5M7.5 10.5h6"/>',
+      zoomIn: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 4.5 4.5M7.5 10.5h6m-3-3v6"/>'
     };
     for (const row of buttons) {
       for (const value of row) {
@@ -28,21 +35,8 @@ function renderControl(control, submit) {
           wrapper.append(spacer);
           continue;
         }
-        const button = makeButton(labels[value] || '');
-        if (icons[value]) {
-          const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          icon.setAttribute('viewBox', '0 0 24 24');
-          icon.setAttribute('width', '30');
-          icon.setAttribute('height', '30');
-          icon.setAttribute('aria-hidden', 'true');
-          icon.setAttribute('fill', 'none');
-          icon.setAttribute('stroke', 'currentColor');
-          icon.setAttribute('stroke-width', '1.6');
-          icon.setAttribute('stroke-linecap', 'round');
-          icon.setAttribute('stroke-linejoin', 'round');
-          icon.innerHTML = icons[value];
-          button.append(icon);
-        }
+        const button = makeButton('');
+        button.append(makeNavigationIcon(icons[value]));
         button.classList.add(`nav-${value}`);
         button.disabled = Boolean(control.disabled?.[value]);
         button.setAttribute('aria-label', value === 'home' ? 'Seleccionar estrella de origen'
@@ -54,11 +48,13 @@ function renderControl(control, submit) {
     }
     const levelControls = document.createElement('div');
     levelControls.className = 'nav-level-controls';
-    for (const [value, label, ariaLabel] of [
-      ['zoomOut', '-', 'Alejar nivel'],
-      ['zoomIn', '+', 'Acercar nivel']
-    ]) {
-      const button = makeButton(label);
+    const levels = [
+      ['zoomOut', control.siteControls ? 'Salir al mapa' : 'Alejar nivel'],
+      ...(!control.siteControls ? [['zoomIn', 'Acercar nivel']] : [])
+    ];
+    for (const [value, ariaLabel] of levels) {
+      const button = makeButton('');
+      button.append(makeNavigationIcon(icons[value]));
       button.classList.add(`nav-${value}`);
       button.disabled = Boolean(control.disabled?.[value]);
       button.setAttribute('aria-label', ariaLabel);
@@ -131,6 +127,21 @@ function makeButton(label) {
   button.type = 'button';
   button.textContent = label;
   return button;
+}
+
+function makeNavigationIcon(contents) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('width', '30');
+  icon.setAttribute('height', '30');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.setAttribute('fill', 'none');
+  icon.setAttribute('stroke', 'currentColor');
+  icon.setAttribute('stroke-width', '1.6');
+  icon.setAttribute('stroke-linecap', 'round');
+  icon.setAttribute('stroke-linejoin', 'round');
+  icon.innerHTML = contents;
+  return icon;
 }
 
 const buttonIcons = {

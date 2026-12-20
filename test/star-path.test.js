@@ -247,11 +247,39 @@ test('pad renders accessible galaxy icons only at the galaxy level', () => {
     assert.equal(buttons[2].attributes['aria-label'], 'Mostrar recorrido');
     assert.equal(buttons[2].attributes['aria-pressed'], 'true');
     assert.equal(buttons[0].children[0].tag, 'svg');
+    for (const [index, label, value] of [
+      [1, 'Arriba', 'up'], [3, 'Izquierda', 'left'], [4, 'Seleccionar', 'select'],
+      [5, 'Derecha', 'right'], [7, 'Abajo', 'down']
+    ]) {
+      assert.equal(buttons[index].attributes['aria-label'], label);
+      assert.equal(buttons[index].children[0].tag, 'svg');
+      assert.equal(buttons[index].children[0].attributes['aria-hidden'], 'true');
+      buttons[index].click();
+      assert.deepEqual(submitted, { id: 'mapNavigation', value });
+    }
+    assert.equal((buttons[4].children[0].innerHTML.match(/<circle/g) || []).length, 3);
     buttons[2].click();
     assert.deepEqual(submitted, { id: 'mapNavigation', value: 'path' });
-    renderControls(container, [{ type: 'dpad', id: 'mapNavigation', galaxyControls: false }], () => {});
+    renderControls(container, [{ type: 'dpad', id: 'mapNavigation', galaxyControls: false, disabled: { zoomOut: true } }],
+      (id, value) => { submitted = { id, value }; });
     assert.equal(container.children[0].children[0].tag, 'span');
     assert.equal(container.children[0].children[2].tag, 'span');
+    const levels = container.children[0].children[9].children;
+    assert.equal(levels.length, 2);
+    assert.deepEqual(levels.map(button => button.attributes['aria-label']), ['Alejar nivel', 'Acercar nivel']);
+    assert.ok(levels.every(button => button.children[0].tag === 'svg'));
+    assert.notEqual(levels[0].children[0].innerHTML, levels[1].children[0].innerHTML);
+    assert.equal(levels[0].disabled, true);
+    levels[1].click();
+    assert.deepEqual(submitted, { id: 'mapNavigation', value: 'zoomIn' });
+    renderControls(container, [{ type: 'dpad', id: 'mapNavigation', siteControls: true }],
+      (id, value) => { submitted = { id, value }; });
+    const siteLevels = container.children[0].children[9].children;
+    assert.equal(siteLevels.length, 1);
+    assert.equal(siteLevels[0].children[0].tag, 'svg');
+    assert.equal(siteLevels[0].attributes['aria-label'], 'Salir al mapa');
+    siteLevels[0].click();
+    assert.deepEqual(submitted, { id: 'mapNavigation', value: 'zoomOut' });
   } finally {
     globalThis.document = previousDocument;
   }

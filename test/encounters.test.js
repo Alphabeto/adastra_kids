@@ -550,7 +550,7 @@ test('each new location visit draws two different weighted random encounters', (
   const firstEvent = randomEvents[0];
   assert.ok(content.events.some(event => event.id === firstEvent.eventId));
 
-  state = control(state, 'leave_location');
+  state = control(state, 'mapNavigation', 'zoomOut');
   state = reduce(state, { type: 'SELECT_MAP_TARGET' }, content);
   assert.equal(state.encounterCounter, 2);
   assert.ok(Object.values(state.site.occupants).flat()

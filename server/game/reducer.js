@@ -3,7 +3,7 @@ import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
 import { assignKeyEvents, createVisitOccupants, getClueDestination, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
-import { generateSiteMap } from './site-map.js';
+import { generateSiteMap, getSitePlaceVisit, isSelectablePlace, nextFocus } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
 import { createRng, int } from '../../shared/rng.js';
@@ -440,41 +440,28 @@ function finishSiteInteraction(state) {
 function selectSitePlace(state, content, placeId) {
   if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
     || state.site?.locationId !== state.currentLocationId
-    || !state.site?.places.some(place => place.id === placeId)) return state;
-  const entries = (state.site.occupants[placeId] || []).filter(occupant => {
-    if (occupant.content?.type === 'key') {
-      return !state.resolvedKeyEvents.includes(occupant.content.keyEventId);
-    }
-    if (occupant.content?.type === 'bonusClue') {
-      const clue = content.clues.find(entry => entry.id === occupant.content.clueId);
-      return clue && !state.collectedArtifacts.includes(clue.artifactId)
-        && !state.revealedClues.includes(clue.id) && (state.clueLevels?.[clue.artifactId] ?? -1) < 3;
-    }
-    return true;
-  });
+    || !state.site?.places.some(place => place.id === placeId && isSelectablePlace(place))) return state;
+  const { entries, index, occupant, cost } = getSitePlaceVisit(state, content, placeId);
   const occupants = { ...state.site.occupants };
   if (entries.length) occupants[placeId] = entries;
   else delete occupants[placeId];
-  const index = entries.findIndex(occupant => occupant.kind !== 'service');
-  const occupant = index < 0 ? entries.find(entry => entry.kind === 'service') : entries[index];
   const site = {
     ...state.site,
     occupants,
     focusPlaceId: placeId,
     placeStatus: { ...state.site.placeStatus, [placeId]: occupant ? 'seen' : 'done' }
   };
-  const travelCost = site.currentPlaceId && site.currentPlaceId !== placeId
-    ? content.config.timeUnits.costs.placeTravel : 0;
-  const exploreCost = !site.explorationPaid && occupant?.kind !== 'service'
-    ? content.config.timeUnits.costs.explore : 0;
-  const cost = travelCost + exploreCost;
   if (!canAfford(state, cost)) {
-    return { ...state, stage: 'ROOM_RESULT', lastResult: 'No tienes suficiente tiempo para visitar este lugar.' };
+    return { ...state, stage: 'ROOM_RESULT', site: { ...state.site, focusPlaceId: placeId }, lastResult: 'No tienes suficiente tiempo para visitar este lugar.' };
   }
+  const discovery = occupant?.content?.type === 'key'
+    ? state.keyEventAssignments.find(entry => entry.id === occupant.content.keyEventId)?.type
+    : occupant?.content?.type === 'bonusClue' ? 'clue' : null;
   const ready = {
     ...spendTimeUnits(state, cost),
     site: {
       ...site,
+      discoveries: discovery ? { ...site.discoveries, [placeId]: discovery } : site.discoveries,
       currentPlaceId: placeId,
       explorationPaid: site.explorationPaid || occupant?.kind !== 'service',
       servicePlaceId: occupant?.kind === 'service' ? placeId : null
@@ -762,7 +749,7 @@ function reduceAction(state, action, content) {
     case 'FOCUS_SITE_PLACE':
       if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
         || state.site?.locationId !== state.currentLocationId
-        || !state.site?.places.some(place => place.id === action.placeId)) return state;
+        || !state.site?.places.some(place => place.id === action.placeId && isSelectablePlace(place))) return state;
       return {
         ...state,
         site: {
@@ -776,6 +763,14 @@ function reduceAction(state, action, content) {
           }
         }
       };
+
+    case 'NAVIGATE_SITE': {
+      if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
+        || state.site?.locationId !== state.currentLocationId || !state.site) return state;
+      const placeId = nextFocus(state.site.places, state.site.focusPlaceId, action.direction);
+      if (placeId === state.site.focusPlaceId) return state;
+      return reduceAction(state, { type: 'FOCUS_SITE_PLACE', placeId }, content);
+    }
 
     case 'SELECT_SITE_PLACE':
       return selectSitePlace(state, content, action.placeId);

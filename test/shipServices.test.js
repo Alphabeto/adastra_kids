@@ -57,7 +57,7 @@ test('repair and upgrade menus are separate and return to the location controls'
   const initial = landed();
   const initialView = buildPadView(initial, content);
   assert.deepEqual(initialView.controls.map(entry => entry.id),
-    ['leave_location', 'continue', 'open_services', 'open_upgrades', 'pass_turn']);
+    ['mapNavigation', 'open_services', 'open_upgrades', 'pass_turn']);
   assert.equal(initialView.controls.find(entry => entry.id === 'open_services').icon, 'tools');
   assert.equal(initialView.controls.find(entry => entry.id === 'open_upgrades').icon, 'gear');
   assert.equal(padAction(initial, 'repair'), null);
