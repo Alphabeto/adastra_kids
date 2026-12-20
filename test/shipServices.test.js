@@ -7,6 +7,7 @@ import { resolvePadAction } from '../server/game/actions.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { loadSave, writeSave, SAVE_SCHEMA_VERSION } from '../server/game/save.js';
 import { getTravelCost } from '../server/game/timeUnits.js';
+import { getOrbitalHospitalLocations } from '../server/game/site-map.js';
 import { contentImageSources } from '../public/shared/content-images.js';
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,7 +15,7 @@ import path from 'node:path';
 
 const content = loadContent();
 
-function landed(type = 'Orbit') {
+function landed(type = 'Orbit', withHospital = false) {
   let state = createInitialState(content, 'service-test');
   for (const action of [
     { type: 'START_GAME' },
@@ -24,9 +25,10 @@ function landed(type = 'Orbit') {
     { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);
-  const matches = location => type === null
+  const matches = location => (type === null
     ? !content.config.services.locationTypes.includes(location.type)
-    : location.type === type;
+    : location.type === type) && (!withHospital || location.type === 'city'
+      || (location.type === 'Orbit' && getOrbitalHospitalLocations(state.seed, state.galaxy).has(location.id)));
   const planet = state.galaxy.planets.find(entry => entry.systemId === state.position.systemId
     && entry.locations.some(matches));
   const location = planet.locations.find(matches);
@@ -287,6 +289,132 @@ test('service configuration validates types, required fields and prices', () => 
     const invalid = structuredClone(content);
     change(invalid.config.services);
     assert.throws(() => validateContent(invalid), /config\.json\.services/);
+  }
+});
+
+function atHospital(type = 'city') {
+  const initial = landed(type, true);
+  const place = initial.site.places.find(entry => entry.types.includes('hospital'));
+  const focused = reduce({ ...initial, health: 20 }, { type: 'FOCUS_SITE_PLACE', placeId: place.id }, content);
+  const selected = reduce(focused, padAction(focused, 'mapNavigation', 'select'), content);
+  assert.equal(selected.healthMenuOpen, true);
+  assert.equal(selected.timeUnits, initial.timeUnits - content.config.timeUnits.costs.placeTravel);
+  assert.equal(selected.site.explorationPaid, initial.site.explorationPaid);
+  return selected;
+}
+
+test('hospitals offer configured fixed-price treatments on the pad and show results on screen', () => {
+  const initial = atHospital();
+  const image = state => contentImageSources(buildScreenView(state, content).location.visual).primary;
+  assert.equal(image(initial), '/img/locations/hospital.png');
+  const options = buildPadView(initial, content).controls.find(entry => entry.id === 'health_service').options;
+  assert.deepEqual(options.map(({ id, detail }) => [id, detail]), [
+    ['basic', '10 créditos · 20 TU'], ['advanced', '20 créditos · 20 TU'], ['rest', '1 crédito · 200 TU']
+  ]);
+  assert.equal(buildScreenView(initial, content).site, null);
+  for (const [id, health, credits, time] of [['basic', 40, 40, 430], ['advanced', 50, 30, 430], ['rest', 60, 49, 250]]) {
+    const result = reduce(initial, padAction(initial, 'health_service', id), content);
+    assert.equal(result.health, health);
+    assert.equal(result.ship.credits, credits);
+    assert.equal(result.timeUnits, time);
+    assert.equal(image(result), '/img/locations/hospital.png');
+    assert.deepEqual(result.site.occupants, initial.site.occupants);
+    assert.match(buildScreenView(result, content).encounter.text, /puntos de salud/);
+    assert.equal(buildScreenView(result, content).encounter.title, 'Servicios de salud');
+  }
+  const nearlyFull = { ...initial, health: 99 };
+  const result = reduce(nearlyFull, padAction(nearlyFull, 'health_service', 'advanced'), content);
+  assert.equal(result.health, 100);
+  assert.equal(result.ship.credits, 30);
+  assert.match(buildScreenView(result, content).encounter.text, /recuperas 1 punto/);
+  const closed = reduce(result, padAction(result, 'close_health'), content);
+  assert.ok(buildScreenView(closed, content).site);
+  assert.notEqual(image(closed), '/img/locations/hospital.png');
+  assert.ok(padAction(closed, 'open_health'));
+  const reopened = reduce(closed, padAction(closed, 'open_health'), content);
+  assert.equal(reopened.healthMenuOpen, true);
+  assert.equal(image(reopened), '/img/locations/hospital.png');
+});
+
+test('orbital hospitals provide the same treatments and shared service places expose both menus', () => {
+  const orbital = atHospital('Orbit');
+  assert.equal(reduce(orbital, padAction(orbital, 'health_service', 'basic'), content).health, 40);
+
+  const initial = landed('city');
+  const placeId = initial.site.servicePlaceId;
+  const shared = {
+    ...initial,
+    site: {
+      ...initial.site,
+      places: initial.site.places.map(place => place.id === placeId ? { ...place, types: [...place.types, 'hospital'] } : place),
+      occupants: { ...initial.site.occupants, [placeId]: [...initial.site.occupants[placeId], { kind: 'hospital', content: null }] }
+    }
+  };
+  const entered = reduce(shared, { type: 'SELECT_SITE_PLACE', placeId }, content);
+  const closed = reduce(entered, { type: 'CLOSE_SERVICES' }, content);
+  assert.ok(padAction(closed, 'open_health'));
+  assert.ok(padAction(closed, 'open_services'));
+});
+
+test('health treatments reject unavailable resources, invalid locations, and forged controls', () => {
+  const initial = atHospital();
+  for (const state of [
+    { ...initial, health: initial.maxHealth },
+    { ...initial, ship: { ...initial.ship, credits: 9 } },
+    { ...initial, timeUnits: 19 },
+    { ...initial, inventoryOpen: true },
+    { ...initial, stage: 'LOCATION_MAP' },
+    { ...initial, site: { ...initial.site, healthPlaceId: 'forged' } },
+    { ...initial, currentLocationId: -1 }
+  ]) {
+    assert.equal(padAction(state, 'health_service', 'basic'), null);
+    assert.equal(reduce(state, { type: 'HEALTH_SERVICE', serviceId: 'basic' }, content), state);
+  }
+  assert.equal(padAction(initial, 'health_service', 'unknown'), null);
+  assert.equal(reduce(initial, { type: 'HEALTH_SERVICE', serviceId: 'unknown' }, content), initial);
+  assert.equal(reduce(initial, { type: 'NAVIGATE_SITE', direction: 'left' }, content), initial);
+  assert.equal(reduce(initial, { type: 'LEAVE_LOCATION' }, content).healthMenuOpen, false);
+});
+
+test('health treatment settings validate and persist independently across saves and turns', () => {
+  const custom = structuredClone(content);
+  custom.config.healthServices[0] = { id: 'basic', name: 'Cura', amount: 7, credits: 3, timeUnits: 15 };
+  validateContent(custom);
+  const state = atHospital();
+  const action = resolvePadAction(state, custom, { type: 'control', payload: { controlId: 'health_service', value: 'basic' } });
+  const result = reduce(state, action, custom);
+  assert.equal(result.health, 27);
+  assert.equal(result.ship.credits, 47);
+  assert.equal(result.timeUnits, 435);
+  for (const change of [
+    rules => { rules.pop(); },
+    rules => { rules[0].amount = 0; },
+    rules => { rules[1].id = rules[0].id; },
+    rules => { rules[0].timeUnits = 1001; }
+  ]) {
+    const invalid = structuredClone(content);
+    change(invalid.config.healthServices);
+    assert.throws(() => validateContent(invalid), /healthServices/);
+  }
+  const directory = mkdtempSync(path.join(tmpdir(), 'adastra-health-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    writeSave(file, result);
+    let restored = loadSave(file, createInitialState, custom);
+    assert.equal(restored.healthMenuOpen, true);
+    assert.equal(restored.health, 27);
+    restored = reduce(restored, { type: 'PASS_TURN' }, custom);
+    assert.equal(restored.healthMenuOpen, false);
+    for (let turn = 0; turn < 2; turn += 1) restored = reduce(restored, { type: 'PASS_TURN' }, custom);
+    assert.equal(restored.healthMenuOpen, true);
+    assert.equal(restored.health, 27);
+    assert.equal(restored.ship.credits, 47);
+    const legacyPlayer = { ...restored.characters[1], gameState: { ...restored.characters[1].gameState } };
+    delete legacyPlayer.gameState.healthMenuOpen;
+    assert.equal(activatePlayer({ ...restored, characters: [restored.characters[0], legacyPlayer] }, legacyPlayer.id).healthMenuOpen, false);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(directory);
   }
 });
 

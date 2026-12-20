@@ -4,7 +4,7 @@ import { getInformantClue } from './encounters.js';
 import { getExplorationProgress } from './exploration.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost } from './timeUnits.js';
 import { getClueDestination } from './encounters.js';
-import { getShipServices } from './services.js';
+import { getHealthServices, getShipServices } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade, UPGRADE_TRACKS } from './upgrades.js';
 
 function controlButton(id, label, style = 'primary') {
@@ -105,6 +105,30 @@ export function buildPadView(state, content) {
           }).filter(Boolean)
         },
         controlButton('pass_turn', 'Pasar turno', 'secondary')
+      ],
+      resources: getPlayerResources(state, content)
+    };
+  }
+
+  if (state.healthMenuOpen && state.stage === 'ROOM_SCENE') {
+    const services = getHealthServices(state, content);
+    return {
+      turn: padCharacter?.name || 'Equipo',
+      prompt: 'Elige un tratamiento para recuperar salud.',
+      character: padCharacter,
+      controls: [
+        {
+          type: 'choice',
+          id: 'health_service',
+          options: services.map(service => ({
+            id: service.id,
+            label: service.name,
+            description: `Recupera hasta ${service.amount} puntos de salud.`,
+            detail: `${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} · ${service.timeUnits} TU`,
+            disabled: service.disabled
+          }))
+        },
+        controlButton('close_health', 'Atrás', 'secondary')
       ],
       resources: getPlayerResources(state, content)
     };
@@ -213,6 +237,9 @@ export function buildPadView(state, content) {
     if (services.length) {
       controls.push({ ...controlButton('open_services', 'Reparar y repostar', 'secondary'), icon: 'tools' });
       controls.push({ ...controlButton('open_upgrades', 'Mejorar nave', 'secondary'), icon: 'gear' });
+    }
+    if (getHealthServices(state, content).length) {
+      controls.push(controlButton('open_health', 'Recuperar salud', 'secondary'));
     }
     controls.push(controlButton('pass_turn', 'Pasar turno', 'secondary'));
     const cost = focused ? getSitePlaceVisit(state, content, focused.id).cost : 0;
@@ -620,7 +647,7 @@ export function buildScreenView(state, content, padConnected = false) {
       ? state.stage === 'MISSION_COMPLETE'
         ? { title: mission?.name || 'Misión completada', text: mission?.finale || '¡Habéis completado la misión!', roll: null }
         : state.stage === 'ROOM_SCENE' && state.lastResult
-          ? { title: state.lastResult.startsWith('+') ? 'Exploración' : 'Servicios de la nave', text: state.lastResult, roll: null }
+          ? { title: state.lastResult.startsWith('+') ? 'Exploración' : state.healthMenuOpen ? 'Servicios de salud' : 'Servicios de la nave', text: state.lastResult, roll: null }
         : state.stage === 'ROOM_RESULT'
           ? {
               title: state.resultVisual?.celebration === 'artifact'
@@ -655,17 +682,19 @@ export function buildScreenView(state, content, padConnected = false) {
           visual: {
             category: 'location',
             id: selectedLocation?.id,
-            image: state.stage === 'ROOM_SCENE'
-              && (state.serviceMenuOpen || (state.upgradeMenuOpen && !state.upgradePurchasedInMenu))
-              ? '/img/locations/hangar.jpeg'
-              : selectedLocationRecord?.image,
+            image: state.stage === 'ROOM_SCENE' && state.healthMenuOpen
+              ? '/img/locations/hospital.png'
+              : state.stage === 'ROOM_SCENE'
+                && (state.serviceMenuOpen || (state.upgradeMenuOpen && !state.upgradePurchasedInMenu))
+                ? '/img/locations/hangar.jpeg'
+                : selectedLocationRecord?.image,
             locationType: selectedLocationRecord?.type
           }
         }
       : null,
     site: ['ROOM_SCENE', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)
       && state.site?.locationId === state.currentLocationId
-      && !state.serviceMenuOpen && !state.upgradeMenuOpen
+      && !state.serviceMenuOpen && !state.healthMenuOpen && !state.upgradeMenuOpen
       ? buildSiteView(state, content, planet, selectedLocation, activeCharacter)
       : null,
     seed: state.galaxy ? state.seed : '',

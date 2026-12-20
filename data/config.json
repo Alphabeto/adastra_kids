@@ -7,6 +7,11 @@
     "emergencyRepair": { "amount": 10, "timeUnits": 200 }
   },
   "player": { "health": 100, "maxHealth": 100 },
+  "healthServices": [
+    { "id": "basic", "name": "Tratamiento básico", "amount": 20, "credits": 10, "timeUnits": 20 },
+    { "id": "advanced", "name": "Tratamiento avanzado", "amount": 30, "credits": 20, "timeUnits": 20 },
+    { "id": "rest", "name": "Recuperación prolongada", "amount": 40, "credits": 1, "timeUnits": 200 }
+  ],
   "scoring": {
     "artifactCredits": 50,
     "firstPlanet": 5,

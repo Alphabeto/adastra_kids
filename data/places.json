@@ -1,6 +1,6 @@
 {
   "Orbit": {
-    "count": [3, 4],
+    "count": [3, 5],
     "places": [
       { "id": "spaceport", "name": "Puerto Orbital de {planet}", "icon": "/img/places/service.svg", "types": ["service"] },
       { "id": "observation-deck", "name": "Observatorio de Neutrinos de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
@@ -9,11 +9,12 @@
       { "id": "fusion-dock", "name": "Dársena de Fusión Andrómeda", "icon": "/img/places/service.svg", "types": ["service"] },
       { "id": "signal-lounge", "name": "Cantina de la Última Señal", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "derelict-array", "name": "Antena Perdida del Vacío", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
-      { "id": "debris-field", "name": "Cinturón de Chatarra Cósmica", "icon": "/img/places/encounter.svg", "types": ["encounter"] }
+      { "id": "debris-field", "name": "Cinturón de Chatarra Cósmica", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
+      { "id": "orbital-clinic", "name": "Clínica Orbital de {planet}", "icon": "/img/places/hospital.svg", "types": ["hospital"] }
     ]
   },
   "city": {
-    "count": [3, 4],
+    "count": [3, 5],
     "places": [
       { "id": "workshop", "name": "Taller de Motores Cuánticos de {location}", "icon": "/img/places/service.svg", "types": ["service"] },
       { "id": "cantina", "name": "Cantina del Neón Azul", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent } from '../server/game/content.js';
-import { generateSiteMap, nextFocus } from '../server/game/site-map.js';
+import { generateSiteMap, getOrbitalHospitalLocations, nextFocus } from '../server/game/site-map.js';
+import { generateGalaxy } from '../server/game/galaxy.js';
 
 const placesCatalog = loadContent().places;
 
@@ -64,7 +65,7 @@ test('catalogued hidden places remain hidden without replacing required visible 
 });
 
 test('site maps stay within margins and maintain spacing across densities', () => {
-  for (let count = 1; count <= 8; count += 1) {
+  for (let count = 1; count <= 7; count += 1) {
     const catalog = structuredClone(placesCatalog);
     catalog.forest.count = [count, count];
     for (let seed = 0; seed < 100; seed += 1) {
@@ -100,9 +101,10 @@ test('site maps respect counts, avoid duplicate names, and include available ser
 
 test('a single-place map selects a service when available', () => {
   const catalog = structuredClone(placesCatalog);
-  catalog.city.count = [1, 1];
+  catalog.forest.count = [1, 1];
+  catalog.forest.places[0].types.push('service');
   for (let seed = 0; seed < 30; seed += 1) {
-    const { places } = generateSiteMap(seed, 1, 'city', catalog);
+    const { places } = generateSiteMap(seed, 1, 'forest', catalog);
     assert.equal(places.length, 1);
     assert.ok(places[0].types.includes('service'));
   }
@@ -110,16 +112,52 @@ test('a single-place map selects a service when available', () => {
 
 test('duplicate catalogue names do not prevent service selection or produce duplicates', () => {
   const catalog = structuredClone(placesCatalog);
-  catalog.Orbit.places[1].name = `  ${catalog.Orbit.places[0].name.toUpperCase()}  `;
-  catalog.Orbit.count = [7, 8];
+  catalog.other = structuredClone(catalog.Orbit);
+  catalog.other.places[1].name = `  ${catalog.other.places[0].name.toUpperCase()}  `;
+  catalog.other.count = [7, 8];
   for (let seed = 0; seed < 30; seed += 1) {
-    const { places } = generateSiteMap(seed, 1, 'Orbit', catalog);
+    const { places } = generateSiteMap(seed, 1, 'other', catalog);
     assert.equal(places.length, 7);
     assert.equal(new Set(places.map(place => place.name.trim().normalize('NFC').toLowerCase())).size, 7);
     assert.ok(places.some(place => place.types.includes('service')));
   }
-  catalog.Orbit.count = [8, 8];
-  assert.throws(() => generateSiteMap('seed', 1, 'Orbit', catalog), /nombres distintos/);
+  catalog.other.count = [8, 8];
+  assert.throws(() => generateSiteMap('seed', 1, 'other', catalog), /nombres distintos/);
+});
+
+test('hospitals appear once in cities, in about half of orbits, and never elsewhere', () => {
+  let orbitalHospitals = 0;
+  for (let index = 0; index < 1000; index += 1) {
+    for (const type of ['city', 'Orbit', 'forest', 'unknown']) {
+      const map = generateSiteMap('hospital-distribution', index, type, placesCatalog, {
+        requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
+      });
+      const hospitals = map.places.filter(place => place.types.includes('hospital'));
+      assert.equal(hospitals.length <= 1, true);
+      if (type === 'city') assert.equal(hospitals.length, 1);
+      if (type === 'Orbit') orbitalHospitals += hospitals.length;
+      if (!['city', 'Orbit'].includes(type)) assert.equal(hospitals.length, 0);
+    }
+  }
+  assert.ok(orbitalHospitals >= 450 && orbitalHospitals <= 550, `${orbitalHospitals}/1000`);
+});
+
+test('a galaxy assigns hospitals to exactly half its orbital locations reproducibly', () => {
+  const content = loadContent();
+  for (const seed of ['hospital-a', 'hospital-b', 'hospital-c']) {
+    const galaxy = generateGalaxy(seed, content);
+    const orbits = galaxy.planets.flatMap(planet => planet.locations.filter(location => location.type === 'Orbit'));
+    const assigned = getOrbitalHospitalLocations(seed, galaxy);
+    assert.equal(assigned.size, Math.floor(orbits.length / 2));
+    assert.deepEqual(assigned, getOrbitalHospitalLocations(seed, galaxy));
+    for (const location of orbits) {
+      const map = generateSiteMap(seed, location.id, 'Orbit', content.places, {
+        requiredRoles: ['encounter', 'informant', 'key', 'puzzle'],
+        orbitalHospital: assigned.has(location.id)
+      });
+      assert.equal(map.places.filter(place => place.types.includes('hospital')).length, assigned.has(location.id) ? 1 : 0);
+    }
+  }
 });
 
 test('unknown location types use the default catalogue', () => {

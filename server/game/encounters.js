@@ -183,6 +183,9 @@ export function createVisitOccupants(state, content, locationId, places) {
   for (const place of places.filter(entry => !entry.hidden && entry.types.includes('service'))) {
     add(place, { kind: 'service', content: null });
   }
+  for (const place of places.filter(entry => !entry.hidden && entry.types.includes('hospital'))) {
+    add(place, { kind: 'hospital', content: null });
+  }
   return { occupants, encounterCounter: visit.encounterCounter };
 }
 

@@ -3,11 +3,11 @@ import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
 import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
-import { addHiddenPlace, generateSiteMap, getSitePlaceVisit, isSelectablePlace, isVisiblePlace, nextFocus } from './site-map.js';
+import { addHiddenPlace, generateSiteMap, getOrbitalHospitalLocations, getSitePlaceVisit, isSelectablePlace, isVisiblePlace, nextFocus } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
 import { createRng, int } from '../../shared/rng.js';
-import { getShipServices, isServiceLocation } from './services.js';
+import { getHealthServices, getShipServices, isServiceLocation } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade } from './upgrades.js';
 
 function completeLanding(state, content, planet, locationId) {
@@ -15,7 +15,8 @@ function completeLanding(state, content, planet, locationId) {
   const location = getPlanetLocations(planet).find(entry => entry.id === locationId);
   if (!location) throw new Error('No se pudo encontrar la ubicación del mapa.');
   const map = generateSiteMap(state.seed, locationId, location.type, content.places, {
-    requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
+    requiredRoles: ['encounter', 'informant', 'key', 'puzzle'],
+    orbitalHospital: location.type === 'Orbit' && getOrbitalHospitalLocations(state.seed, state.galaxy).has(locationId)
   });
   const fixedClue = state.keyEventAssignments.find(entry => entry.locationId === locationId && entry.type === 'clue');
   const clue = fixedClue && content.clues.find(entry => entry.id === fixedClue.contentId);
@@ -59,6 +60,7 @@ function completeLanding(state, content, planet, locationId) {
     resultSecondaryVisual: null,
     interaction: null,
     serviceMenuOpen: false,
+    healthMenuOpen: false,
     upgradeMenuOpen: false,
     site: {
       locationId,
@@ -194,6 +196,7 @@ function sendShipAdrift(state, content) {
     showStarPath: false,
     inventoryOpen: false,
     serviceMenuOpen: false,
+    healthMenuOpen: false,
     upgradeMenuOpen: false,
     interaction: null,
     site: null,
@@ -395,14 +398,14 @@ function finishSiteInteraction(state) {
       activeOccupant: null,
       placeStatus: {
         ...state.site.placeStatus,
-        [active.placeId]: remaining.some(occupant => occupant.kind !== 'service') ? 'seen' : 'done'
+        [active.placeId]: remaining.some(occupant => !['service', 'hospital'].includes(occupant.kind)) ? 'seen' : 'done'
       }
     }
   };
 }
 
 function selectSitePlace(state, content, placeId) {
-  if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
+  if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
     || state.site?.locationId !== state.currentLocationId
     || !state.site?.places.some(place => place.id === placeId && isSelectablePlace(place) && isVisiblePlace(state, place, content))) return state;
   const { entries, index, occupant, cost } = getSitePlaceVisit(state, content, placeId);
@@ -436,8 +439,9 @@ function selectSitePlace(state, content, placeId) {
       ...site,
       discoveries: discovery ? { ...site.discoveries, [placeId]: discovery } : site.discoveries,
       currentPlaceId: placeId,
-      explorationPaid: site.explorationPaid || occupant?.kind !== 'service',
-      servicePlaceId: occupant?.kind === 'service' ? placeId : null
+      explorationPaid: site.explorationPaid || !['service', 'hospital'].includes(occupant?.kind),
+      servicePlaceId: ['service', 'hospital'].includes(occupant?.kind) && entries.some(entry => entry.kind === 'service') ? placeId : null,
+      healthPlaceId: ['service', 'hospital'].includes(occupant?.kind) && entries.some(entry => entry.kind === 'hospital') ? placeId : null
     },
     lastResult: '',
     resultVisual: null,
@@ -449,6 +453,12 @@ function selectSitePlace(state, content, placeId) {
       return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Los servicios no están disponibles en esta ubicación.' };
     }
     return { ...ready, serviceMenuOpen: true };
+  }
+  if (occupant?.kind === 'hospital') {
+    if (!getHealthServices(ready, content).length) {
+      return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Los servicios de salud no están disponibles en esta ubicación.' };
+    }
+    return { ...ready, healthMenuOpen: true };
   }
   if (!occupant) return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Nada interesante aquí.' };
   return beginSiteInteraction({
@@ -718,7 +728,7 @@ function reduceAction(state, action, content) {
         : state, content.config.timeUnits);
 
     case 'FOCUS_SITE_PLACE':
-      if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
+      if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
         || state.site?.locationId !== state.currentLocationId
         || !state.site?.places.some(place => place.id === action.placeId && isSelectablePlace(place) && isVisiblePlace(state, place, content))) return state;
       return {
@@ -727,6 +737,7 @@ function reduceAction(state, action, content) {
           ...state.site,
           focusPlaceId: action.placeId,
           servicePlaceId: null,
+          healthPlaceId: null,
           placeStatus: {
             ...state.site.placeStatus,
             [action.placeId]: state.site.placeStatus[action.placeId] === 'unknown'
@@ -736,7 +747,7 @@ function reduceAction(state, action, content) {
       };
 
     case 'NAVIGATE_SITE': {
-      if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
+      if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
         || state.site?.locationId !== state.currentLocationId || !state.site) return state;
       const placeId = nextFocus(state.site.places.filter(place => isVisiblePlace(state, place, content)), state.site.focusPlaceId, action.direction);
       if (placeId === state.site.focusPlaceId) return state;
@@ -808,7 +819,7 @@ function reduceAction(state, action, content) {
     }
 
     case 'SHIP_SERVICE': {
-      if (!state.serviceMenuOpen || state.upgradeMenuOpen) return state;
+      if (!state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen) return state;
       const service = getShipServices(state, content).find(entry => entry.id === action.serviceId);
       if (!service || service.disabled) return state;
       const refuel = service.id === 'refuel';
@@ -825,15 +836,35 @@ function reduceAction(state, action, content) {
     }
 
     case 'OPEN_SERVICES':
-      if (state.serviceMenuOpen || state.upgradeMenuOpen || !isServiceLocation(state, content)) return state;
+      if (state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || !isServiceLocation(state, content)) return state;
       return { ...state, serviceMenuOpen: true };
 
     case 'CLOSE_SERVICES':
       if (!state.serviceMenuOpen || state.stage !== 'ROOM_SCENE') return state;
       return { ...state, serviceMenuOpen: false };
 
+    case 'OPEN_HEALTH':
+      if (state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || !getHealthServices(state, content).length) return state;
+      return { ...state, healthMenuOpen: true, lastResult: '' };
+
+    case 'CLOSE_HEALTH':
+      if (!state.healthMenuOpen || state.stage !== 'ROOM_SCENE') return state;
+      return { ...state, healthMenuOpen: false, lastResult: '' };
+
+    case 'HEALTH_SERVICE': {
+      if (!state.healthMenuOpen || state.serviceMenuOpen || state.upgradeMenuOpen) return state;
+      const service = getHealthServices(state, content).find(entry => entry.id === action.serviceId);
+      if (!service || service.disabled) return state;
+      return {
+        ...spendTimeUnits(state, service.timeUnits),
+        health: state.health + service.recovered,
+        ship: { ...state.ship, credits: state.ship.credits - service.credits },
+        lastResult: `${service.name}: recuperas ${service.recovered} ${service.recovered === 1 ? 'punto' : 'puntos'} de salud. Gastas ${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} y ${service.timeUnits} TU.`
+      };
+    }
+
     case 'OPEN_UPGRADES':
-      if (state.upgradeMenuOpen || state.serviceMenuOpen || !isServiceLocation(state, content)) return state;
+      if (state.upgradeMenuOpen || state.serviceMenuOpen || state.healthMenuOpen || !isServiceLocation(state, content)) return state;
       return { ...state, upgradeMenuOpen: true, upgradePurchasedInMenu: false };
 
     case 'CLOSE_UPGRADES':
@@ -841,7 +872,7 @@ function reduceAction(state, action, content) {
       return { ...state, upgradeMenuOpen: false };
 
     case 'BUY_UPGRADE': {
-      if (!state.upgradeMenuOpen || state.serviceMenuOpen) return state;
+      if (!state.upgradeMenuOpen || state.serviceMenuOpen || state.healthMenuOpen) return state;
       const upgrade = getNextUpgrades(state, content).find(entry => entry.id === action.upgradeId);
       if (!upgrade || upgrade.disabled) return state;
       return {
@@ -883,6 +914,7 @@ function reduceAction(state, action, content) {
         mapNavigation: null,
         interaction: null,
         serviceMenuOpen: false,
+        healthMenuOpen: false,
         upgradeMenuOpen: false,
         site: null
       };

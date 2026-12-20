@@ -3,6 +3,13 @@ import { createRng, int, shuffle } from '../../shared/rng.js';
 const EDGE_MARGIN = 0.06;
 const JITTER = 0.15;
 
+export function getOrbitalHospitalLocations(seed, galaxy) {
+  const ids = [...new Set(galaxy.planets.flatMap(planet => planet.locations
+    .filter(location => location.type === 'Orbit').map(location => location.id)))];
+  ids.sort((a, b) => String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+  return new Set(shuffle(createRng(JSON.stringify([seed, 'orbital-hospitals'])), ids).slice(0, Math.floor(ids.length / 2)));
+}
+
 export function isSelectablePlace(place) {
   return place.selectable !== false && place.type !== 'scenery' && !place.types?.includes('scenery');
 }
@@ -13,7 +20,7 @@ export function isVisiblePlace(state, place, content) {
 }
 
 export function addHiddenPlace(map, seed, locationId, role) {
-  const candidates = map.places.filter(place => !place.hidden && place.types.includes(role));
+  const candidates = map.places.filter(place => !place.hidden && !place.types.includes('hospital') && place.types.includes(role));
   if (!candidates.length) throw new Error(`No hay un lugar compatible con ${role} en ${locationId}.`);
   const random = createRng(`${seed}:${locationId}:hidden-place:${role}`);
   const source = candidates[int(random, 0, candidates.length - 1)];
@@ -46,10 +53,10 @@ export function getSitePlaceVisit(state, content, placeId) {
     }
     return true;
   });
-  const index = entries.findIndex(occupant => occupant.kind !== 'service');
-  const occupant = index < 0 ? entries.find(entry => entry.kind === 'service') : entries[index];
+  const index = entries.findIndex(occupant => !['service', 'hospital'].includes(occupant.kind));
+  const occupant = index < 0 ? entries.find(entry => ['service', 'hospital'].includes(entry.kind)) : entries[index];
   const travel = occupant ? content.config.timeUnits.costs.placeTravel : 0;
-  const exploration = !state.site.explorationPaid && occupant?.kind !== 'service'
+  const exploration = !state.site.explorationPaid && !['service', 'hospital'].includes(occupant?.kind)
     ? content.config.timeUnits.costs.explore : 0;
   return { entries, index, occupant, cost: travel + exploration };
 }
@@ -90,6 +97,7 @@ function selectWithRoles(candidates, count, roles, nameKey, index = 0, selected 
   if (candidates.length - index < count - selected.length) return null;
   for (let cursor = index; cursor < candidates.length; cursor += 1) {
     const place = candidates[cursor];
+    if (place.types.includes('hospital') && selected.some(entry => entry.types.includes('hospital'))) continue;
     const name = nameKey(place);
     if (names.has(name)) continue;
     const result = selectWithRoles(candidates, count, roles, nameKey, cursor + 1,
@@ -99,14 +107,17 @@ function selectWithRoles(candidates, count, roles, nameKey, index = 0, selected 
   return null;
 }
 
-export function generateSiteMap(seed, locationId, locationType, placesCatalog, { requiredRoles = [] } = {}) {
+export function generateSiteMap(seed, locationId, locationType, placesCatalog, { requiredRoles = [], orbitalHospital } = {}) {
   const catalogue = placesCatalog && (Object.hasOwn(placesCatalog, locationType)
     ? placesCatalog[locationType]
     : placesCatalog.default);
   if (!catalogue) throw new Error(`No hay catálogo de lugares para ${locationType}.`);
 
+  const hasHospital = locationType === 'city' || (locationType === 'Orbit'
+    && (orbitalHospital ?? (createRng(JSON.stringify([seed, locationId, 'hospital']))() < 0.5)));
+  const candidates = catalogue.places.filter(place => !place.types.includes('hospital') || (hasHospital && !place.hidden));
   const nameKey = place => place.name.trim().normalize('NFC').toLowerCase();
-  const uniqueNames = new Set(catalogue.places.map(nameKey));
+  const uniqueNames = new Set(candidates.map(nameKey));
   const [min, max] = catalogue.count;
   if (uniqueNames.size < min) {
     throw new RangeError(`No hay suficientes nombres distintos para ${locationType}.`);
@@ -114,15 +125,15 @@ export function generateSiteMap(seed, locationId, locationType, placesCatalog, {
 
   const random = createRng(JSON.stringify([seed, locationId, locationType, 'site-map']));
   let count = int(random, min, Math.min(max, uniqueNames.size));
-  const services = catalogue.places.filter(place => !place.hidden && place.types.includes('service'));
+  const services = candidates.filter(place => !place.hidden && place.types.includes('service'));
   let selected;
-  if (requiredRoles.length) {
-    const candidates = shuffle(random, catalogue.places);
-    const roles = [...new Set([...requiredRoles, ...(services.length ? ['service'] : [])])];
+  if (requiredRoles.length || hasHospital) {
+    const shuffled = shuffle(random, candidates);
+    const roles = [...new Set([...requiredRoles, ...(services.length ? ['service'] : []), ...(hasHospital ? ['hospital'] : [])])];
     const counts = [count, ...Array.from({ length: Math.min(max, uniqueNames.size) - min + 1 }, (_, index) => min + index)
       .filter(value => value !== count)];
     for (const candidateCount of counts) {
-      selected = selectWithRoles(candidates, candidateCount, roles, nameKey);
+      selected = selectWithRoles(shuffled, candidateCount, roles, nameKey);
       if (selected) {
         count = candidateCount;
         break;
@@ -132,7 +143,7 @@ export function generateSiteMap(seed, locationId, locationType, placesCatalog, {
   } else {
     selected = services.length ? [services[int(random, 0, services.length - 1)]] : [];
     const usedNames = new Set(selected.map(nameKey));
-    for (const place of shuffle(random, catalogue.places)) {
+    for (const place of shuffle(random, candidates)) {
       if (selected.length === count) break;
       const name = nameKey(place);
       if (usedNames.has(name)) continue;

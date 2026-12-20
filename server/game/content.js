@@ -121,11 +121,15 @@ export function validateContent(content) {
     const catalogue = Object.hasOwn(content.places, type) ? content.places[type] : content.places.default;
     assert(catalogue.places.some(place => !place.hidden && place.types.includes('service')),
       `places.json.${type} debe ofrecer un lugar de tipo service.`);
+    assert(catalogue.places.some(place => !place.hidden && place.types.includes('hospital')),
+      `places.json.${type} debe ofrecer un lugar de tipo hospital.`);
   }
   for (const type of Object.keys(content.places)) {
-    generateSiteMap('validación', 0, type, content.places, {
-      requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
-    });
+    for (const seed of type === 'Orbit' ? ['validación', 'validación 3'] : ['validación']) {
+      generateSiteMap(seed, 0, type, content.places, {
+        requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
+      });
+    }
   }
 
   assertFields(content.upgrades, UPGRADE_TRACKS, 'upgrades.json');
@@ -174,7 +178,7 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['ship', 'services', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
+  assertFields(config, ['ship', 'services', 'healthServices', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
   const shipNumbers = ['hull', 'hullMax', 'fuel', 'fuelMax', 'engineLevel', 'credits', 'cargoSlots'];
   assertFields(config.ship, [...shipNumbers, 'image'], 'config.json.ship');
   for (const key of shipNumbers) {
@@ -188,6 +192,19 @@ export function validateContent(content) {
   assert(Number.isInteger(config.player.maxHealth) && config.player.maxHealth > 0, 'config.json.player.maxHealth debe ser un entero positivo.');
   assert(config.player.maxHealth <= 100, 'config.json.player.maxHealth no puede superar 100.');
   assert(config.player.health <= config.player.maxHealth, 'config.json.player.health no puede superar maxHealth.');
+  assert(Array.isArray(config.healthServices) && config.healthServices.length === 3,
+    'config.json.healthServices debe contener tres tratamientos.');
+  assertUniqueIds(config.healthServices, 'config.json.healthServices');
+  for (const [index, service] of config.healthServices.entries()) {
+    const label = `config.json.healthServices[${index}]`;
+    assertFields(service, ['id', 'name', 'amount', 'credits', 'timeUnits'], label);
+    assertString(service.id, `${label}.id`);
+    assertString(service.name, `${label}.name`);
+    assert(service.id.trim() && service.name.trim(), `${label} necesita un ID y un nombre.`);
+    for (const field of ['amount', 'credits', 'timeUnits']) {
+      assert(Number.isSafeInteger(service[field]) && service[field] > 0, `${label}.${field} debe ser un entero positivo.`);
+    }
+  }
   assert(config.ship.hullMax > 0, 'config.json.ship.hullMax debe ser positivo.');
   assert(config.ship.hull <= config.ship.hullMax, 'config.json.ship.hull no puede superar hullMax.');
   assert(config.ship.fuel <= config.ship.fuelMax, 'config.json.ship.fuel no puede superar fuelMax.');
@@ -268,6 +285,9 @@ export function validateContent(content) {
   for (const service of ['repair', 'refuel', 'emergencyRepair']) {
     assert(config.services[service].timeUnits <= config.timeUnits.max,
       `config.json.services.${service}.timeUnits no puede superar el máximo de TU.`);
+  }
+  for (const service of config.healthServices) {
+    assert(service.timeUnits <= config.timeUnits.max, 'config.json.healthServices.timeUnits no puede superar el máximo de TU.');
   }
   assertFields(config.timeUnits.costs, ['starTravel', 'planetTravel', 'locationTravel', 'placeTravel', 'explore'], 'config.json.timeUnits.costs');
   for (const [key, value] of Object.entries(config.timeUnits.costs)) {

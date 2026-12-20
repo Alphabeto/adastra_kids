@@ -11,6 +11,8 @@ const buttonActions = {
   emergency_repair: { type: 'SHIP_SERVICE', serviceId: 'emergency_repair' },
   open_services: { type: 'OPEN_SERVICES' },
   close_services: { type: 'CLOSE_SERVICES' },
+  open_health: { type: 'OPEN_HEALTH' },
+  close_health: { type: 'CLOSE_HEALTH' },
   open_upgrades: { type: 'OPEN_UPGRADES' },
   close_upgrades: { type: 'CLOSE_UPGRADES' },
   help_friend: { type: 'HELP_FRIEND' },
@@ -29,7 +31,8 @@ const choiceActions = {
   riddle_answer: (value) => ({ type: 'RESOLVE_RIDDLE', answer: value }),
   defense: (value) => ({ type: 'RESOLVE_DEFENSE', skill: value }),
   travel_choice: (value) => ({ type: 'RESOLVE_TRAVEL', choiceId: value }),
-  upgrade: (value) => ({ type: 'BUY_UPGRADE', upgradeId: value })
+  upgrade: (value) => ({ type: 'BUY_UPGRADE', upgradeId: value }),
+  health_service: (value) => ({ type: 'HEALTH_SERVICE', serviceId: value })
 };
 
 const inventoryActions = {

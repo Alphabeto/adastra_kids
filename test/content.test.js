@@ -36,7 +36,7 @@ test('loads a complete place catalogue with available SVG icons', () => {
   const names = new Set();
   for (const type of ['Orbit', 'city', 'forest', 'sea', 'mountain', 'mountains', 'desert', 'plain', 'default']) {
     const catalogue = content.places[type];
-    assert.equal(catalogue.places.length, 8, type);
+    assert.equal(catalogue.places.length, type === 'Orbit' ? 9 : 8, type);
     assert.ok(catalogue.places.filter(place => place.types.includes('key')).length >= 2, type);
     for (const place of catalogue.places) {
       assert.ok(!names.has(place.name), `Nombre duplicado: ${place.name}`);
