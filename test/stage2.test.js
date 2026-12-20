@@ -410,13 +410,13 @@ test('version 8 ship migration preserves each player and does not reset health r
       ]
     });
     const loaded = loadSave(file, createInitialState, content);
-    assert.deepEqual(loaded.ship, { hull: 50, hullMax: 100, fuelMax: 9, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 0 });
+    assert.deepEqual(loaded.ship, { hull: 50, hullMax: 100, fuelMax: content.config.ship.fuelMax, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: content.config.ship.credits });
     assert.deepEqual(loaded.characters[0].gameState.ship, loaded.ship);
     assert.equal(loaded.characters[0].gameState.fuel, 8);
     assert.equal(loaded.characters[1].gameState.ship.hull, 100);
     assert.equal(loaded.characters[1].gameState.recoveryTurns, 1);
     assert.deepEqual(loaded.characters[2].gameState.ship, {
-      hull: 100, hullMax: 100, fuelMax: 6, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 0
+      hull: 100, hullMax: 100, fuelMax: content.config.ship.fuelMax, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: content.config.ship.credits
     });
     assert.equal(Object.hasOwn(loaded, 'hull'), false);
     assert.equal(Object.hasOwn(loaded.characters[0].gameState, 'maxFuel'), false);

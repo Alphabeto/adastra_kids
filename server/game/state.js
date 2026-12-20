@@ -17,6 +17,8 @@ const playerStateFields = [
   'personalVisitedLocations',
   'scoredPlanets',
   'scoredSystems',
+  'visitedSitePlaces',
+  'scoredSiteLocations',
   'currentPlanetId',
   'inventory',
   'cargoSlots',
@@ -105,6 +107,8 @@ export function activatePlayer(state, playerId) {
     travelWarningId: player.gameState.travelWarningId ?? 0,
     recoveryTurns: player.gameState.recoveryTurns ?? 0,
     recoveryPendingStart: player.gameState.recoveryPendingStart ?? false,
+    visitedSitePlaces: player.gameState.visitedSitePlaces ?? [],
+    scoredSiteLocations: player.gameState.scoredSiteLocations ?? [],
     activePlayerId: playerId
   };
 }
@@ -218,9 +222,13 @@ export function createInitialState(content, seed = randomUUID()) {
     personalVisitedLocations: [],
     scoredPlanets: [],
     scoredSystems: [],
+    visitedSitePlaces: [],
+    scoredSiteLocations: [],
     showStarPath: false,
     teamVisitedLocations: [],
     revealedHiddenPlaces: [],
+    referralHops: {},
+    referredClues: [],
     currentPlanetId: null,
     inventory: [],
     cargoSlots: content?.config?.ship?.cargoSlots ?? 6,

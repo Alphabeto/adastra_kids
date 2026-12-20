@@ -38,7 +38,7 @@
     { "id": "shields_2", "level": 2, "name": "Escudo estelar", "description": "Reduce un 50 % el daño de los viajes.", "cost": 200, "effects": { "damageReduction": 0.5 } }
   ],
   "scanner": [
-    { "id": "scanner_1", "level": 1, "name": "Escáner de pistas", "description": "Aumenta al 50 % la probabilidad de una pista extra.", "cost": 100, "effects": { "clueChanceBonus": 0.16666666666666666 } },
-    { "id": "scanner_2", "level": 2, "name": "Escáner avanzado", "description": "Da dos de cada tres posibilidades de hallar una pista extra.", "cost": 200, "effects": { "clueChanceBonus": 0.3333333333333333 } }
+    { "id": "scanner_1", "level": 1, "name": "Escáner de pistas", "description": "Muestra indicios de ocupantes y aumenta al 50 % la probabilidad de una pista extra.", "cost": 100, "effects": { "clueChanceBonus": 0.16666666666666666 } },
+    { "id": "scanner_2", "level": 2, "name": "Escáner avanzado", "description": "Revela lugares ocultos, muestra indicios de ocupantes y da dos de cada tres posibilidades de hallar una pista extra.", "cost": 200, "effects": { "clueChanceBonus": 0.3333333333333333 } }
   ]
 }

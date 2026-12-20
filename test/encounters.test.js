@@ -33,6 +33,9 @@ function control(state, controlId, value = true) {
     const chosen = entries.find(([, occupants]) => occupants.some(entry => entry.content?.type === 'key'))
       || entries.find(([, occupants]) => occupants.some(entry => entry.kind !== 'service'));
     assert.ok(chosen, 'Expected a selectable occupant.');
+    if (state.site.places.find(place => place.id === chosen[0])?.hidden) {
+      state = { ...state, revealedHiddenPlaces: [...(state.revealedHiddenPlaces || []), chosen[0]] };
+    }
     return reduce(state, { type: 'SELECT_SITE_PLACE', placeId: chosen[0] }, content);
   }
   const action = resolvePadAction(state, content, {
@@ -333,12 +336,12 @@ test('event and NPC visuals follow the active encounter and survive player state
   assert.equal(buildScreenView(state, content).narration, '');
   assert.equal(buildScreenView(state, content).encounter.visual.id, 'luma');
   assert.equal(buildScreenView(state, content).encounter.visual.image, '/img/character/char2.png');
-  state = control(state, 'continue');
+  state = control(state, 'help_friend');
   assert.equal(buildScreenView(state, content).encounter.visual.id, 'luma');
 });
 
 test('all six portrait NPCs can be triggered and send their images to the screen', () => {
-  for (const [npcId, number] of Object.entries({ bruno: 1, luma: 2, tiko: 3, zorak: 4, gremlin: 5, centinela: 6 })) {
+  for (const npcId of ['bruno', 'luma', 'tiko', 'zorak', 'gremlin', 'centinela']) {
     let state = startGame(`portrait-${npcId}`);
     const planet = state.galaxy.planets[0];
     const location = planet.locations[0];
@@ -352,7 +355,7 @@ test('all six portrait NPCs can be triggered and send their images to the screen
     state = control(state, 'continue');
     const encounter = buildScreenView(state, content).encounter;
     assert.equal(encounter.visual.id, npcId);
-    assert.equal(encounter.visual.image, `/img/character/char${number}.png`);
+    assert.equal(encounter.visual.image, content.npcs.find(npc => npc.id === npcId).image);
     assert.equal(state.stage, content.npcs.find(npc => npc.id === npcId).kind === 'foe' ? 'ROOM_DEFENSE' : 'ROOM_DIALOGUE');
   }
 });
@@ -614,7 +617,7 @@ test('bonus clues progressively reveal only their level and persist across playe
     }, [{ type: 'bonusClue', clueId: clue.id, roll: 1 }]);
     state = control(state, 'continue');
     assert.equal(state.interaction.kind, 'bonusClue');
-    state = control(state, 'continue');
+    state = control(state, 'ask_pieces');
     assert.equal(state.clueLevels[clue.artifactId], level);
     state = { ...state, stage: 'GALAXY_MAP' };
     const view = buildScreenView(state, content);

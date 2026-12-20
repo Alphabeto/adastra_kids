@@ -98,41 +98,6 @@ function passTurn(state) {
   return action ? reduce(state, action, content) : state;
 }
 
-function completeCurrentPlanet(state) {
-  const playerSeat = state.activePlayerId;
-  const locations = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId).locations;
-  for (let index = 0; index < locations.length; index += 1) {
-    let turns = 0;
-    while (state.activePlayerId !== playerSeat && turns < state.characters.length * 2) {
-      turns += 1;
-      state = passTurn(state);
-    }
-    if (state.activePlayerId !== playerSeat
-      || state.characters.find(player => player.id === playerSeat)?.gameState?.stage === 'ENDING') break;
-    if (state.stage === 'LOCATION_MAP') state = selectMapTarget({ ...state, timeUnits: 1000 });
-    state = { ...state, timeUnits: 1000 };
-    let safety = 0;
-    while (state.activePlayerId === playerSeat && safety < 20) {
-      safety += 1;
-      state = { ...state, health: state.maxHealth };
-      if (state.stage === 'ROOM_SCENE') {
-        state = reduce(state, { type: 'FINISH_SITE' }, content);
-      } else if (state.stage === 'ROOM_DIALOGUE' || state.stage === 'ROOM_RESULT') {
-        state = reduce(state, { type: 'CONTINUE' }, content);
-      } else if (state.stage === 'ROOM_RIDDLE') {
-        const puzzle = content.puzzles.find(entry => entry.id === state.interaction.puzzleId);
-        state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content);
-      } else if (state.stage === 'ROOM_DEFENSE') {
-        state = reduce(state, { type: 'RESOLVE_DEFENSE', skill: 'agilidad' }, content);
-      } else {
-        break;
-      }
-    }
-    if (state.activePlayerId === playerSeat) state = reduce(state, { type: 'PASS_TURN' }, content);
-  }
-  return state;
-}
-
 test('pad navigates systems, planets, and source locations without showing their names', () => {
   let state = startMap();
   assert.equal(state.stage, 'GALAXY_MAP');
@@ -236,10 +201,10 @@ test('players can navigate to and revisit a previously visited planet', () => {
     timeUnits: 500,
     maxTimeUnits: 1000,
     fuel: 0,
-    maxFuel: 6,
+    maxFuel: content.config.ship.fuelMax,
     hull: 100,
     hullMax: 100,
-    credits: 0,
+    credits: content.config.ship.credits,
     engineLevel: 0,
     engineMaxLevel: 3,
     shipImage: content.config.ship.image,
@@ -342,17 +307,16 @@ test('location progress is tracked independently for each player', () => {
   state = selectMapTarget(state);
   assert.equal(state.stage, 'ROOM_SCENE');
 
-  state = completeCurrentPlanet(state);
+  const placeId = state.site.focusPlaceId;
+  state = reduce({ ...state, timeUnits: 1000 }, { type: 'SELECT_SITE_PLACE', placeId }, content);
+  state = reduce(state, { type: 'PASS_TURN' }, content);
   const firstPlayer = state.characters.find(player => player.id === 'player-1').gameState;
-  assert.equal(firstPlayer.stage, 'GALAXY_MAP');
   assert.equal(firstPlayer.visitedPlanets.length, 1);
-  assert.equal(firstPlayer.currentPlanetId, null);
+  assert.equal(firstPlayer.currentPlanetId, firstSystem.planets[0].id);
   assert.equal(firstPlayer.selectedSystemId, firstSystem.id);
   assert.equal(state.activePlayerId, 'player-2');
-  assert.deepEqual(
-    new Set(firstPlayer.completedLocations),
-    new Set(firstSystem.planets[0].locations.map(location => location.id))
-  );
+  assert.ok(firstPlayer.visitedSitePlaces.includes(placeId));
+  assert.deepEqual(state.visitedSitePlaces, []);
 });
 
 test('a player can keep exploring the current planet after fuel is exhausted', () => {
@@ -362,7 +326,7 @@ test('a player can keep exploring the current planet after fuel is exhausted', (
   state = selectMapTarget(state);
   state = selectMapTarget(state);
   assert.equal(state.fuel, 0);
-  state = reduce(state, { type: 'FINISH_SITE' }, content);
+  state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
   assert.equal(state.stage, 'LOCATION_MAP');
   state = selectMapTarget({ ...state, timeUnits: 1000 });
   assert.equal(state.stage, 'ROOM_SCENE');
@@ -395,7 +359,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.stage, 'GALAXY_MAP');
   assert.equal(state.selectedSystemId, firstSystemId);
   assert.equal(state.fuel, content.config.ship.fuel);
-  assert.deepEqual(state.ship, { hull: 100, hullMax: 100, fuelMax: 6, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 0 });
+  assert.deepEqual(state.ship, { hull: 100, hullMax: 100, fuelMax: content.config.ship.fuelMax, engineLevel: 0, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: content.config.ship.credits });
   assert.deepEqual(state.inventory, []);
   assert.equal(state.missionProgress.fragmentos, 1);
   assert.equal(buildPadView(state, content).character.name, 'Leia');
@@ -404,10 +368,10 @@ test('players keep independent map, ship, and inventory state while mission prog
     timeUnits: 500,
     maxTimeUnits: 1000,
     fuel: content.config.ship.fuel,
-    maxFuel: 6,
+    maxFuel: content.config.ship.fuelMax,
     hull: 100,
     hullMax: 100,
-    credits: 0,
+    credits: content.config.ship.credits,
     engineLevel: 0,
     engineMaxLevel: 3,
     shipImage: content.config.ship.image,
@@ -420,11 +384,11 @@ test('players keep independent map, ship, and inventory state while mission prog
     artifactsTotal: 5
   });
   const secondPlayerScreen = buildScreenView(state, content);
-  assert.equal(secondPlayerScreen.status.fuel, 6);
-  assert.equal(secondPlayerScreen.status.fuelMax, 6);
+  assert.equal(secondPlayerScreen.status.fuel, content.config.ship.fuel);
+  assert.equal(secondPlayerScreen.status.fuelMax, content.config.ship.fuelMax);
   assert.equal(secondPlayerScreen.status.hull, 100);
   assert.equal(secondPlayerScreen.status.hullMax, 100);
-  assert.equal(secondPlayerScreen.status.credits, 0);
+  assert.equal(secondPlayerScreen.status.credits, content.config.ship.credits);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'stars'), false);
   assert.equal(Object.hasOwn(secondPlayerScreen.status, 'cargo'), false);
   assert.equal(secondPlayerScreen.status.timeUnits, 500);
@@ -437,7 +401,7 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(state.activePlayerId, 'player-1');
   assert.equal(state.selectedSystemId, firstPlayerSystemId);
   assert.equal(state.fuel, content.config.ship.fuel - 2);
-  assert.deepEqual(state.ship, { hull: 70, hullMax: 120, fuelMax: 8, engineLevel: 2, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: 7 });
+  assert.deepEqual(state.ship, { hull: 70, hullMax: 120, fuelMax: 8, engineLevel: 2, hullLevel: 0, tankLevel: 0, shieldsLevel: 0, scannerLevel: 0, credits: content.config.ship.credits + 7 });
   assert.equal(state.stars, 8);
   assert.deepEqual(state.inventory, ['lampara_brillante']);
   assert.deepEqual(buildPadView(state, content).resources, {
@@ -447,7 +411,7 @@ test('players keep independent map, ship, and inventory state while mission prog
     maxFuel: 8,
     hull: 70,
     hullMax: 120,
-    credits: 7,
+    credits: content.config.ship.credits + 7,
     engineLevel: 2,
     engineMaxLevel: 3,
     shipImage: content.config.ship.image,
@@ -465,9 +429,9 @@ test('players keep independent map, ship, and inventory state while mission prog
   assert.equal(firstPlayerScreen.scene.params.selectedSystemId, firstPlayerSystemId);
   assert.equal(firstPlayerScreen.status.hull, 70);
   assert.equal(firstPlayerScreen.status.hullMax, 120);
-  assert.equal(firstPlayerScreen.status.fuel, 4);
+  assert.equal(firstPlayerScreen.status.fuel, content.config.ship.fuel - 2);
   assert.equal(firstPlayerScreen.status.fuelMax, 8);
-  assert.equal(firstPlayerScreen.status.credits, 7);
+  assert.equal(firstPlayerScreen.status.credits, content.config.ship.credits + 7);
 });
 
 test('turn changes restore a player location scene and refresh shared pad controls', () => {
@@ -493,7 +457,7 @@ test('turn changes restore a player location scene and refresh shared pad contro
   assert.equal(state.currentLocationId, playerLocationId);
   assert.equal(buildScreenView(state, content).scene.name, 'none');
   assert.equal(buildScreenView(state, content).location.id, playerLocationId);
-  assert.equal(buildPadView(state, content).controls.some(control => control.id === 'leave_location'), true);
+  assert.equal(buildPadView(state, content).controls.some(control => control.id === 'mapNavigation' && control.siteControls), true);
 });
 
 test('rejects invalid map controls and out-of-stage actions', () => {

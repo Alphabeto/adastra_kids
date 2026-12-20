@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadContent } from '../server/game/content.js';
+import { loadContent, validateContent } from '../server/game/content.js';
 import { createVisitOccupants, selectVisitEvents } from '../server/game/encounters.js';
 import { generateSiteMap } from '../server/game/site-map.js';
 import { createInitialState } from '../server/game/state.js';
@@ -8,6 +8,11 @@ import { reduce } from '../server/game/reducer.js';
 import { createRng } from '../shared/rng.js';
 import { resolvePadAction } from '../server/game/actions.js';
 import { buildPadView, buildScreenView } from '../server/game/views.js';
+import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { loadSave, writeSave } from '../server/game/save.js';
+import { applyEffects } from '../server/game/effects.js';
 
 const original = loadContent();
 const content = {
@@ -46,6 +51,237 @@ function land(state, planet, locationId) {
 function findOccupant(site, predicate) {
   return Object.entries(site.occupants).find(([, entries]) => entries.some(predicate))?.[0];
 }
+
+test('scanner badges expose only occupant categories on the screen for unvisited places', () => {
+  let state = startGame('scanner-badges');
+  const planet = state.galaxy.planets[0];
+  state = land(state, planet, planet.locations[0].id);
+  const clue = state.keyEventAssignments.find(entry => entry.type === 'clue'
+    && content.clues.find(item => item.id === entry.contentId).riddleId);
+  const artifact = state.keyEventAssignments.find(entry => entry.type === 'artifact');
+  const places = ['friend', 'foe', 'puzzle', 'artifact', 'empty'].map((id, index) => ({
+    ...state.site.places[0], id, x: (index + 1) / 6, y: 0.5
+  }));
+  state = {
+    ...state,
+    site: {
+      ...state.site,
+      places,
+      focusPlaceId: 'friend',
+      placeStatus: Object.fromEntries(places.map(place => [place.id, 'unknown'])),
+      occupants: {
+        friend: [{ kind: 'encounter', content: { type: 'random', eventId: 'luma_aparece' } }],
+        foe: [{ kind: 'encounter', content: { type: 'random', eventId: 'zorak_aparece' } }],
+        puzzle: [{ kind: 'puzzle', content: { type: 'key', keyEventId: clue.id } }],
+        artifact: [{ kind: 'key', content: { type: 'key', keyEventId: artifact.id } }]
+      }
+    }
+  };
+  const screen = level => buildScreenView({ ...state, ship: { ...state.ship, scannerLevel: level } }, content);
+  assert.ok(screen(0).site.places.every(place => !Object.hasOwn(place, 'badge')));
+  for (const level of [1, 2]) {
+    const view = screen(level);
+    assert.deepEqual(view.site.places.map(place => place.badge), ['👤', '⚠', '❓', '✦', undefined]);
+    const serialized = JSON.stringify(view);
+    assert.ok(!serialized.includes('luma_aparece'));
+    assert.ok(!serialized.includes(clue.id));
+    const answer = content.puzzles.find(puzzle => puzzle.id === content.clues.find(entry => entry.id === clue.contentId).riddleId).data.answer;
+    assert.ok(!serialized.includes(answer));
+    const pad = JSON.stringify(buildPadView({ ...state, ship: { ...state.ship, scannerLevel: level } }, content));
+    for (const badge of ['👤', '⚠', '❓', '✦']) assert.ok(!pad.includes(badge));
+    assert.ok(!pad.includes(answer));
+  }
+  const visited = {
+    ...state, ship: { ...state.ship, scannerLevel: 1 }, visitedSitePlaces: ['friend'],
+    site: { ...state.site, placeStatus: { ...state.site.placeStatus, foe: 'seen', artifact: 'done' } }
+  };
+  const badges = buildScreenView(visited, content).site.places.map(place => place.badge);
+  assert.deepEqual(badges, [undefined, '⚠', '❓', undefined, undefined]);
+  const resolved = { ...visited, resolvedKeyEvents: [...visited.resolvedKeyEvents, clue.id] };
+  assert.equal(buildScreenView(resolved, content).site.places.find(place => place.id === 'puzzle').badge, undefined);
+  const rules = structuredClone(content);
+  rules.config.scanner.occupantBadgeMinLevel = 2;
+  validateContent(rules);
+  assert.ok(buildScreenView({ ...state, ship: { ...state.ship, scannerLevel: 1 } }, rules).site.places.every(place => !place.badge));
+});
+
+test('hidden places cannot be selected until a referral or configured scanner level reveals them', () => {
+  let state = startGame('scanner-hidden');
+  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:pista_nucleo');
+  const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
+  state = land(state, planet, key.locationId);
+  const hidden = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
+  assert.ok(!buildScreenView(state, content).site.places.some(place => place.id === hidden));
+  assert.equal(reduce(state, { type: 'FOCUS_SITE_PLACE', placeId: hidden }, content), state);
+  assert.equal(reduce(state, { type: 'SELECT_SITE_PLACE', placeId: hidden }, content), state);
+  const levelOne = { ...state, ship: { ...state.ship, scannerLevel: 1 } };
+  assert.ok(!buildScreenView(levelOne, content).site.places.some(place => place.id === hidden));
+  const referred = reduce(levelOne, { type: 'EFFECTS', effects: [{ do: 'referral' }] }, content);
+  assert.ok(buildScreenView(referred, content).site.places.some(place => place.id === hidden));
+  assert.equal(reduce(referred, { type: 'FOCUS_SITE_PLACE', placeId: hidden }, content).site.focusPlaceId, hidden);
+  assert.equal(reduce(referred, { type: 'SELECT_SITE_PLACE', placeId: hidden }, content).stage, 'ROOM_RIDDLE');
+  const scanned = land({ ...state, ship: { ...state.ship, scannerLevel: 2 } }, planet, key.locationId);
+  assert.ok(scanned.revealedHiddenPlaces.includes(hidden));
+  assert.equal(reduce(scanned, { type: 'FOCUS_SITE_PLACE', placeId: hidden }, content).site.focusPlaceId, hidden);
+  assert.equal(reduce(scanned, { type: 'SELECT_SITE_PLACE', placeId: hidden }, content).stage, 'ROOM_RIDDLE');
+  const resumed = { ...state, ship: { ...state.ship, scannerLevel: 2 } };
+  assert.ok(buildScreenView(resumed, content).site.places.some(place => place.id === hidden));
+  assert.ok(reduce(resumed, { type: 'PASS_TURN' }, content).revealedHiddenPlaces.includes(hidden));
+  const rules = structuredClone(content);
+  rules.config.scanner.hiddenRevealMinLevel = 1;
+  validateContent(rules);
+  const configured = reduce(levelOne, { type: 'FOCUS_SITE_PLACE', placeId: hidden }, rules);
+  assert.equal(configured.site.focusPlaceId, hidden);
+  assert.ok(configured.revealedHiddenPlaces.includes(hidden));
+});
+
+test('friendly NPC encounters require a valid payoff', () => {
+  for (const change of [
+    copy => { delete copy.events.find(event => event.id === 'luma_aparece').payoff; },
+    copy => { delete copy.npcs.find(npc => npc.id === 'luma').payoff; },
+    copy => { copy.events.find(event => event.id === 'luma_aparece').payoff = { type: 'credits', amount: -1 }; },
+    copy => { copy.events.find(event => event.id === 'luma_aparece').payoff = { type: 'item', itemId: 'missing' }; }
+  ]) {
+    const invalid = structuredClone(content);
+    change(invalid);
+    assert.throws(() => validateContent(invalid), /payoff/);
+  }
+});
+
+test('informant choices reveal places, charge configured prices, and never reduce clue precision', () => {
+  const rules = structuredClone(content);
+  rules.config.informants = { cluePrice: 17, paidClueChance: 1 };
+  let state = startGame('paid-informant');
+  const planet = state.galaxy.planets[0];
+  state = land(state, planet, planet.locations[0].id);
+  const placeId = state.site.places.find(place => place.types.includes('encounter')).id;
+  const clue = [...rules.clues].sort((a, b) => a.order - b.order)[0];
+  state = {
+    ...state,
+    clueLevels: { [clue.artifactId]: 2 },
+    site: { ...state.site, occupants: {
+      [placeId]: [{ kind: 'encounter', content: { type: 'random', eventId: 'luma_aparece' } }]
+    } }
+  };
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, rules);
+  const pad = buildPadView(state, rules);
+  assert.deepEqual(pad.controls.map(control => control.id), ['ask_pieces', 'ask_place', 'help_friend', 'leave_location']);
+  assert.match(pad.controls[0].label, /17 créditos/);
+  const poor = { ...state, ship: { ...state.ship, credits: 16 } };
+  assert.equal(resolvePadAction(poor, rules, { type: 'control', payload: { controlId: 'ask_pieces', value: true } }), null);
+  assert.equal(reduce(poor, { type: 'ASK_INFORMANT', topic: 'pieces' }, rules), poor);
+  const hidden = state.site.places.find(place => place.hidden);
+  const revealed = reduce(state, { type: 'ASK_INFORMANT', topic: 'place' }, rules);
+  assert.ok(revealed.revealedHiddenPlaces.includes(hidden.id));
+  assert.ok(buildScreenView(revealed, rules).site.places.some(place => place.id === hidden.id));
+  const credits = state.ship.credits;
+  state = reduce(state, { type: 'ASK_INFORMANT', topic: 'pieces' }, rules);
+  assert.equal(state.ship.credits, credits - 17);
+  assert.equal(state.clueLevels[clue.artifactId], 3);
+  assert.match(state.lastResult, /17 créditos/);
+});
+
+test('referrals identify the actual clue holder locally and remotely and stop at two hops', () => {
+  let state = startGame('referral');
+  const clue = [...content.clues].sort((a, b) => a.order - b.order)[0];
+  const key = state.keyEventAssignments.find(entry => entry.id === `clue:${clue.id}`);
+  const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
+  const location = planet.locations.find(entry => entry.id === key.locationId);
+  const npc = content.npcs.find(entry => entry.id === clue.npcId);
+  const remote = applyEffects(state, [{ do: 'referral' }], { content });
+  assert.match(remote.fx[0].text, new RegExp(npc.name));
+  assert.match(remote.fx[0].text, new RegExp(location.name));
+  assert.deepEqual(state.referredClues, []);
+  state = { ...remote.state, stage: 'GALAXY_MAP' };
+  const markers = buildScreenView(state, content).scene.params.artifactMarkers.hinted;
+  assert.ok(markers.systemIds.includes(planet.systemId));
+  assert.ok(markers.planetIds.includes(planet.id));
+  assert.ok(markers.locationIds.includes(location.id));
+  state = land(state, planet, location.id);
+  const holder = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
+  assert.ok(state.site.places.find(place => place.id === holder).hidden);
+  assert.ok(!buildScreenView(state, content).site.places.some(place => place.id === holder));
+  const local = applyEffects(state, [{ do: 'referral' }], { content });
+  const holderName = state.site.places.find(place => place.id === holder).name
+    .replaceAll('{planet}', planet.name).replaceAll('{location}', location.name);
+  assert.equal(local.fx[0].text, `Pregunta por ${npc.name} en ${holderName}.`);
+  assert.ok(local.state.revealedHiddenPlaces.includes(holder));
+  assert.equal(local.state.referralHops[clue.id], 2);
+  const repeated = applyEffects(local.state, [{ do: 'referral' }], { content });
+  assert.equal(repeated.state.referralHops[clue.id], 2);
+  assert.equal(repeated.fx[0].text, local.fx[0].text);
+  const directory = mkdtempSync(path.join(tmpdir(), 'site-referral-'));
+  const file = path.join(directory, 'save.json');
+  try {
+    writeSave(file, local.state);
+    state = loadSave(file, createInitialState, content);
+    state = reduce(state, { type: 'PASS_TURN' }, content);
+    state = land(state, planet, location.id);
+    assert.ok(buildScreenView(state, content).site.places.some(place => place.id === holder));
+    assert.equal(state.referralHops[clue.id], 2);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(directory);
+  }
+});
+
+test('a fully precise clue produces a free referral to its holder', () => {
+  const rules = structuredClone(content);
+  rules.config.informants = { cluePrice: 17, paidClueChance: 1 };
+  let state = startGame('referral-choice');
+  const clue = [...rules.clues].sort((a, b) => a.order - b.order)[0];
+  const key = state.keyEventAssignments.find(entry => entry.id === `clue:${clue.id}`);
+  const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
+  state = land(state, planet, key.locationId);
+  const holder = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
+  const placeId = state.site.places.find(place => !place.hidden && place.types.includes('encounter')).id;
+  state = {
+    ...state,
+    clueLevels: { [clue.artifactId]: 3 },
+    ship: { ...state.ship, credits: 0 },
+    site: { ...state.site, occupants: {
+      ...state.site.occupants,
+      [placeId]: [{ kind: 'encounter', content: { type: 'random', eventId: 'luma_aparece' } }]
+    } }
+  };
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, rules);
+  const action = resolvePadAction(state, rules, { type: 'control', payload: { controlId: 'ask_pieces', value: true } });
+  assert.ok(action);
+  state = reduce(state, action, rules);
+  assert.equal(state.clueLevels[clue.artifactId], 3);
+  assert.equal(state.ship.credits, 0);
+  assert.ok(state.revealedHiddenPlaces.includes(holder));
+  assert.match(state.lastResult, new RegExp(rules.npcs.find(npc => npc.id === clue.npcId).name));
+});
+
+test('friendly event rewards are applied once when helping', () => {
+  for (const payoff of [
+    { type: 'credits', amount: 13 },
+    { type: 'score', amount: 13 },
+    { type: 'item', itemId: content.items[0].id },
+    { type: 'referral' }
+  ]) {
+    const rules = structuredClone(content);
+    rules.events.find(event => event.id === 'luma_aparece').payoff = payoff;
+    validateContent(rules);
+    let state = startGame(`payoff-${payoff.type}`);
+    const planet = state.galaxy.planets[0];
+    state = land(state, planet, planet.locations[0].id);
+    const placeId = state.site.places.find(place => place.types.includes('encounter')).id;
+    state = { ...state, site: { ...state.site, occupants: {
+      [placeId]: [{ kind: 'encounter', content: { type: 'random', eventId: 'luma_aparece' } }]
+    } } };
+    state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, rules);
+    const before = state;
+    state = reduce(state, { type: 'HELP_FRIEND' }, rules);
+    assert.equal(state.artifactScore, before.artifactScore + rules.config.scoring.friendlyNpc
+      + (payoff.type === 'score' ? payoff.amount : 0));
+    if (payoff.type === 'credits') assert.equal(state.ship.credits, before.ship.credits + payoff.amount);
+    if (payoff.type === 'item') assert.ok(state.inventory.includes(payoff.itemId));
+    if (payoff.type === 'referral') assert.equal(state.referredClues.length, 1);
+    assert.equal(reduce(state, { type: 'HELP_FRIEND' }, rules), state);
+  }
+});
 
 test('visits assign all selected content to compatible places, including shared places', () => {
   for (const type of Object.keys(content.places)) {
@@ -107,16 +343,20 @@ test('fixed clue stays on the same place after leaving and until its riddle is s
   const placeId = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
   assert.ok(placeId);
   assert.equal(state.site.placeStatus[placeId], 'unknown');
+  assert.equal(buildScreenView(state, content).site.places.find(place => place.id === placeId), undefined);
+  state = reduce(state, { type: 'EFFECTS', effects: [{ do: 'referral' }] }, content);
   assert.equal(buildScreenView(state, content).site.places.find(place => place.id === placeId).discovery, null);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   assert.equal(state.stage, 'ROOM_RIDDLE');
   assert.equal(state.site.discoveries[placeId], 'clue');
+  assert.equal(buildScreenView(state, content).site.focus, placeId);
   state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Un pez' }, content);
   assert.equal(state.stage, 'ROOM_RIDDLE');
   assert.ok(!state.resolvedKeyEvents.includes(key.id));
   state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
   state = land(state, planet, key.locationId);
   assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), placeId);
+  assert.equal(state.site.placeStatus[placeId], 'seen');
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Una mesa' }, content);
   assert.equal(state.stage, 'ROOM_RESULT');
@@ -125,6 +365,112 @@ test('fixed clue stays on the same place after leaving and until its riddle is s
   state = reduce(state, { type: 'CONTINUE' }, content);
   assert.equal(state.stage, 'ROOM_SCENE');
   assert.equal(buildScreenView(state, content).site.places.find(place => place.id === placeId).discovery, 'clue');
+});
+
+test('landing, selecting an encounter on the pad, returning to the map and leaving', () => {
+  let state;
+  let placeId;
+  for (let index = 0; index < 30 && !placeId; index += 1) {
+    state = startGame(`site-flow-${index}`);
+    const planet = state.galaxy.planets[0];
+    state = land(state, planet, planet.locations[0].id);
+    placeId = Object.entries(state.site.occupants).find(([, entries]) => {
+      const occupant = entries.find(entry => entry.kind !== 'service');
+      return occupant?.content?.type === 'random'
+        && content.events.find(event => event.id === occupant.content.eventId)?.type === 'event';
+    })?.[0];
+  }
+  assert.ok(placeId);
+  assert.equal(reduce(state, { type: 'FINISH_SITE' }, content), state);
+  state = reduce(state, { type: 'FOCUS_SITE_PLACE', placeId }, content);
+  const pad = (controlId, value) => resolvePadAction(state, content, {
+    type: 'control', payload: { controlId, value }
+  });
+  state = reduce(state, pad('mapNavigation', 'select'), content);
+  assert.equal(state.stage, 'ROOM_RESULT');
+  const screen = buildScreenView(state, content);
+  assert.ok(screen.encounter.text);
+  assert.equal(screen.site.focus, placeId);
+  assert.notEqual(state.site.placeStatus[placeId], 'unknown');
+  state = reduce(state, pad('continue', true), content);
+  assert.equal(state.stage, 'ROOM_SCENE');
+  assert.equal(state.site.focusPlaceId, placeId);
+  state = reduce(state, pad('mapNavigation', 'zoomOut'), content);
+  assert.equal(state.stage, 'LOCATION_MAP');
+  assert.equal(state.site, null);
+});
+
+test('helping a place occupant scores once and returns to the same place', () => {
+  let state = startGame('help-at-place');
+  const planet = state.galaxy.planets[0];
+  state = land(state, planet, planet.locations[0].id);
+  const placeId = state.site.places.find(place => place.types.includes('encounter')).id;
+  state = {
+    ...state,
+    site: {
+      ...state.site,
+      occupants: { [placeId]: [{ kind: 'encounter', content: { type: 'random', eventId: 'luma_aparece' } }] }
+    }
+  };
+  const score = state.artifactScore;
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
+  assert.equal(state.stage, 'ROOM_DIALOGUE');
+  assert.equal(buildScreenView(state, content).encounter.visual.id, 'luma');
+  assert.equal(buildScreenView(state, content).site.focus, placeId);
+  state = reduce(state, { type: 'HELP_FRIEND' }, content);
+  assert.equal(state.artifactScore, score + content.config.scoring.friendlyNpc);
+  assert.equal(state.site.placeStatus[placeId], 'done');
+  state = reduce(state, { type: 'HELP_FRIEND' }, content);
+  state = reduce(state, { type: 'CONTINUE' }, content);
+  assert.equal(state.site.focusPlaceId, placeId);
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
+  assert.equal(state.artifactScore, score + content.config.scoring.friendlyNpc);
+});
+
+test('all selectable places score once per player and location across saves and revisits', () => {
+  let state = startGame('complete-places');
+  const planet = state.galaxy.planets[0];
+  const locationId = planet.locations[0].id;
+  state = land(state, planet, locationId);
+  state = { ...state, revealedHiddenPlaces: state.site.places.filter(place => place.hidden).map(place => place.id) };
+  const visitAll = initial => {
+    let current = { ...initial, timeUnits: 1000, site: { ...initial.site, occupants: {} } };
+    for (const place of current.site.places.filter(entry => entry.selectable !== false)) {
+      current = reduce(current, { type: 'SELECT_SITE_PLACE', placeId: place.id }, content);
+      current = reduce(current, { type: 'CONTINUE' }, content);
+    }
+    return current;
+  };
+  const before = state.artifactScore;
+  const focusedOnly = state.site.places[0].id;
+  state = reduce(state, { type: 'FOCUS_SITE_PLACE', placeId: focusedOnly }, content);
+  assert.ok(!state.visitedSitePlaces.includes(focusedOnly));
+  const noTime = reduce({ ...state, timeUnits: 0 }, { type: 'SELECT_SITE_PLACE', placeId: focusedOnly }, content);
+  assert.equal(noTime.stage, 'ROOM_RESULT');
+  assert.ok(!noTime.visitedSitePlaces.includes(focusedOnly));
+  assert.equal(noTime.artifactScore, before);
+  state = visitAll(state);
+  assert.equal(state.artifactScore, before + content.config.scoring.completePlaces);
+  assert.ok(state.completedLocations.includes(locationId));
+  const dir = mkdtempSync(path.join(tmpdir(), 'site-score-'));
+  const file = path.join(dir, 'save.json');
+  try {
+    writeSave(file, state);
+    state = loadSave(file, createInitialState, content);
+    state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
+    state = visitAll(land(state, planet, locationId));
+    assert.equal(state.artifactScore, before + content.config.scoring.completePlaces);
+    state = reduce(state, { type: 'PASS_TURN' }, content);
+    state = land(state, planet, locationId);
+    const teammateBefore = state.artifactScore;
+    state = visitAll(state);
+    assert.equal(state.artifactScore, teammateBefore + content.config.scoring.completePlaces);
+    state = reduce(state, { type: 'PASS_TURN' }, content);
+    assert.equal(state.artifactScore, before + content.config.scoring.completePlaces);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(dir);
+  }
 });
 
 test('fixed artifacts award their finder once and are shared', () => {
@@ -154,6 +500,7 @@ test('a clue resolved by another player cannot be scored again from an interrupt
   const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
   state = land(state, planet, key.locationId);
   const placeId = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
+  state = reduce(state, { type: 'EFFECTS', effects: [{ do: 'referral' }] }, content);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   state = reduce(state, { type: 'PASS_TURN' }, content);
   state = land(state, planet, key.locationId);
@@ -181,7 +528,8 @@ test('multiple occupants resolve separately and an empty place produces a result
       occupants: {
         [placeId]: [
           { kind: 'encounter', content: { type: 'random', eventId: 'senal_misteriosa' } },
-          { kind: 'encounter', content: { type: 'random', eventId: 'descubrimiento_cientifico' } }
+          { kind: 'encounter', content: { type: 'random', eventId: 'descubrimiento_cientifico' } },
+          { kind: 'service', content: null }
         ]
       }
     }
@@ -190,13 +538,14 @@ test('multiple occupants resolve separately and an empty place produces a result
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   assert.equal(state.ship.credits, credits + 20);
   assert.equal(state.site.placeStatus[placeId], 'seen');
-  assert.equal(state.site.occupants[placeId].length, 1);
+  assert.equal(state.site.occupants[placeId].length, 2);
   state = reduce(state, { type: 'CONTINUE' }, content);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   assert.equal(state.ship.credits, credits + 30);
   assert.equal(state.site.placeStatus[placeId], 'done');
-  assert.equal(state.site.occupants[placeId], undefined);
+  assert.deepEqual(state.site.occupants[placeId], [{ kind: 'service', content: null }]);
   state = reduce(state, { type: 'CONTINUE' }, content);
+  state = { ...state, site: { ...state.site, occupants: {} } };
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   assert.equal(state.stage, 'ROOM_RESULT');
   assert.equal(state.lastResult, 'Nada interesante aquí.');

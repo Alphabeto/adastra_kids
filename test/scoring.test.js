@@ -156,7 +156,7 @@ test('travel rewards require no hull damage; event effects show their score reas
     const queued = {
       ...start(rules), stage: 'ROOM_SCENE', currentLocationId: 1,
       site: {
-        locationId: 1, places: [{ id: 'test-place' }], focusPlaceId: 'test-place',
+        locationId: 1, places: [{ id: 'test-place' }, { id: 'other-place' }], focusPlaceId: 'test-place',
         placeStatus: { 'test-place': 'unknown' }, occupants: {
           'test-place': [{ kind: 'encounter', content: { type: 'random', eventId } }]
         }
@@ -217,6 +217,7 @@ test('old saves reconstruct known histories without awarding retroactive or repe
 test('scoring configuration and event score effects reject invalid values', () => {
   for (const change of [
     copy => { delete copy.config.scoring.firstPlanet; },
+    copy => { delete copy.config.scoring.completePlaces; },
     copy => { copy.config.scoring.safeTravel = -1; },
     copy => { copy.config.scoring.defense = 1.5; },
     copy => { copy.events[0].effects.push({ do: 'score', delta: 1.5 }); },

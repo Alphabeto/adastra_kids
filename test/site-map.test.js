@@ -49,6 +49,20 @@ test('site maps are deterministic, do not mutate the catalogue, and depend on lo
   assert.equal(new Set(map.places.map(place => place.id)).size, map.places.length);
 });
 
+test('catalogued hidden places remain hidden without replacing required visible roles', () => {
+  const catalog = structuredClone(placesCatalog);
+  catalog.city.count = [8, 8];
+  const source = catalog.city.places.find(place => place.id === 'cantina');
+  source.hidden = true;
+  const { places } = generateSiteMap('hidden', 123, 'city', catalog, {
+    requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
+  });
+  assert.equal(places.find(place => place.placeId === source.id).hidden, true);
+  for (const role of ['encounter', 'informant', 'key', 'puzzle', 'service']) {
+    assert.ok(places.some(place => !place.hidden && place.types.includes(role)), role);
+  }
+});
+
 test('site maps stay within margins and maintain spacing across densities', () => {
   for (let count = 1; count <= 8; count += 1) {
     const catalog = structuredClone(placesCatalog);

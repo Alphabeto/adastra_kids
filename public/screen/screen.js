@@ -91,6 +91,14 @@ function updateLocationScreen(view) {
       icon.src = place.icon;
       icon.alt = '';
       marker.append(icon);
+      if (place.badge) {
+        const badge = document.createElement('span');
+        badge.className = 'site-occupant';
+        badge.textContent = place.badge;
+        const labels = { '👤': 'Personaje', '⚠': 'Peligro', '❓': 'Encuentro desconocido', '✦': 'Pieza' };
+        badge.setAttribute('aria-label', labels[place.badge] || 'Ocupante');
+        marker.append(badge);
+      }
       if (place.discovery) {
         const symbol = document.createElement('span');
         symbol.className = 'site-discovery';

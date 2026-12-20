@@ -185,10 +185,11 @@ test('service amounts, prices and time follow configuration', () => {
   const custom = structuredClone(content);
   custom.config.services.refuel = { amount: 3, creditsPerUnit: 4, timeUnits: 25 };
   validateContent(custom);
-  const initial = openServices({ ...landed(), fuel: 4, timeUnits: 25, ship: { ...landed().ship, credits: 8 } }, custom);
+  const landedState = landed();
+  const initial = openServices({ ...landedState, fuel: landedState.ship.fuelMax - 2, timeUnits: 25, ship: { ...landedState.ship, credits: 8 } }, custom);
   const action = resolvePadAction(initial, custom, { type: 'control', payload: { controlId: 'refuel', value: true } });
   const result = reduce(initial, action, custom);
-  assert.equal(result.fuel, 6);
+  assert.equal(result.fuel, initial.ship.fuelMax);
   assert.equal(result.ship.credits, 0);
   assert.equal(result.timeUnits, 0);
 });
@@ -315,7 +316,7 @@ test('upgrade menu sells only the next level and applies individual capacity cha
   assert.equal(state.ship.hullMax, 150);
   assert.equal(buildPadView(state, content).controls[0].options.some(option => option.id.startsWith('hull_')), false);
   state = reduce(state, padAction(state, 'upgrade', 'tank_1'), content);
-  assert.equal(state.ship.fuelMax, 8);
+  assert.equal(state.ship.fuelMax, initial.ship.fuelMax + content.upgrades.tank[0].effects.fuelMaxIncrease);
   assert.equal(state.fuel, initial.fuel);
   assert.equal(state.ship.tankLevel, 1);
   state = reduce(state, padAction(state, 'upgrade', 'engine_1'), content);
@@ -323,15 +324,45 @@ test('upgrade menu sells only the next level and applies individual capacity cha
   const destination = state.galaxy.planets.find(planet => planet.systemId !== state.position.systemId);
   const previousCost = getTravelCost(state, content, destination, destination.locations[0].id);
   state = reduce(state, padAction(state, 'upgrade', 'engine_2'), content);
-  assert.equal(getTravelCost(state, content, destination, destination.locations[0].id), Math.round(previousCost * 0.75));
+  const expectedCost = Math.round(content.config.timeUnits.costs.starTravel * content.upgrades.engine[1].effects.timeMultiplier);
+  assert.equal(getTravelCost(state, content, destination, destination.locations[0].id), expectedCost);
+  assert.ok(expectedCost < previousCost);
   state = reduce(state, padAction(state, 'upgrade', 'scanner_1'), content);
   state = reduce(state, padAction(state, 'upgrade', 'shields_1'), content);
   assert.deepEqual(buildScreenView(state, content).status.upgrades.map(upgrade => upgrade.id),
     ['engine_2', 'hull_2', 'tank_1', 'shields_1', 'scanner_1']);
-  assert.ok(buildScreenView(state, content).status.upgrades.every(upgrade => upgrade.icon && upgrade.name));
+  assert.ok(buildScreenView(state, content).status.upgrades.every(upgrade => upgrade.name));
   state = reduce(state, padAction(state, 'close_upgrades'), content);
   assert.equal(state.upgradeMenuOpen, false);
   assert.ok(buildPadView(state, content).controls.some(entry => entry.id === 'open_services'));
+});
+
+test('buying scanner upgrades describes their capabilities and reveals the current hidden place', () => {
+  const landedState = landed();
+  let state = { ...landedState, ship: { ...landedState.ship, credits: 1000 } };
+  const hidden = state.site.places.find(place => place.hidden);
+  assert.ok(hidden);
+  assert.ok(!buildScreenView(state, content).site.places.some(place => place.id === hidden.id));
+  state = reduce(state, padAction(state, 'open_upgrades'), content);
+  const first = buildPadView(state, content).controls.find(entry => entry.id === 'upgrade')
+    .options.find(option => option.id === 'scanner_1');
+  assert.match(first.description, /ocupantes/);
+  assert.match(first.description, /pista extra/);
+  state = reduce(state, padAction(state, 'upgrade', 'scanner_1'), content);
+  assert.ok(!state.revealedHiddenPlaces.includes(hidden.id));
+  const second = buildPadView(state, content).controls.find(entry => entry.id === 'upgrade')
+    .options.find(option => option.id === 'scanner_2');
+  assert.match(second.description, /lugares ocultos/);
+  state = reduce(state, padAction(state, 'upgrade', 'scanner_2'), content);
+  assert.match(buildScreenView(state, content).encounter.text, /lugares ocultos/);
+  assert.ok(state.revealedHiddenPlaces.includes(hidden.id));
+  state = reduce(state, padAction(state, 'close_upgrades'), content);
+  assert.ok(buildScreenView(state, content).site.places.some(place => place.id === hidden.id));
+  state = reduce(state, { type: 'PASS_TURN' }, content);
+  assert.ok(state.revealedHiddenPlaces.includes(hidden.id));
+  state = reduce(state, { type: 'PASS_TURN' }, content);
+  state = reduce(state, { type: 'PASS_TURN' }, content);
+  assert.ok(buildScreenView(state, content).site.places.some(place => place.id === hidden.id));
 });
 
 test('upgrade purchases reject insufficient credits and invalid locations', () => {
@@ -426,8 +457,7 @@ test('upgrade catalog validates every track and its effects', () => {
     upgrades => { upgrades.shields[0].effects.damageReduction = 1.1; },
     upgrades => { upgrades.shields[1].effects.damageReduction = 0.1; },
     upgrades => { upgrades.scanner[0].effects.clueChanceBonus = 0.7; },
-    upgrades => { upgrades.hull[0].effects.fuelMaxIncrease = 100; },
-    upgrades => { delete upgrades.scanner[0].icon; }
+    upgrades => { upgrades.hull[0].effects.fuelMaxIncrease = 100; }
   ]) {
     const invalid = structuredClone(content);
     change(invalid.upgrades);

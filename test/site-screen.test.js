@@ -80,6 +80,21 @@ test('location map renders places, discoveries, other players and updates the sa
   assert.equal(document.querySelector('#sitePlayer'), marker);
   assert.equal(marker.style.left, '70%');
   assert.equal(marker.style.top, '80%');
+  listeners['screen:view']({
+    ...view,
+    site: { ...view.site, places: view.site.places.map(place => place.id === 'two' ? { ...place, badge: '⚠' } : place) }
+  });
+  const badge = document.querySelector('#sitePlaces').children[1].children[1];
+  assert.equal(badge.textContent, '⚠');
+  assert.equal(badge.attributes['aria-label'], 'Peligro');
+  listeners['screen:view']({
+    ...view,
+    stage: 'ROOM_DIALOGUE',
+    encounter: { title: 'Encuentro', text: 'Hola', visual: null }
+  });
+  assert.equal(document.querySelector('#siteMap').hidden, false);
+  assert.equal(document.querySelector('#encounterOverlay').hidden, false);
+  assert.equal(document.querySelector('#encounterTitle').textContent, 'Encuentro');
   listeners['debug:view']({
     state: { site: { focusPlaceId: 'one', places: [{ id: 'one', name: 'Lugar' }], placeStatus: {}, occupants: { one: [{ kind: 'service' }] } } },
     padView: { controls: [] }

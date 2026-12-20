@@ -1,5 +1,6 @@
 import { getPlanetLocations } from './locations.js';
-import { getSitePlaceVisit, isSelectablePlace } from './site-map.js';
+import { getSitePlaceVisit, isSelectablePlace, isVisiblePlace } from './site-map.js';
+import { getInformantClue } from './encounters.js';
 import { getExplorationProgress } from './exploration.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost } from './timeUnits.js';
 import { getClueDestination } from './encounters.js';
@@ -316,8 +317,17 @@ export function buildPadView(state, content) {
       }))
     }];
   } else if (state.stage === 'ROOM_DIALOGUE') {
-    controls = [controlButton('continue', 'Continuar')];
-    if (state.interaction?.kind === 'friend') controls.unshift(controlButton('help_friend', 'Ayudar', 'secondary'));
+    if (['friend', 'bonusClue'].includes(state.interaction?.kind)) {
+      const clue = getInformantClue(state, content, state.interaction.clueId);
+      const price = clue ? state.interaction.cluePrice || 0 : 0;
+      controls = [
+        { ...controlButton('ask_pieces', price ? `Preguntar por las piezas (${price} créditos)` : 'Preguntar por las piezas'),
+          disabled: price > state.ship.credits },
+        ...(state.site?.places.some(place => place.hidden && !isVisiblePlace(state, place, content))
+          ? [controlButton('ask_place', 'Preguntar por el lugar', 'secondary')] : []),
+        controlButton('help_friend', 'Ayudar', 'secondary')
+      ];
+    } else controls = [controlButton('continue', 'Continuar')];
   } else if (state.stage === 'MISSION_COMPLETE') {
     controls = [controlButton('continue', 'Jugar otra vez')];
   } else if (state.stage === 'ENDING') {
@@ -365,6 +375,17 @@ function buildArtifactMarkers(state, content) {
       if (level >= 2) addUnique(markers.hinted.planetIds, placement.planetId);
       if (level >= 3) addUnique(markers.hinted.locationIds, placement.locationId);
     }
+    for (const clueId of state.referredClues || []) {
+      const clue = content.clues.find(entry => entry.id === clueId);
+      if (!clue || state.resolvedKeyEvents.includes(`clue:${clueId}`)
+        || state.collectedArtifacts.includes(clue.artifactId)) continue;
+      const placement = state.keyEventAssignments.find(entry => entry.id === `clue:${clueId}`);
+      const planet = state.galaxy?.planets.find(entry => entry.id === placement?.planetId);
+      if (!planet) continue;
+      addUnique(markers.hinted.systemIds, planet.systemId);
+      addUnique(markers.hinted.planetIds, planet.id);
+      addUnique(markers.hinted.locationIds, placement.locationId);
+    }
   }
   return markers;
 }
@@ -399,6 +420,25 @@ function buildClueJournal(state, content) {
   });
 }
 
+function getOccupantBadge(state, content, place) {
+  if ((state.ship.scannerLevel ?? 0) < content.config.scanner.occupantBadgeMinLevel
+    || !isSelectablePlace(place) || state.site.placeStatus[place.id] === 'done'
+    || (state.visitedSitePlaces || []).includes(place.id)) return null;
+  const { occupant } = getSitePlaceVisit(state, content, place.id);
+  if (!occupant) return null;
+  if (occupant.content?.type === 'key') {
+    const key = state.keyEventAssignments.find(entry => entry.id === occupant.content.keyEventId);
+    if (key?.type === 'artifact') return '✦';
+    return occupant.kind === 'puzzle' ? '❓' : '👤';
+  }
+  if (occupant.content?.type === 'random') {
+    const event = content.events.find(entry => entry.id === occupant.content.eventId);
+    if (event?.type !== 'npc') return '❓';
+    return content.npcs.find(npc => npc.id === event.npcId)?.kind === 'foe' ? '⚠' : '👤';
+  }
+  return '👤';
+}
+
 function buildSiteView(state, content, planet, location, activeCharacter) {
   const site = state.site;
   const focused = site.places.find(place => place.id === site.focusPlaceId);
@@ -428,14 +468,18 @@ function buildSiteView(state, content, planet, location, activeCharacter) {
         || live.site?.locationId !== site.locationId || !site.places.some(place => place.id === placeId)) return [];
       return [{ id: player.id, placeId, image: character.image, color: character.color, name: character.name }];
     }),
-    places: site.places.map(place => ({
-      id: place.id, x: place.x, y: place.y, icon: place.icon,
-      status: site.placeStatus[place.id], selectable: isSelectablePlace(place),
-      discovery: site.discoveries?.[place.id] || null,
-      ...(place.id === site.focusPlaceId ? {
-        name: place.name?.replaceAll('{planet}', planet?.name || '').replaceAll('{location}', location?.name || '')
-      } : {})
-    }))
+    places: site.places.filter(place => isVisiblePlace(state, place, content)).map(place => {
+      const badge = getOccupantBadge(state, content, place);
+      return {
+        id: place.id, x: place.x, y: place.y, icon: place.icon,
+        status: site.placeStatus[place.id], selectable: isSelectablePlace(place),
+        discovery: site.discoveries?.[place.id] || null,
+        ...(badge ? { badge } : {}),
+        ...(place.id === site.focusPlaceId ? {
+          name: place.name?.replaceAll('{planet}', planet?.name || '').replaceAll('{location}', location?.name || '')
+        } : {})
+      };
+    })
   };
 }
 
@@ -619,7 +663,8 @@ export function buildScreenView(state, content, padConnected = false) {
           }
         }
       : null,
-    site: state.stage === 'ROOM_SCENE' && state.site?.locationId === state.currentLocationId
+    site: ['ROOM_SCENE', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)
+      && state.site?.locationId === state.currentLocationId
       && !state.serviceMenuOpen && !state.upgradeMenuOpen
       ? buildSiteView(state, content, planet, selectedLocation, activeCharacter)
       : null,

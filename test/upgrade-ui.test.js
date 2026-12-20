@@ -98,7 +98,9 @@ test('screen renders and clears the active player upgrade icons', () => {
     fakeDirector: { mount() {}, setEnabled() {}, update() {} },
     setInterval, clearInterval, setTimeout, clearTimeout
   });
-  const content = loadContent();
+  const content = structuredClone(loadContent());
+  content.upgrades.shields[0].icon = '🛡️';
+  content.upgrades.scanner[1].icon = '🔍';
   const state = createInitialState(content);
   state.ship.shieldsLevel = 1;
   state.ship.scannerLevel = 2;

@@ -19,6 +19,7 @@ export const EFFECT_NAMES = new Set([
   'revealHotspot',
   'completeLocation',
   'clearPlanet',
+  'referral',
   'goTo'
 ]);
 
@@ -201,6 +202,41 @@ export function applyEffects(state, effects, ctx = {}) {
         if (typeof effect.planetId !== 'string') throw new Error('clearPlanet.planetId debe ser texto.');
         next.clearedPlanets = replaceSlots(next.clearedPlanets, effect.planetId);
         break;
+      case 'referral': {
+        const content = ctx.content;
+        if (!content) throw new Error('referral requiere el contenido del juego.');
+        const clue = [...content.clues].sort((a, b) => a.order - b.order).find(entry => (
+          !next.resolvedKeyEvents.includes(`clue:${entry.id}`)
+          && !next.collectedArtifacts.includes(entry.artifactId)
+        ));
+        if (!clue) {
+          fx.push({ type: 'referral', text: 'No quedan pistas pendientes.' });
+          break;
+        }
+        const placement = next.keyEventAssignments.find(entry => entry.id === `clue:${clue.id}`);
+        const npc = content.npcs.find(entry => entry.id === clue.npcId);
+        const planet = next.galaxy?.planets.find(entry => entry.id === placement?.planetId);
+        const location = planet?.locations.find(entry => entry.id === placement?.locationId);
+        if (!placement || !npc || !planet || !location) throw new Error('No se pudo encontrar al informante de la pista.');
+        const hops = next.referralHops?.[clue.id] ?? 0;
+        next.referralHops = { ...next.referralHops, [clue.id]: Math.min(2, hops + 1) };
+        next.referredClues = replaceSlots(next.referredClues || [], clue.id);
+        let text;
+        if (next.currentLocationId === placement.locationId && next.site?.locationId === placement.locationId) {
+          const holder = Object.entries(next.site.occupants).find(([, entries]) => (
+            entries.some(entry => entry.content?.keyEventId === placement.id)
+          ));
+          const place = next.site.places.find(entry => entry.id === holder?.[0]);
+          if (!place) throw new Error('No se pudo encontrar el lugar del informante.');
+          next.revealedHiddenPlaces = replaceSlots(next.revealedHiddenPlaces || [], place.id);
+          const name = place.name.replaceAll('{planet}', planet.name).replaceAll('{location}', location.name);
+          text = `Pregunta por ${npc.name} en ${name}.`;
+        } else {
+          text = `Pregunta por ${npc.name} en ${location.name}, en ${planet.name}.`;
+        }
+        fx.push({ type: 'referral', clueId: clue.id, text });
+        break;
+      }
       case 'goTo':
         if (typeof effect.locationId !== 'string') throw new Error('goTo.locationId debe ser texto.');
         next.selectedLocationId = effect.locationId;

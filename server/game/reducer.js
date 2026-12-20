@@ -1,9 +1,9 @@
 import { generateGalaxy, moveSelection, moveSystemSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitOccupants, getClueDestination, rollDefense, selectTravelEvent } from './encounters.js';
+import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
-import { generateSiteMap, getSitePlaceVisit, isSelectablePlace, nextFocus } from './site-map.js';
+import { addHiddenPlace, generateSiteMap, getSitePlaceVisit, isSelectablePlace, isVisiblePlace, nextFocus } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
 import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCost, spendTimeUnits } from './timeUnits.js';
 import { createRng, int } from '../../shared/rng.js';
@@ -17,6 +17,9 @@ function completeLanding(state, content, planet, locationId) {
   const map = generateSiteMap(state.seed, locationId, location.type, content.places, {
     requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
   });
+  const fixedClue = state.keyEventAssignments.find(entry => entry.locationId === locationId && entry.type === 'clue');
+  const clue = fixedClue && content.clues.find(entry => entry.id === fixedClue.contentId);
+  map.places.push(addHiddenPlace(map, state.seed, locationId, clue?.riddleId ? 'puzzle' : 'informant'));
   const visit = createVisitOccupants(state, content, locationId, map.places);
   const before = new Set(state.personalVisitedLocations);
   const after = new Set([...before, locationId]);
@@ -61,9 +64,14 @@ function completeLanding(state, content, planet, locationId) {
       locationId,
       places: map.places,
       occupants: visit.occupants,
-      focusPlaceId: map.places[0].id,
+      focusPlaceId: map.places.find(place => !place.hidden && isSelectablePlace(place)).id,
       currentPlaceId: null,
-      placeStatus: Object.fromEntries(map.places.map(place => [place.id, 'unknown'])),
+      placeStatus: Object.fromEntries(map.places.map(place => [
+        place.id,
+        (state.visitedSitePlaces || []).includes(place.id)
+          ? (visit.occupants[place.id]?.length ? 'seen' : 'done')
+          : 'unknown'
+      ])),
       explorationPaid: false,
       activeOccupant: null
     },
@@ -197,57 +205,9 @@ function sendShipAdrift(state, content) {
   };
 }
 
-function finishPlayerLocation(state, content) {
-  const roomIndex = state.roomIndex + 1;
-  const currentPlanet = state.galaxy?.planets.find(entry => entry.id === state.currentPlanetId);
-  const completedLocations = state.currentLocationId
-    ? [...new Set([...(state.completedLocations || []), state.currentLocationId])]
-    : state.completedLocations || [];
-  if ((state.collectedArtifacts || []).length === content.artifacts.length) {
-    return {
-      ...state,
-      stage: 'MISSION_COMPLETE',
-      roomIndex,
-      completedLocations,
-      interaction: null,
-      site: null
-    };
-  }
-  const nextLocation = currentPlanet
-    ? getPlanetLocations(currentPlanet).find(location => !completedLocations.includes(location.id))
-    : null;
-  if (nextLocation) {
-    return {
-      ...state,
-      stage: 'LOCATION_MAP',
-      roomIndex,
-      selectedLocationId: nextLocation.id,
-      completedLocations,
-      travel: null,
-      interaction: null,
-      site: null
-    };
-  }
-  return {
-    ...state,
-    stage: 'GALAXY_MAP',
-    roomIndex,
-    selectedSystemId: state.currentSystemId || state.selectedSystemId,
-    currentSystemId: null,
-    selectedPlanetId: null,
-    selectedLocationId: null,
-    currentPlanetId: null,
-    currentLocationId: null,
-    travel: null,
-    mapNavigation: null,
-    interaction: null,
-    completedLocations,
-    site: null
-  };
-}
-
 function withEffectResult(state, effects, content) {
   const result = applyEffects(state, effects, {
+    content,
     cargoSlots: state.cargoSlots,
     maxHealth: state.maxHealth,
     maxTimeUnits: content.config.timeUnits.max,
@@ -308,6 +268,8 @@ function bonusClueResult(state, interaction, content) {
 
 function beginSiteInteraction(state, content, next) {
   const base = { ...state, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
+  const informantRandom = createRng(`${state.seed}:${state.activePlayerId}:${state.currentLocationId}:${state.site?.currentPlaceId}:${state.encounterCounter}:informant`);
+  const cluePrice = informantRandom() < content.config.informants.paidClueChance ? content.config.informants.cluePrice : 0;
   if (next.type === 'bonusClue') {
     const clue = content.clues.find(entry => entry.id === next.clueId);
     if (!clue || state.collectedArtifacts.includes(clue.artifactId)
@@ -323,6 +285,7 @@ function beginSiteInteraction(state, content, next) {
         kind: 'bonusClue',
         clueId: clue.id,
         roll: next.roll,
+        cluePrice,
         visual: { category: 'npc', id: npc.id, image: npc.image },
         title: npc.name,
         text: '¡Tripulación! He oído algo que puede ayudaros a encontrar una pieza.'
@@ -409,6 +372,7 @@ function beginSiteInteraction(state, content, next) {
     lastResult: '',
     interaction: {
       kind: isFoe ? 'foe' : 'friend',
+      ...(!isFoe ? { cluePrice, roll: int(informantRandom, 1, 100), payoff: event.payoff } : {}),
       visual: { category: 'npc', id: npc.id, image: event.image || npc.image },
       title: npc.name,
       text: isFoe ? npc.defenseText : (npc.dialogue[0] || npc.description)
@@ -431,7 +395,7 @@ function finishSiteInteraction(state) {
       activeOccupant: null,
       placeStatus: {
         ...state.site.placeStatus,
-        [active.placeId]: remaining.length ? 'seen' : 'done'
+        [active.placeId]: remaining.some(occupant => occupant.kind !== 'service') ? 'seen' : 'done'
       }
     }
   };
@@ -440,7 +404,7 @@ function finishSiteInteraction(state) {
 function selectSitePlace(state, content, placeId) {
   if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
     || state.site?.locationId !== state.currentLocationId
-    || !state.site?.places.some(place => place.id === placeId && isSelectablePlace(place))) return state;
+    || !state.site?.places.some(place => place.id === placeId && isSelectablePlace(place) && isVisiblePlace(state, place, content))) return state;
   const { entries, index, occupant, cost } = getSitePlaceVisit(state, content, placeId);
   const occupants = { ...state.site.occupants };
   if (entries.length) occupants[placeId] = entries;
@@ -454,11 +418,20 @@ function selectSitePlace(state, content, placeId) {
   if (!canAfford(state, cost)) {
     return { ...state, stage: 'ROOM_RESULT', site: { ...state.site, focusPlaceId: placeId }, lastResult: 'No tienes suficiente tiempo para visitar este lugar.' };
   }
+  const visitedSitePlaces = [...new Set([...(state.visitedSitePlaces || []), placeId])];
+  const scoredSiteLocations = state.scoredSiteLocations || [];
+  const complete = !scoredSiteLocations.includes(state.currentLocationId)
+    && site.places.filter(isSelectablePlace).every(place => visitedSitePlaces.includes(place.id));
   const discovery = occupant?.content?.type === 'key'
     ? state.keyEventAssignments.find(entry => entry.id === occupant.content.keyEventId)?.type
     : occupant?.content?.type === 'bonusClue' ? 'clue' : null;
   const ready = {
-    ...spendTimeUnits(state, cost),
+    ...awardScore(spendTimeUnits(state, cost), complete ? content.config.scoring.completePlaces : 0),
+    visitedSitePlaces,
+    scoredSiteLocations: complete ? [...scoredSiteLocations, state.currentLocationId] : scoredSiteLocations,
+    completedLocations: complete
+      ? [...new Set([...(state.completedLocations || []), state.currentLocationId])]
+      : state.completedLocations,
     site: {
       ...site,
       discoveries: discovery ? { ...site.discoveries, [placeId]: discovery } : site.discoveries,
@@ -586,15 +559,25 @@ function resolveTravelChoice(state, choiceId, content) {
   };
 }
 
+function revealScannerPlaces(state, content) {
+  if (!state.site || state.site.locationId !== state.currentLocationId
+    || (state.ship?.scannerLevel ?? 0) < content.config.scanner.hiddenRevealMinLevel) return state;
+  const revealed = new Set(state.revealedHiddenPlaces || []);
+  const size = revealed.size;
+  for (const place of state.site.places) if (place.hidden) revealed.add(place.id);
+  return revealed.size === size ? state : { ...state, revealedHiddenPlaces: [...revealed] };
+}
+
 export function reduce(state, action, content) {
   if (state.recoveryTurns > 0 && !['PASS_TURN', 'RESET'].includes(action.type)
     && !(state.stage === 'TRAVEL_RESULT' && action.type === 'CONTINUE')) return state;
   if (['TRAVEL_CHOICE', 'TRAVEL_RESULT'].includes(state.stage)
     && !['RESOLVE_TRAVEL', 'CONTINUE', 'RESET'].includes(action.type)) return state;
   if (state.stage === 'TRAVEL_ADRIFT' && !['PASS_TURN', 'RESET'].includes(action.type)) return state;
-  const baseState = state.showStarPath && action.type !== 'TOGGLE_STAR_PATH'
-    ? { ...state, showStarPath: false, travelWarning: null }
-    : state.travelWarning ? { ...state, travelWarning: null } : state;
+  const scanned = revealScannerPlaces(state, content);
+  const baseState = scanned.showStarPath && action.type !== 'TOGGLE_STAR_PATH'
+    ? { ...scanned, showStarPath: false, travelWarning: null }
+    : scanned.travelWarning ? { ...scanned, travelWarning: null } : scanned;
   let nextState = reduceAction(baseState, action, content);
   if (nextState === state) return state;
   if (nextState.stage === 'ROOM_RESULT') nextState = finishSiteInteraction(nextState);
@@ -611,6 +594,7 @@ export function reduce(state, action, content) {
     });
     if (shipAdrift) nextState = { ...nextState, stage: 'TRAVEL_RESULT', travel: { type: 'adrift' } };
   }
+  nextState = revealScannerPlaces(nextState, content);
   return nextState.activePlayerId === state.activePlayerId
     ? saveActivePlayer(nextState)
     : nextState;
@@ -716,20 +700,7 @@ function reduceAction(state, action, content) {
             interaction: null
           };
         }
-        if (state.interaction?.kind === 'bonusClue') {
-          const clue = content.clues.find(entry => entry.id === state.interaction.clueId);
-          if (state.collectedArtifacts.includes(clue.artifactId) || state.revealedClues.includes(clue.id)
-            || (state.clueLevels?.[clue.artifactId] ?? -1) >= 3) {
-            return { ...state, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Esta pista ya se ha descubierto.' };
-          }
-          return {
-            ...bonusClueResult(state, state.interaction, content),
-            stage: 'ROOM_RESULT',
-            resultVisual: state.interaction.visual,
-            interaction: null
-          };
-        }
-        return { ...state, stage: 'ROOM_RESULT', resultVisual: state.interaction?.visual, interaction: null };
+        return state;
       }
       if (state.stage === 'ROOM_RESULT') {
         if (state.collectedArtifacts.length === content.artifacts.length) {
@@ -749,7 +720,7 @@ function reduceAction(state, action, content) {
     case 'FOCUS_SITE_PLACE':
       if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
         || state.site?.locationId !== state.currentLocationId
-        || !state.site?.places.some(place => place.id === action.placeId && isSelectablePlace(place))) return state;
+        || !state.site?.places.some(place => place.id === action.placeId && isSelectablePlace(place) && isVisiblePlace(state, place, content))) return state;
       return {
         ...state,
         site: {
@@ -767,7 +738,7 @@ function reduceAction(state, action, content) {
     case 'NAVIGATE_SITE': {
       if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
         || state.site?.locationId !== state.currentLocationId || !state.site) return state;
-      const placeId = nextFocus(state.site.places, state.site.focusPlaceId, action.direction);
+      const placeId = nextFocus(state.site.places.filter(place => isVisiblePlace(state, place, content)), state.site.focusPlaceId, action.direction);
       if (placeId === state.site.focusPlaceId) return state;
       return reduceAction(state, { type: 'FOCUS_SITE_PLACE', placeId }, content);
     }
@@ -775,20 +746,64 @@ function reduceAction(state, action, content) {
     case 'SELECT_SITE_PLACE':
       return selectSitePlace(state, content, action.placeId);
 
-    case 'FINISH_SITE':
-      if (state.stage !== 'ROOM_SCENE' || !state.site || state.site.locationId !== state.currentLocationId
-        || state.serviceMenuOpen || state.upgradeMenuOpen || state.inventoryOpen) return state;
-      return finishPlayerLocation(state, content);
+    case 'ASK_INFORMANT': {
+      if (state.stage !== 'ROOM_DIALOGUE' || !['friend', 'bonusClue'].includes(state.interaction?.kind)) return state;
+      if (action.topic === 'place') {
+        const hidden = state.site?.places.find(place => place.hidden && !isVisiblePlace(state, place, content));
+        if (!hidden) return state;
+        const planet = state.galaxy.planets.find(entry => entry.id === state.currentPlanetId);
+        const location = planet?.locations.find(entry => entry.id === state.currentLocationId);
+        const name = hidden.name.replaceAll('{planet}', planet?.name || '').replaceAll('{location}', location?.name || '');
+        return {
+          ...state,
+          stage: 'ROOM_RESULT',
+          revealedHiddenPlaces: [...(state.revealedHiddenPlaces || []), hidden.id],
+          lastResult: `Hay un lugar oculto: ${name}.`,
+          resultVisual: state.interaction.visual,
+          interaction: null
+        };
+      }
+      if (action.topic !== 'pieces') return state;
+      const clue = getInformantClue(state, content, state.interaction.clueId);
+      if (!clue) {
+        const result = withEffectResult(state, [{ do: 'referral' }], content);
+        const referral = result.fx.find(entry => entry.type === 'referral');
+        const fallback = referral.clueId ? result : awardScore(result, content.config.scoring.friendlyNpc);
+        return { ...fallback, stage: 'ROOM_RESULT', resultVisual: state.interaction.visual, interaction: null,
+          lastResult: [referral.text, referral.clueId ? '' : pointsText(content.config.scoring.friendlyNpc, 'compartir información')].filter(Boolean).join(' ') };
+      }
+      const price = state.interaction.cluePrice || 0;
+      if (state.ship.credits < price) return state;
+      const paid = { ...state, ship: { ...state.ship, credits: state.ship.credits - price } };
+      const result = bonusClueResult(paid, { clueId: clue.id, roll: state.interaction.roll }, content);
+      return { ...result, stage: 'ROOM_RESULT', resultVisual: state.interaction.visual, interaction: null,
+        lastResult: [result.lastResult, price ? `Entregas ${price} créditos.` : ''].filter(Boolean).join(' ') };
+    }
 
     case 'HELP_FRIEND': {
-      if (state.stage !== 'ROOM_DIALOGUE' || state.interaction?.kind !== 'friend') return state;
+      if (state.stage !== 'ROOM_DIALOGUE' || !['friend', 'bonusClue'].includes(state.interaction?.kind)) return state;
       const points = content.config.scoring.friendlyNpc;
+      const payoff = state.interaction.payoff;
+      const effects = [{ do: 'score', delta: points }];
+      if (payoff?.type === 'credits') effects.push({ do: 'credits', delta: payoff.amount });
+      if (payoff?.type === 'score') effects.push({ do: 'score', delta: payoff.amount });
+      if (payoff?.type === 'item') effects.push({ do: 'giveItem', itemId: payoff.itemId });
+      if (payoff?.type === 'referral') effects.push({ do: 'referral' });
+      const result = withEffectResult(state, effects, content);
+      const extra = payoff?.type === 'credits' ? `Ganáis ${payoff.amount} créditos.`
+        : payoff?.type === 'score' ? pointsText(payoff.amount, 'el encuentro')
+          : payoff?.type === 'item' ? result.fx.some(entry => entry.type === 'inventory_full')
+            ? 'La bodega está llena. Elige un objeto para dejar.'
+            : result.fx.some(entry => entry.type === 'item_gained')
+              ? `Recibís ${content.items.find(item => item.id === payoff.itemId).name}.`
+              : 'Ya tienes este objeto.'
+            : result.fx.find(entry => entry.type === 'referral')?.text;
       return {
-        ...awardScore(state, points),
+        ...result,
         stage: 'ROOM_RESULT',
-        lastResult: ['¡Gracias por ayudar!', pointsText(points, 'ayudar a un amigo')].filter(Boolean).join(' '),
+        lastResult: ['¡Gracias por ayudar!', pointsText(points, 'ayudar a un amigo'), extra].filter(Boolean).join(' '),
         resultVisual: state.interaction.visual,
-        interaction: null
+        interaction: result.interaction?.type === 'drop_item' ? result.interaction : null
       };
     }
 

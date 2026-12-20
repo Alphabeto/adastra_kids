@@ -123,7 +123,7 @@ test('engine multipliers apply to star jumps, including visited systems', () => 
   const altered = structuredClone(content);
   altered.config.timeUnits.costs.starTravel = 3;
   altered.upgrades.engine[2].effects.timeMultiplier = 0.1;
-  altered.upgrades.engine[2].effects.fuelMultiplier = 2.6;#
+  altered.upgrades.engine[2].effects.fuelMultiplier = 2.6;
   const advanced = { ...state, ship: { ...state.ship, engineLevel: 3 } };
   assert.equal(getStarTravelCost(advanced, altered), 1);
   assert.equal(getStarFuelCost(advanced, altered), 3);

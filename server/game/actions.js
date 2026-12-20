@@ -14,6 +14,8 @@ const buttonActions = {
   open_upgrades: { type: 'OPEN_UPGRADES' },
   close_upgrades: { type: 'CLOSE_UPGRADES' },
   help_friend: { type: 'HELP_FRIEND' },
+  ask_pieces: { type: 'ASK_INFORMANT', topic: 'pieces' },
+  ask_place: { type: 'ASK_INFORMANT', topic: 'place' },
   skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },
   skill_labia: { type: 'ROOM_ACTION', skill: 'labia' },
   skill_agilidad: { type: 'ROOM_ACTION', skill: 'agilidad' },

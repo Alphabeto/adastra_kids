@@ -126,6 +126,8 @@ io.on('connection', socket => {
       showStarPath: false,
       teamVisitedLocations: [],
       revealedHiddenPlaces: [],
+      referralHops: {},
+      referredClues: [],
       roomIndex: 0,
       turnIndex: 0,
       absoluteDay: 3546,

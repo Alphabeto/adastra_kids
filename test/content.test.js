@@ -63,6 +63,7 @@ test('validates place catalogues and their entries', () => {
     [places => { places.forest.count = [1]; }, /count debe ser un rango válido/],
     [places => { places.forest.places[1].id = places.forest.places[0].id; }, /id duplicado/],
     [places => { places.forest.places[0].name = ''; }, /name no puede estar vacío/],
+    [places => { places.forest.places[0].hidden = 'sí'; }, /hidden debe ser booleano/],
     [places => { delete places.forest.places[0].icon; }, /icon/],
     [places => { places.forest.places[0].icon = '/img/places/missing.png'; }, /icon debe ser una ruta SVG/],
     [places => { places.forest.places[0].types = ['unknown']; }, /types debe contener tipos de lugar válidos/],
@@ -89,6 +90,14 @@ test('validates place catalogues and their entries', () => {
     const invalid = copyContent(original);
     change(invalid.places);
     assert.throws(() => validateContent(invalid), error);
+  }
+});
+
+test('scanner thresholds must name existing upgrade levels', () => {
+  for (const [field, value] of [['occupantBadgeMinLevel', 0], ['hiddenRevealMinLevel', 3]]) {
+    const invalid = copyContent(loadContent());
+    invalid.config.scanner[field] = value;
+    assert.throws(() => validateContent(invalid), /config\.json\.scanner/);
   }
 });
 

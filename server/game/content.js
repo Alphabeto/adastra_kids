@@ -67,6 +67,15 @@ function assertUniqueIds(entries, label, validateId = assertString) {
   return ids;
 }
 
+function validatePayoff(payoff, label, idsByCollection) {
+  assertFields(payoff, ['type'], label);
+  assert(['cluePrecision', 'referral', 'credits', 'score', 'item'].includes(payoff.type), `${label}.type no es válido.`);
+  if (['credits', 'score'].includes(payoff.type)) {
+    assert(Number.isSafeInteger(payoff.amount) && payoff.amount > 0, `${label}.amount debe ser positivo.`);
+  }
+  if (payoff.type === 'item') assert(idsByCollection.items.has(payoff.itemId), `${label}.itemId no es válido.`);
+}
+
 export function validateContent(content) {
   const collectionFields = [
     'characters', 'classes', 'missions', 'rooms', 'items',
@@ -98,6 +107,7 @@ export function validateContent(content) {
         assertString(place[field], `${placeLabel}.${field}`);
         assert(place[field].trim().length > 0, `${placeLabel}.${field} no puede estar vacío.`);
       }
+      if (place.hidden !== undefined) assert(typeof place.hidden === 'boolean', `${placeLabel}.hidden debe ser booleano.`);
       assert(/^\/img\/places\/[\w-]+\.svg$/.test(place.icon), `${placeLabel}.icon debe ser una ruta SVG en /img/places/.`);
       assert(Array.isArray(place.types) && place.types.length > 0
         && place.types.every(type => placeTypes.has(type)),
@@ -109,7 +119,7 @@ export function validateContent(content) {
   }
   for (const type of ['Orbit', 'city']) {
     const catalogue = Object.hasOwn(content.places, type) ? content.places[type] : content.places.default;
-    assert(catalogue.places.some(place => place.types.includes('service')),
+    assert(catalogue.places.some(place => !place.hidden && place.types.includes('service')),
       `places.json.${type} debe ofrecer un lugar de tipo service.`);
   }
   for (const type of Object.keys(content.places)) {
@@ -182,7 +192,7 @@ export function validateContent(content) {
   assert(config.ship.hull <= config.ship.hullMax, 'config.json.ship.hull no puede superar hullMax.');
   assert(config.ship.fuel <= config.ship.fuelMax, 'config.json.ship.fuel no puede superar fuelMax.');
   assert(config.ship.engineLevel <= content.upgrades.engine.length, 'config.json.ship.engineLevel no existe en upgrades.json.');
-  const scoringFields = ['artifactCredits', 'firstPlanet', 'firstSystem', 'completePlanet', 'completeSystem',
+  const scoringFields = ['artifactCredits', 'firstPlanet', 'firstSystem', 'completePlanet', 'completeSystem', 'completePlaces',
     'riddlePerDifficulty', 'defense', 'safeTravel', 'friendlyNpc'];
   assertFields(config.scoring, scoringFields, 'config.json.scoring');
   for (const field of scoringFields) {
@@ -239,6 +249,17 @@ export function validateContent(content) {
     'config.json.keyEvents.firstClueMaxSystemDistance debe ser un entero no negativo.'
   );
   assertString(config.keyEvents.chainHint, 'config.json.keyEvents.chainHint');
+  assertFields(config.informants, ['cluePrice', 'paidClueChance'], 'config.json.informants');
+  assert(Number.isSafeInteger(config.informants.cluePrice) && config.informants.cluePrice >= 0,
+    'config.json.informants.cluePrice debe ser un entero no negativo.');
+  assert(Number.isFinite(config.informants.paidClueChance) && config.informants.paidClueChance >= 0
+    && config.informants.paidClueChance <= 1, 'config.json.informants.paidClueChance debe estar entre 0 y 1.');
+  assertFields(config.scanner, ['occupantBadgeMinLevel', 'hiddenRevealMinLevel'], 'config.json.scanner');
+  for (const field of ['occupantBadgeMinLevel', 'hiddenRevealMinLevel']) {
+    assert(Number.isInteger(config.scanner[field]) && config.scanner[field] >= 1
+      && config.scanner[field] <= content.upgrades.scanner.length,
+    `config.json.scanner.${field} debe ser un nivel de escáner existente.`);
+  }
   assertFields(config.timeUnits, ['start', 'perTurn', 'max', 'minActionCost', 'costs'], 'config.json.timeUnits');
   for (const key of ['start', 'perTurn', 'max', 'minActionCost']) {
     assert(Number.isInteger(config.timeUnits[key]) && config.timeUnits[key] >= 0, `config.json.timeUnits.${key} debe ser un entero no negativo.`);
@@ -358,6 +379,7 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
       if (field === 'npcs' && entry.kind !== undefined) {
         assert(['friend', 'foe'].includes(entry.kind), `${label}.kind debe ser "friend" o "foe".`);
         if (entry.kind === 'foe') assertString(entry.defenseText, `${label}.defenseText`);
+        if (entry.kind === 'friend') validatePayoff(entry.payoff, `${label}.payoff`, idsByCollection);
       }
     }
   }
@@ -420,6 +442,10 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
       validateEffectList(event.effects, `${label}.effects`);
     } else {
       assert(idsByCollection.npcs.has(event.npcId), `${label} hace referencia al NPC desconocido "${event.npcId}".`);
+      if (content.npcs.find(npc => npc.id === event.npcId)?.kind === 'friend') {
+        assertFields(event, ['payoff'], label);
+        validatePayoff(event.payoff, `${label}.payoff`, idsByCollection);
+      }
     }
   }
   assert(content.events.length > 0, 'events.json debe contener al menos un encuentro.');

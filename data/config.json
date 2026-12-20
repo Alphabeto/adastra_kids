@@ -13,6 +13,7 @@
     "firstSystem": 10,
     "completePlanet": 20,
     "completeSystem": 40,
+    "completePlaces": 20,
     "riddlePerDifficulty": 10,
     "defense": 10,
     "safeTravel": 5,
@@ -36,6 +37,8 @@
     "firstClueMaxSystemDistance": 1,
     "chainHint": "Alguien en este sistema quizá sepa dónde está lo que andais buscando."
   },
+  "informants": { "cluePrice": 10, "paidClueChance": 0.33 },
+  "scanner": { "occupantBadgeMinLevel": 1, "hiddenRevealMinLevel": 2 },
   "timeUnits": {
     "start": 500,
     "perTurn": 500,

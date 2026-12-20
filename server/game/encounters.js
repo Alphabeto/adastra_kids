@@ -51,6 +51,16 @@ export function getClueDestination(state, content, artifactId, level) {
   return { artifact: artifact.name, destination: destinations[level] };
 }
 
+export function getInformantClue(state, content, preferredId) {
+  const pending = content.clues.filter(clue => (
+    !state.collectedArtifacts.includes(clue.artifactId)
+    && !state.revealedClues.includes(clue.id)
+  ));
+  const clue = pending.find(entry => entry.id === preferredId)
+    || pending.sort((a, b) => a.order - b.order)[0];
+  return clue && (state.clueLevels?.[clue.artifactId] ?? -1) < 3 ? clue : null;
+}
+
 export function assignKeyEvents(seed, galaxy, content) {
   const clues = [...content.clues].sort((first, second) => first.order - second.order);
   const random = createRng(`${seed}:key-events`);
@@ -152,7 +162,7 @@ export function createVisitOccupants(state, content, locationId, places) {
     occupants[place.id].push(occupant);
   };
   const placeFor = (role, rng) => {
-    const candidates = places.filter(place => place.types.includes(role));
+    const candidates = places.filter(place => !place.hidden && place.types.includes(role));
     if (!candidates.length) throw new RangeError(`No hay un lugar compatible con ${role} en ${locationId}.`);
     return candidates[int(rng, 0, candidates.length - 1)];
   };
@@ -163,13 +173,14 @@ export function createVisitOccupants(state, content, locationId, places) {
     const clue = keyEvent.type === 'clue' && content.clues.find(item => item.id === keyEvent.contentId);
     if (keyEvent.type === 'clue' && !clue) throw new Error(`No se pudo encontrar la pista ${keyEvent.contentId}.`);
     const kind = clue ? (clue.riddleId ? 'puzzle' : 'informant') : 'key';
-    add(placeFor(kind, fixedRandom), { kind, content: entry });
+    const hidden = keyEvent.type === 'clue' && places.find(place => place.hidden && place.types.includes(kind));
+    add(hidden || placeFor(kind, fixedRandom), { kind, content: entry });
   }
   for (const entry of visit.encounters) {
     add(placeFor('encounter', random), { kind: 'encounter', content: entry });
   }
   if (visit.bonusClue) add(placeFor('informant', random), { kind: 'informant', content: visit.bonusClue });
-  for (const place of places.filter(entry => entry.types.includes('service'))) {
+  for (const place of places.filter(entry => !entry.hidden && entry.types.includes('service'))) {
     add(place, { kind: 'service', content: null });
   }
   return { occupants, encounterCounter: visit.encounterCounter };

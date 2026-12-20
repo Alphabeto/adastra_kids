@@ -2,6 +2,7 @@
   {
     "id": "bip",
     "name": "BIP",
+    "payoff": { "type": "cluePrecision" },
     "description": "El robot de a bordo, siempre dispuesto a ayudar.",
     "dialogue": ["¡BIP! Recordad mirar bien a vuestro alrededor."]
   },
@@ -9,6 +10,7 @@
     "id": "luma",
     "name": "Luma",
     "kind": "friend",
+    "payoff": { "type": "cluePrecision" },
     "image": "/img/character/char2.png",
     "description": "Una cartógrafa alienígena simpática y curiosa.",
     "dialogue": ["¡Hola, exploradores! ¿Os ayudo a buscar?"]
@@ -17,6 +19,7 @@
     "id": "tiko",
     "name": "Tiko",
     "kind": "friend",
+    "payoff": { "type": "cluePrecision" },
     "image": "/img/character/char3.png",
     "description": "Un explorador reptiliano que conoce muchos planetas.",
     "dialogue": ["Este planeta ya no tiene secretos para mí."]
@@ -43,6 +46,7 @@
     "id": "bruno",
     "name": "Bruno",
     "kind": "friend",
+    "payoff": { "type": "cluePrecision" },
     "image": "/img/character/char1.png",
     "description": "Un mecánico espacial que siempre está listo para ayudar.",
     "dialogue": ["¡Hola, tripulación! Me encanta descubrir lugares nuevos."]

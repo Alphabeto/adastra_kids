@@ -7,6 +7,33 @@ export function isSelectablePlace(place) {
   return place.selectable !== false && place.type !== 'scenery' && !place.types?.includes('scenery');
 }
 
+export function isVisiblePlace(state, place, content) {
+  return !place.hidden || (state.revealedHiddenPlaces || []).includes(place.id)
+    || (state.ship?.scannerLevel ?? 0) >= content.config.scanner.hiddenRevealMinLevel;
+}
+
+export function addHiddenPlace(map, seed, locationId, role) {
+  const candidates = map.places.filter(place => !place.hidden && place.types.includes(role));
+  if (!candidates.length) throw new Error(`No hay un lugar compatible con ${role} en ${locationId}.`);
+  const random = createRng(`${seed}:${locationId}:hidden-place:${role}`);
+  const source = candidates[int(random, 0, candidates.length - 1)];
+  const positions = Array.from({ length: 25 }, (_, index) => ({
+    x: 0.1 + (index % 5) * 0.2,
+    y: 0.1 + Math.floor(index / 5) * 0.2
+  }));
+  positions.sort((a, b) => {
+    const distance = point => Math.min(...map.places.map(place => Math.hypot(place.x - point.x, place.y - point.y)));
+    return distance(b) - distance(a);
+  });
+  return {
+    ...source,
+    id: `site:${locationId}:hidden:${source.placeId}`,
+    name: `Rincón secreto de ${source.name}`,
+    ...positions[0],
+    hidden: true
+  };
+}
+
 export function getSitePlaceVisit(state, content, placeId) {
   const entries = (state.site.occupants[placeId] || []).filter(occupant => {
     if (occupant.content?.type === 'key') {
@@ -58,7 +85,7 @@ export function nextFocus(places, current, dir) {
 
 function selectWithRoles(candidates, count, roles, nameKey, index = 0, selected = [], names = new Set()) {
   if (selected.length === count) {
-    return roles.every(role => selected.some(place => place.types.includes(role))) ? selected : null;
+    return roles.every(role => selected.some(place => !place.hidden && place.types.includes(role))) ? selected : null;
   }
   if (candidates.length - index < count - selected.length) return null;
   for (let cursor = index; cursor < candidates.length; cursor += 1) {
@@ -87,7 +114,7 @@ export function generateSiteMap(seed, locationId, locationType, placesCatalog, {
 
   const random = createRng(JSON.stringify([seed, locationId, locationType, 'site-map']));
   let count = int(random, min, Math.min(max, uniqueNames.size));
-  const services = catalogue.places.filter(place => place.types.includes('service'));
+  const services = catalogue.places.filter(place => !place.hidden && place.types.includes('service'));
   let selected;
   if (requiredRoles.length) {
     const candidates = shuffle(random, catalogue.places);
@@ -129,6 +156,7 @@ export function generateSiteMap(seed, locationId, locationType, placesCatalog, {
         name: place.name,
         icon: place.icon,
         types: [...place.types],
+        ...(place.hidden ? { hidden: true } : {}),
         x: EDGE_MARGIN + (cell % columns + 0.5 + (random() * 2 - 1) * JITTER) * width,
         y: EDGE_MARGIN + (Math.floor(cell / columns) + 0.5 + (random() * 2 - 1) * JITTER) * height
       };

@@ -84,6 +84,7 @@
     "name": "Luma aparece",
     "type": "npc",
     "npcId": "luma",
+    "payoff": { "type": "cluePrecision" },
     "weight": 2
   },
   {
@@ -91,6 +92,7 @@
     "name": "Tiko aparece",
     "type": "npc",
     "npcId": "tiko",
+    "payoff": { "type": "cluePrecision" },
     "weight": 2
   },
   {
@@ -112,6 +114,7 @@
     "name": "Bruno aparece",
     "type": "npc",
     "npcId": "bruno",
+    "payoff": { "type": "cluePrecision" },
     "weight": 1
   },
   {
