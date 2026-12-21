@@ -13,8 +13,8 @@
     "name": "Avería del motor",
     "type": "event",
     "weight": 1,
-    "description": "El motor se avería y pierdes 2 de combustible.",
-    "effects": [{ "do": "fuel", "delta": -2 }],
+    "description": "El motor se avería y pierdes 2 de combustible y 50 TU.",
+    "effects": [{ "do": "fuel", "delta": -2 }, { "do": "timeUnits", "delta": -50 }],
     "image": "averia_motor.png"
   },
   {

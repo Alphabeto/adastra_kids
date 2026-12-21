@@ -55,7 +55,9 @@ Los encuentros amistosos requieren un `payoff` de tipo `cluePrecision`, `referra
 
 El servidor envía `pad:view` con `{ turn, prompt, controls }` y actualiza esa vista después de cada acción y cambio de jugador. El mando solo representa los controles; al interactuar envía `{ type: "control", payload: { controlId, value } }`. El servidor valida el control y su valor contra la vista del jugador activo antes de cambiar el estado. La misión y su progreso son compartidos; cada jugador conserva su navegación, ubicación, nave, combustible e inventario.
 
-Al empezar una partida, elegid entre 1 y 6 personajes en el mando y pulsad «Empezar partida». Cada personaje elegido representa a un jugador; no se puede repetir ni hay personajes reservados.
+Al empezar, el mando ofrece «Intro» para repetir la introducción tantas veces como queráis y «Continuar» para elegir personajes. Después, elegid entre 1 y 6 personajes en el mando y pulsad «Empezar partida». Cada personaje elegido representa a un jugador; no se puede repetir ni hay personajes reservados.
+
+Al comenzar la introducción, la pantalla muestra a Cassiopea y el texto de la narración inicial mientras la reproduce mediante la voz española (es-ES) del navegador, si está disponible. «Intro» vuelve a empezar la narración, incluso si aún se estaba reproduciendo. Si el navegador bloquea la reproducción automática, pulsa «Escuchar narración» en la pantalla compartida; la interacción con el mando no desbloquea el audio de otro dispositivo. La disponibilidad y el sonido de las voces dependen del navegador y del sistema.
 
 ## Depuración en pantalla
 

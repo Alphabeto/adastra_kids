@@ -48,6 +48,17 @@ function publishViews() {
   }
 }
 
+function handlePadAction(message) {
+  const action = resolvePadAction(gameState, content, message);
+  if (!action) return;
+  if (action.type === 'REPLAY_INTRO') {
+    io.to('screen').emit('screen:intro');
+    return;
+  }
+  gameState = reduce(gameState, action, content);
+  publishViews();
+}
+
 io.on('connection', socket => {
   socket.on('screen:join', () => {
     socket.join('screen');
@@ -62,10 +73,7 @@ io.on('connection', socket => {
 
   socket.on('screen:debug:action', message => {
     if (!socket.rooms.has('screen') || !socket.debugEnabled) return;
-    const action = resolvePadAction(gameState, content, message);
-    if (!action) return;
-    gameState = reduce(gameState, action, content);
-    publishViews();
+    handlePadAction(message);
   });
 
   socket.on('screen:debug:reset', () => {
@@ -152,10 +160,7 @@ io.on('connection', socket => {
 
   socket.on('pad:action', message => {
     if (socket !== padSocket) return;
-    const action = resolvePadAction(gameState, content, message);
-    if (!action) return;
-    gameState = reduce(gameState, action, content);
-    publishViews();
+    handlePadAction(message);
   });
 
   socket.on('disconnect', () => {

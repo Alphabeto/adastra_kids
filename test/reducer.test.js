@@ -9,10 +9,20 @@ import { getPlanetLocations } from '../server/game/locations.js';
 
 const content = loadContent();
 
-test('starting opens character selection and requires at least one player', () => {
+test('starting opens the replayable intro before character selection', () => {
   let state = createInitialState(content);
   state = reduce(state, { type: 'START_GAME' }, content);
+  assert.equal(state.stage, 'INTRO');
+  assert.deepEqual(buildPadView(state, content).controls.map(control => control.id), ['intro', 'continue']);
+  const replay = { type: 'control', payload: { controlId: 'intro', value: true } };
+  assert.deepEqual(resolvePadAction(state, content, replay), { type: 'REPLAY_INTRO' });
+  assert.equal(reduce(state, { type: 'SELECT_CHARACTER', characterId: 1 }, content), state);
+  const continueAction = resolvePadAction(state, content, {
+    type: 'control', payload: { controlId: 'continue', value: true }
+  });
+  state = reduce(state, continueAction, content);
   assert.equal(state.stage, 'CHARACTER_SELECT');
+  assert.equal(resolvePadAction(state, content, replay), null);
   assert.equal(buildPadView(state, content).controls.find(control => control.id === 'confirm_characters').disabled, true);
   assert.equal(reduce(state, { type: 'CONFIRM_CHARACTERS' }, content), state);
   assert.equal(resolvePadAction(state, content, {
@@ -25,6 +35,7 @@ test('one to six equal players select distinct characters and take turns', () =>
   const choices = [captain, ...content.characters.filter(character => character.id !== captain.id).slice(0, 5)];
   for (let count = 1; count <= 6; count += 1) {
     let state = reduce(createInitialState(content, `players-${count}`), { type: 'START_GAME' }, content);
+    state = reduce(state, { type: 'CONTINUE' }, content);
     for (let index = 0; index < count; index += 1) {
       const options = buildPadView(state, content).controls.find(control => control.id === 'character').options;
       assert.deepEqual(options.map(option => option.id),
@@ -64,6 +75,7 @@ function startMap(seed = 'test-map-seed') {
   let state = createInitialState(content, seed);
   for (const action of [
     { type: 'START_GAME' },
+    { type: 'CONTINUE' },
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },

@@ -86,6 +86,8 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .location-coordinate { position: absolute; top: 24px; right: 28px; color: #a4eff5; font-size: 34px; text-shadow: 0 0 18px #3cd8e8; }
 .encounter-overlay { position: absolute; z-index: 3; top: 50%; left: 50%; width: 70%; height: 80%; transform: translate(-50%, -50%); overflow: hidden; padding: clamp(16px, 2.5vw, 36px); border: 1px solid #8ce7f0; border-radius: 8px; background: #07111bf2; box-shadow: 0 0 28px #32bed044; text-align: center; }
 .encounter-overlay[hidden] { display: none; }
+.opening-overlay { z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 16px; pointer-events: none; }
+.opening-overlay .opening-image { flex: 1 1 0; min-height: 0; height: auto; margin: 0; }
 .encounter-overlay.site-notice { top: auto; bottom: 1%; left: 50%; width: auto; max-width: 70%; height: auto; max-height: 18%; padding: 8px 18px; transform: translateX(-50%); pointer-events: none; }
 .encounter-overlay.site-notice.arriving { animation: none; }
 .encounter-overlay.arriving { animation: encounter-arrive .45s ease-out both; }

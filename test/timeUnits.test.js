@@ -14,7 +14,7 @@ const costs = content.config.timeUnits.costs;
 function startMap(seed = 'tu-seed') {
   let state = createInitialState(content, seed);
   for (const action of [
-    { type: 'START_GAME' }, { type: 'SELECT_CHARACTER', characterId: 1 },
+    { type: 'START_GAME' }, { type: 'CONTINUE' }, { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 }, { type: 'CONFIRM_CHARACTERS' },
     { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' }, { type: 'CONTINUE' }
   ]) state = reduce(state, action, content);

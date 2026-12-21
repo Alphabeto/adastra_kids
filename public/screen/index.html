@@ -83,6 +83,11 @@
           <span id="rollNumber"></span>
           <span id="rollDetails" class="roll-details"></span>
         </div>
+        </div>
+      </section>
+      <section id="openingOverlay" class="encounter-overlay opening-overlay" aria-live="polite" hidden>
+        <img class="encounter-image opening-image" src="/img/character/cassiopea.jpg" alt="Cassiopea">
+        <p id="openingText" class="encounter-text"></p>
       </section>
       <aside id="clueJournal" class="clue-journal" aria-label="Pistas de piezas" hidden>
         <h2>PISTAS DE LA MISIÓN</h2>
@@ -90,6 +95,7 @@
       </aside>
     </section>
     <footer class="bottom" aria-label="Estado de la aventura">
+      <button id="retryNarration" type="button" hidden>Escuchar narración</button>
       <div class="status-connection">
         <span id="connectionIndicator" class="connection-indicator" aria-hidden="true"></span>
         <span id="padStatus">Esperando al mando</span>

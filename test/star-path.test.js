@@ -19,6 +19,7 @@ function startMap() {
   let state = createInitialState(content, 'star-path-test');
   for (const action of [
     { type: 'START_GAME' },
+    { type: 'CONTINUE' },
     { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 },
     { type: 'SELECT_CHARACTER', characterId: 9 },

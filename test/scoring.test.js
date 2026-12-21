@@ -17,7 +17,7 @@ const content = { ...original, config: { ...original.config, travel: { ...origin
 function start(rules = content) {
   let state = createInitialState(rules, 'scoring-test');
   for (const action of [
-    { type: 'START_GAME' }, { type: 'SELECT_CHARACTER', characterId: 1 },
+    { type: 'START_GAME' }, { type: 'CONTINUE' }, { type: 'SELECT_CHARACTER', characterId: 1 },
     { type: 'SELECT_CHARACTER', characterId: 3 }, { type: 'SELECT_CHARACTER', characterId: 9 },
     { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' }, { type: 'CONTINUE' }
   ]) state = reduce(state, action, rules);

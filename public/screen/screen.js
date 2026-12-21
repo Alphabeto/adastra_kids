@@ -10,6 +10,15 @@ const debugPanel = document.querySelector('#debugPanel');
 const debugControls = document.querySelector('#debugControls');
 const qualitySelect = document.querySelector('#debugQuality');
 const renderStats = document.querySelector('#renderStats');
+const retryNarration = document.querySelector('#retryNarration');
+const openingOverlay = document.querySelector('#openingOverlay');
+const speech = window.speechSynthesis;
+const openingNarration = 'La Galaxia esconde cinco artefactos arcanos de gran valor y poderes misteriosos. ¿Quién de vosotros será el primero en encontrarlos? Movéos con cuidado, mis queridos exploradores, pues la Galaxia está llena de peligros, pero también quienes están dispuestos a ayudar por un puñado de créditos.';
+let spanishVoices = [];
+let previousStage = null;
+let narrationAttempt = 0;
+let openingSpeaking = false;
+let openingPending = false;
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
 let threeEnabled = new URLSearchParams(window.location.search).get('no3d') !== '1';
 let director = null;
@@ -23,6 +32,53 @@ let warningKey = null;
 let warningTimer = null;
 debugPanel.hidden = !debugEnabled;
 overlay.classList.add('hidden');
+document.querySelector('#openingText').textContent = openingNarration;
+
+function loadVoices() {
+  spanishVoices = speech.getVoices().filter(voice => voice.lang.replace(/_/g, '-').toLowerCase() === 'es-es');
+}
+
+if (speech && window.SpeechSynthesisUtterance) {
+  loadVoices();
+  speech.addEventListener('voiceschanged', loadVoices);
+}
+
+function speakOpening() {
+  openingOverlay.hidden = false;
+  if (!speech || !window.SpeechSynthesisUtterance) {
+    console.warn('La síntesis de voz no está disponible en esta pantalla.');
+    return;
+  }
+  const attempt = ++narrationAttempt;
+  if (openingPending) speech.cancel();
+  openingSpeaking = false;
+  openingPending = true;
+  const utterance = new window.SpeechSynthesisUtterance(openingNarration);
+  utterance.lang = 'es-ES';
+  if (spanishVoices[0]) utterance.voice = spanishVoices[0];
+  utterance.onstart = () => {
+    if (attempt !== narrationAttempt) return;
+    openingSpeaking = true;
+    openingOverlay.hidden = false;
+    retryNarration.hidden = true;
+  };
+  utterance.onend = () => {
+    if (attempt !== narrationAttempt) return;
+    openingSpeaking = false;
+    openingPending = false;
+    openingOverlay.hidden = true;
+  };
+  utterance.onerror = event => {
+    if (attempt !== narrationAttempt) return;
+    openingSpeaking = false;
+    openingPending = false;
+    console.error('No se pudo reproducir la narración:', event.error);
+    if (event.error === 'not-allowed') retryNarration.hidden = false;
+  };
+  speech.speak(utterance);
+}
+
+retryNarration.addEventListener('click', speakOpening);
 
 function showLocationHtml(view) {
   const isLocationView = [
@@ -261,10 +317,25 @@ import('./space/director.js').then(spaceDirector => {
 });
 
 socket.on('connect', () => {
+  previousStage = null;
   socket.emit('screen:join');
   socket.emit('screen:debug', debugEnabled);
 });
+socket.on('screen:intro', () => {
+  if (currentView?.stage === 'INTRO') speakOpening();
+});
 socket.on('screen:view', view => {
+  if (view.stage === 'TITLE' && previousStage !== 'TITLE') {
+    narrationAttempt += 1;
+    if (openingPending) speech.cancel();
+    openingSpeaking = false;
+    openingPending = false;
+    openingOverlay.hidden = true;
+    retryNarration.hidden = true;
+  }
+  if (previousStage === 'TITLE' && view.stage === 'INTRO') speakOpening();
+  if (view.stage !== 'INTRO' && !openingSpeaking) openingOverlay.hidden = true;
+  previousStage = view.stage;
   const previousView = currentView;
   currentView = view;
   const warning = document.querySelector('#travelWarning');

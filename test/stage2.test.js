@@ -339,11 +339,27 @@ test('version 14 setup saves resume character selection without a fixed player c
   }
 });
 
+test('intro step survives saving and still offers replay and continuation', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-intro-'));
+  const file = path.join(directory, 'game.json');
+  try {
+    const state = reduce(createInitialState(content), { type: 'START_GAME' }, content);
+    writeSave(file, state);
+    const loaded = loadSave(file, createInitialState, content);
+    assert.equal(loaded.stage, 'INTRO');
+    assert.deepEqual(buildPadView(loaded, content).controls.map(control => control.id), ['intro', 'continue']);
+    assert.equal(reduce(loaded, { type: 'CONTINUE' }, content).stage, 'CHARACTER_SELECT');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('six-player setup and turn state survive saving', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'exploradores-six-players-'));
   const file = path.join(directory, 'game.json');
   try {
     let state = reduce(createInitialState(content, 'six-players'), { type: 'START_GAME' }, content);
+    state = reduce(state, { type: 'CONTINUE' }, content);
     for (const character of content.characters.slice(0, 3)) {
       state = reduce(state, { type: 'SELECT_CHARACTER', characterId: character.id }, content);
     }

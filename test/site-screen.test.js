@@ -9,7 +9,7 @@ import { buildScreenView } from '../server/game/views.js';
 function element() {
   const classes = new Set();
   return {
-    children: [], attributes: {}, style: { setProperty(key, value) { this[key] = value; } },
+    children: [], attributes: {}, listeners: {}, style: { setProperty(key, value) { this[key] = value; } },
     classList: {
       add(name) { classes.add(name); },
       remove(name) { classes.delete(name); },
@@ -20,7 +20,7 @@ function element() {
     replaceChildren(...children) { this.children = children; },
     setAttribute(key, value) { this.attributes[key] = String(value); },
     getAttribute(key) { return this.attributes[key] ?? null; },
-    addEventListener() {}
+    addEventListener(name, callback) { this.listeners[name] = callback; }
   };
 }
 
@@ -47,6 +47,7 @@ test('location map renders places, discoveries, other players and updates the sa
     fakeDirector: { mount() {}, setEnabled() {}, update() {} },
     setInterval, clearInterval, setTimeout, clearTimeout
   });
+
   const content = loadContent();
   const view = buildScreenView(createInitialState(content), content);
   view.stage = 'ROOM_SCENE';
@@ -100,4 +101,116 @@ test('location map renders places, discoveries, other players and updates the sa
     padView: { controls: [] }
   });
   assert.match(document.querySelector('#debugSite').textContent, /"kind": "service"/);
+});
+
+test('opening narration plays once per game with a late-loaded Spanish voice and can be retried', () => {
+  const nodes = new Map();
+  const document = {
+    body: element(),
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    },
+    createElement: element,
+    createElementNS: element,
+    addEventListener() {}
+  };
+  const listeners = {};
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const speechListeners = {};
+  const spoken = [];
+  let cancelled = 0;
+  let voices = [];
+  const speech = {
+    getVoices: () => voices,
+    addEventListener(name, callback) { speechListeners[name] = callback; },
+    speak(utterance) { spoken.push(utterance); },
+    cancel() { cancelled += 1; }
+  };
+  function Utterance(text) { this.text = text; }
+  const source = readFileSync(new URL('../public/screen/screen.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace("import('./space/director.js')", 'Promise.resolve(fakeDirector)');
+  runInNewContext(source, {
+    document,
+    window: { location: { search: '?no3d=1' }, speechSynthesis: speech, SpeechSynthesisUtterance: Utterance },
+    URLSearchParams, console: { error() {}, warn() {} },
+    connectSocket: () => socket, renderControls() {}, renderContentImage() {},
+    fakeDirector: { mount() {}, setEnabled() {}, update() {} },
+    setInterval, clearInterval, setTimeout, clearTimeout
+  });
+  const content = loadContent();
+  const title = buildScreenView(createInitialState(content), content);
+  const intro = { ...title, stage: 'INTRO' };
+  const characterSelect = { ...title, stage: 'CHARACTER_SELECT' };
+  listeners.connect();
+  listeners['screen:view'](title);
+  voices = [{ lang: 'es-MX' }, { lang: 'es_ES', name: 'Castellano' }];
+  speechListeners.voiceschanged();
+  listeners['screen:view'](intro);
+  listeners['screen:view'](intro);
+  assert.equal(spoken.length, 1);
+  assert.ok(spoken[0].text.length > 0);
+  assert.equal(spoken[0].lang, 'es-ES');
+  assert.equal(spoken[0].voice, voices[1]);
+  const opening = document.querySelector('#openingOverlay');
+  assert.equal(opening.hidden, false);
+  assert.equal(document.querySelector('#openingText').textContent, spoken[0].text);
+
+  spoken[0].onerror({ error: 'not-allowed' });
+  const retry = document.querySelector('#retryNarration');
+  assert.equal(retry.hidden, false);
+  retry.listeners.click();
+  assert.equal(spoken.length, 2);
+  spoken[1].onstart();
+  assert.equal(retry.hidden, true);
+  assert.equal(opening.hidden, false);
+  listeners['screen:intro']();
+  assert.equal(cancelled, 1);
+  assert.equal(spoken.length, 3);
+  spoken[1].onend();
+  assert.equal(opening.hidden, false);
+  listeners['screen:intro']();
+  assert.equal(cancelled, 2);
+  assert.equal(spoken.length, 4);
+  spoken[3].onstart();
+  spoken[3].onend();
+  assert.equal(opening.hidden, true);
+  listeners['screen:intro']();
+  assert.equal(spoken.length, 5);
+  assert.equal(opening.hidden, false);
+  spoken[4].onstart();
+  listeners['screen:view'](characterSelect);
+  assert.equal(opening.hidden, false);
+  listeners['screen:intro']();
+  assert.equal(spoken.length, 5);
+  spoken[4].onend();
+  assert.equal(opening.hidden, true);
+
+  listeners.connect();
+  listeners['screen:view'](characterSelect);
+  assert.equal(spoken.length, 5);
+  listeners['screen:view'](title);
+  listeners['screen:view'](intro);
+  assert.equal(spoken.length, 6);
+  assert.equal(opening.hidden, false);
+  spoken[0].onerror({ error: 'not-allowed' });
+  assert.equal(retry.hidden, true);
+
+  voices = [];
+  speechListeners.voiceschanged();
+  listeners['screen:view'](title);
+  assert.equal(cancelled, 3);
+  assert.equal(opening.hidden, true);
+  spoken[5].onstart();
+  assert.equal(opening.hidden, true);
+  listeners['screen:view'](intro);
+  assert.equal(spoken.length, 7);
+  assert.equal(spoken[6].lang, 'es-ES');
+  assert.equal(spoken[6].voice, undefined);
+});
+
+test('opening overlay uses Cassiopea image inside the stage', () => {
+  const html = readFileSync(new URL('../public/screen/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="stageArea"[\s\S]*id="openingOverlay"[\s\S]*src="\/img\/character\/cassiopea\.jpg"[\s\S]*<\/section>\s*<footer/);
 });

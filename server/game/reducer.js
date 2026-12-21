@@ -626,7 +626,7 @@ function reduceAction(state, action, content) {
   switch (action.type) {
     case 'START_GAME':
       if (state.stage !== 'TITLE') return state;
-      return { ...state, stage: 'CHARACTER_SELECT' };
+      return { ...state, stage: 'INTRO' };
 
     case 'CONFIRM_CHARACTERS':
       if (state.stage !== 'CHARACTER_SELECT' || state.characters.length < 1 || state.characters.length > 6) return state;
@@ -652,6 +652,7 @@ function reduceAction(state, action, content) {
       };
 
     case 'CONTINUE':
+      if (state.stage === 'INTRO') return { ...state, stage: 'CHARACTER_SELECT' };
       if (state.stage === 'TRAVEL_RESULT') {
         if (state.travel?.type === 'adrift') {
           return {

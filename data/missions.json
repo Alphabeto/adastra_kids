@@ -1,10 +1,9 @@
 [
   {
     "id": "maquina_misteriosa",
-    "name": "La máquina misteriosa",
-    "emoji": "⚙️",
-    "objectiveText": "Encontrad las cinco piezas y descubrid qué puede hacer la máquina.",
-    "briefing": "¡Tripulación, tenemos una misión! Cinco piezas misteriosas están escondidas por la galaxia. Explorad los planetas, hablad con sus habitantes y reunidlas para montar la máquina. Para empezar, preguntad a los habitantes de vuestro sistema y de los más cercanos.",
+    "name": "Los artefactos arcanos de Orión",
+    "objectiveText": "Encontrad los cinco artefactos perdidos de Orión, el cazador de mundos, y reunidlos para descubrir sus secretos.",
+    "briefing": "La Galaxia esconde cinco artefactos arcanos de gran valor y poderes misteriosos. ¿Quién de vosotros será el primero en encontrarlos? Movéos con cuidado, mis queridos exploradores, pues la Galaxia está llena de peligros, pero también quienes están dispuestos a ayudar por un puñado de créditos. Para empezar, preguntad a los habitantes de vuestro sistema y de los más cercanos.",
     "progressLabel": "Piezas encontradas",
     "finale": "¡Lo habéis conseguido! Las cinco piezas se unen y la máquina misteriosa se enciende. ¡La galaxia está llena de nuevas posibilidades!"
   }
