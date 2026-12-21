@@ -1,10 +1,10 @@
 const locationImagesRoot = '/img/locations/';
 const encounterImagesRoot = '/img/encounter/';
 const locationTypeImages = {
-  orbit: ['orbit.jpeg'],
-  city: ['city001.jpg', 'city002.jpg'],
-  forest: ['forest.png', 'jungle1.jpg'],
-  sea: ['sea1.jpg'],
+  orbit: ['orbit.jpeg', 'orbit2.jpg', 'orbit3.jpg', 'orbit4.jpg'],
+  city: ['city001.jpg', 'city002.jpg', 'city003.jpg', 'city004.jpg', 'city005.jpg', 'city006.jpg'],
+  forest: ['forest.png', 'forest1.jpg', 'jungle1.jpg'],
+  sea: ['sea1.jpg', 'sea2.jpg', 'sea3.jpg', 'sea4.jpg'],
   mountain: ['mountain1.jpg', 'mountain2.jpg'],
   aurora: ['aurora.jpg'],
   pegasus: ['pegasus.jpeg']
