@@ -40,7 +40,7 @@
     "image": "/img/character/char5.jpg",
     "description": "Un mercenario errante.",
     "dialogue": ["¡A ver si esquiváis esto!"],
-    "defenseText": "Vortex os lanza un rayo. Eige como defenderte!"
+    "defenseText": "Vortex os lanza un rayo. Elige como defenderte!"
   },
   {
     "id": "bruno",

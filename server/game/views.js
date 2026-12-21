@@ -124,7 +124,7 @@ export function buildPadView(state, content) {
             id: service.id,
             label: service.name,
             description: `Recupera hasta ${service.amount} puntos de salud.`,
-            detail: `${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} · ${service.timeUnits} TU`,
+            detail: `${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} · ${service.timeUnits} unidades de tiempo`,
             disabled: service.disabled
           }))
         },
@@ -246,7 +246,7 @@ export function buildPadView(state, content) {
     }
     controls.push(controlButton('pass_turn', 'Pasar turno', 'secondary'));
     const cost = focused ? getSitePlaceVisit(state, content, focused.id).cost : 0;
-    prompt = `Visitar: ${cost} TU y 0 de combustible.`;
+    prompt = `Visitar: ${cost} unidades de tiempo y 0 de combustible.`;
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton(
       'continue',
@@ -276,12 +276,12 @@ export function buildPadView(state, content) {
       : null;
     const travelCost = targetLocation ? getTravelCost(state, content, planet, targetLocation.id) : 0;
     const fuelCost = targetLocation ? getFuelCost(state, content, planet) : 0;
-    if (targetLocation) prompt = `Viaje: ${travelCost} TU y ${fuelCost} de combustible.`;
+    if (targetLocation) prompt = `Viaje: ${travelCost} unidades de tiempo y ${fuelCost} de combustible.`;
     if (state.stage === 'GALAXY_MAP' && system && system.id !== (state.position?.systemId ?? state.galaxy.homeSystemId)) {
-      prompt = `Viaje: ${getStarTravelCost(state, content)} TU y ${getStarFuelCost(state, content)} de combustible.`;
+      prompt = `Viaje: ${getStarTravelCost(state, content)} unidades de tiempo y ${getStarFuelCost(state, content)} de combustible.`;
     }
     if (state.stage === 'PLANET_MAP' && planet) {
-      prompt = `Viaje: ${getTravelCost(state, content, planet, state.position?.locationId)} TU y ${getFuelCost(state, content, planet)} de combustible.`;
+      prompt = `Viaje: ${getTravelCost(state, content, planet, state.position?.locationId)} unidades de tiempo y ${getFuelCost(state, content, planet)} de combustible.`;
     }
     const selectDisabled = state.stage === 'GALAXY_MAP'
       ? !system || !system.planets.length

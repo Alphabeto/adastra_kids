@@ -87,6 +87,8 @@ Los diálogos y el dial se dibujan como HTML/CSS/JavaScript normal en `/screen`;
 
 Durante encuentros, acertijos, resultados y la finalización de la misión, el texto aparece en el panel central de la pantalla compartida, no en el mando. El mando conserva los botones y las opciones de respuesta. Tras una respuesta incorrecta se mantienen visibles el acertijo y su pista en la pantalla.
 
+La pantalla lee esos diálogos al aparecer y al cambiar su texto; al cerrarlos o pasar a otro, se interrumpe la lectura anterior. Se intenta elegir una voz masculina es-ES por su nombre; Web Speech no indica el género de las voces, así que, si no se reconoce ninguna, se usa una voz española disponible con tono más grave. El resultado depende de las voces instaladas en el dispositivo. Si se bloquea el audio, «Escuchar narración» permite reintentar el diálogo visible.
+
 Al encontrar una pieza, la pantalla destaca su imagen y muestra un resplandor de colores que se desvanece. Si el dispositivo prefiere movimiento reducido, se conserva la imagen destacada sin animación.
 
 La barra superior de la pantalla muestra las cinco piezas para toda la tripulación: las pendientes aparecen semitransparentes y las encontradas, opacas.

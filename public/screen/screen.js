@@ -19,6 +19,10 @@ let previousStage = null;
 let narrationAttempt = 0;
 let openingSpeaking = false;
 let openingPending = false;
+let dialogueAttempt = 0;
+let dialoguePending = false;
+let dialogueKey = null;
+let retrySpeech = null;
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
 let threeEnabled = new URLSearchParams(window.location.search).get('no3d') !== '1';
 let director = null;
@@ -43,15 +47,37 @@ if (speech && window.SpeechSynthesisUtterance) {
   speech.addEventListener('voiceschanged', loadVoices);
 }
 
+function stopOpening() {
+  narrationAttempt += 1;
+  if (openingPending) speech.cancel();
+  openingSpeaking = false;
+  openingPending = false;
+  openingOverlay.hidden = true;
+  if (retrySpeech?.kind === 'opening') {
+    retrySpeech = null;
+    retryNarration.hidden = true;
+  }
+}
+
+function stopDialogue() {
+  dialogueAttempt += 1;
+  if (dialoguePending) speech.cancel();
+  dialoguePending = false;
+  if (retrySpeech?.kind === 'dialogue') {
+    retrySpeech = null;
+    retryNarration.hidden = true;
+  }
+}
+
 function speakOpening() {
+  stopDialogue();
+  stopOpening();
   openingOverlay.hidden = false;
   if (!speech || !window.SpeechSynthesisUtterance) {
     console.warn('La síntesis de voz no está disponible en esta pantalla.');
     return;
   }
-  const attempt = ++narrationAttempt;
-  if (openingPending) speech.cancel();
-  openingSpeaking = false;
+  const attempt = narrationAttempt;
   openingPending = true;
   const utterance = new window.SpeechSynthesisUtterance(openingNarration);
   utterance.lang = 'es-ES';
@@ -60,6 +86,7 @@ function speakOpening() {
     if (attempt !== narrationAttempt) return;
     openingSpeaking = true;
     openingOverlay.hidden = false;
+    retrySpeech = null;
     retryNarration.hidden = true;
   };
   utterance.onend = () => {
@@ -73,12 +100,55 @@ function speakOpening() {
     openingSpeaking = false;
     openingPending = false;
     console.error('No se pudo reproducir la narración:', event.error);
-    if (event.error === 'not-allowed') retryNarration.hidden = false;
+    if (event.error === 'not-allowed') {
+      retrySpeech = { kind: 'opening' };
+      retryNarration.hidden = false;
+    }
   };
   speech.speak(utterance);
 }
 
-retryNarration.addEventListener('click', speakOpening);
+function speakDialogue(text) {
+  stopOpening();
+  stopDialogue();
+  if (!speech || !window.SpeechSynthesisUtterance) {
+    console.warn('La síntesis de voz no está disponible en esta pantalla.');
+    return;
+  }
+  const attempt = dialogueAttempt;
+  dialoguePending = true;
+  const utterance = new window.SpeechSynthesisUtterance(text);
+  utterance.lang = 'es-ES';
+  const maleVoice = spanishVoices.find(voice => (
+    /\b(alvaro|jorge|pablo|enrique|diego|carlos|sergio)(neural)?\b|\b(male|masculino)\b/i
+      .test(voice.name.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+  ));
+  if (maleVoice || spanishVoices[0]) utterance.voice = maleVoice || spanishVoices[0];
+  if (!maleVoice) utterance.pitch = 0.8;
+  utterance.onstart = () => {
+    if (attempt !== dialogueAttempt) return;
+    retrySpeech = null;
+    retryNarration.hidden = true;
+  };
+  utterance.onend = () => {
+    if (attempt === dialogueAttempt) dialoguePending = false;
+  };
+  utterance.onerror = event => {
+    if (attempt !== dialogueAttempt) return;
+    dialoguePending = false;
+    console.error('No se pudo reproducir el diálogo:', event.error);
+    if (event.error === 'not-allowed') {
+      retrySpeech = { kind: 'dialogue', text };
+      retryNarration.hidden = false;
+    }
+  };
+  speech.speak(utterance);
+}
+
+retryNarration.addEventListener('click', () => {
+  if (retrySpeech?.kind === 'opening') speakOpening();
+  else if (retrySpeech?.kind === 'dialogue') speakDialogue(retrySpeech.text);
+});
 
 function showLocationHtml(view) {
   const isLocationView = [
@@ -197,6 +267,7 @@ function updateEncounterScreen(view) {
   panel.classList.toggle('artifact-found', isArtifact);
   panel.classList.toggle('site-notice', Boolean(view.site && view.stage === 'ROOM_SCENE'));
   const nextKey = encounter ? JSON.stringify([view.stage, encounter.title, encounter.text, encounter.visual, encounter.roll?.id]) : null;
+  const nextDialogueKey = encounter?.text?.trim() ? JSON.stringify([encounter.title, encounter.text]) : null;
   if (nextKey !== encounterKey) {
     encounterKey = nextKey;
     panel.classList.remove('arriving');
@@ -213,6 +284,8 @@ function updateEncounterScreen(view) {
   renderContentImage(document.querySelector('#encounterImage'), encounter?.visual);
   renderContentImage(document.querySelector('#encounterSecondaryImage'), encounter?.secondaryVisual);
   if (!encounter) {
+    if (dialogueKey !== null) stopDialogue();
+    dialogueKey = null;
     clearInterval(rollInterval);
     clearTimeout(rollTimer);
     return;
@@ -220,6 +293,11 @@ function updateEncounterScreen(view) {
 
   document.querySelector('#encounterTitle').textContent = encounter.title || '';
   document.querySelector('#encounterText').textContent = encounter.text || '';
+  if (nextDialogueKey !== dialogueKey) {
+    dialogueKey = nextDialogueKey;
+    if (nextDialogueKey) speakDialogue(encounter.text);
+    else stopDialogue();
+  }
   const dial = document.querySelector('#rollDial');
   const roll = encounter.roll;
   dial.hidden = !roll;
@@ -326,12 +404,8 @@ socket.on('screen:intro', () => {
 });
 socket.on('screen:view', view => {
   if (view.stage === 'TITLE' && previousStage !== 'TITLE') {
-    narrationAttempt += 1;
-    if (openingPending) speech.cancel();
-    openingSpeaking = false;
-    openingPending = false;
-    openingOverlay.hidden = true;
-    retryNarration.hidden = true;
+    stopOpening();
+    stopDialogue();
   }
   if (previousStage === 'TITLE' && view.stage === 'INTRO') speakOpening();
   if (view.stage !== 'INTRO' && !openingSpeaking) openingOverlay.hidden = true;

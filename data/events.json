@@ -13,7 +13,7 @@
     "name": "Avería del motor",
     "type": "event",
     "weight": 1,
-    "description": "El motor se avería y pierdes 2 de combustible y 50 TU.",
+    "description": "El motor se avería y pierdes 2 de combustible y 50 unidades de tiempo.",
     "effects": [{ "do": "fuel", "delta": -2 }, { "do": "timeUnits", "delta": -50 }],
     "image": "averia_motor.png"
   },
@@ -22,7 +22,7 @@
     "name": "Desvío espacial",
     "type": "event",
     "weight": 1,
-    "description": "Un desvío inesperado os cuesta 100 TU.",
+    "description": "Un desvío inesperado os cuesta 100 unidades de tiempo.",
     "effects": [{ "do": "timeUnits", "delta": -100 }],
     "image": "averia_motor.png"
   },
@@ -47,7 +47,7 @@
     "name": "Zona tranquila",
     "type": "event",
     "weight": 1,
-    "description": "La zona está tranquila. Recuperáis 20 TU.",
+    "description": "La zona está tranquila. Recuperáis 20 unidades de tiempo.",
     "effects": [{ "do": "timeUnits", "delta": 20 }]
   },
   {

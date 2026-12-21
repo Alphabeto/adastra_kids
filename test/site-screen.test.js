@@ -214,3 +214,99 @@ test('opening overlay uses Cassiopea image inside the stage', () => {
   const html = readFileSync(new URL('../public/screen/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="stageArea"[\s\S]*id="openingOverlay"[\s\S]*src="\/img\/character\/cassiopea\.jpg"[\s\S]*<\/section>\s*<footer/);
 });
+
+test('dialogues speak once per displayed text, prefer Spanish male voices, and stop when replaced', () => {
+  const nodes = new Map();
+  const document = {
+    body: element(),
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    },
+    createElement: element,
+    createElementNS: element,
+    addEventListener() {}
+  };
+  const listeners = {};
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const speechListeners = {};
+  const spoken = [];
+  let cancelled = 0;
+  let voices = [];
+  const speech = {
+    getVoices: () => voices,
+    addEventListener(name, callback) { speechListeners[name] = callback; },
+    speak(utterance) { spoken.push(utterance); },
+    cancel() { cancelled += 1; }
+  };
+  function Utterance(text) { this.text = text; }
+  const source = readFileSync(new URL('../public/screen/screen.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace("import('./space/director.js')", 'Promise.resolve(fakeDirector)');
+  runInNewContext(source, {
+    document,
+    window: { location: { search: '?no3d=1' }, speechSynthesis: speech, SpeechSynthesisUtterance: Utterance },
+    URLSearchParams, console: { error() {}, warn() {} },
+    connectSocket: () => socket, renderControls() {}, renderContentImage() {},
+    fakeDirector: { mount() {}, setEnabled() {}, update() {} },
+    setInterval, clearInterval, setTimeout, clearTimeout
+  });
+  const content = loadContent();
+  const title = buildScreenView(createInitialState(content), content);
+  listeners.connect();
+  listeners['screen:view'](title);
+  voices = [
+    { lang: 'es-ES', name: 'Microsoft Helena' },
+    { lang: 'es-MX', name: 'Male' },
+    { lang: 'es_ES', name: 'Microsoft Álvaro Online (Natural)' }
+  ];
+  speechListeners.voiceschanged();
+  listeners['screen:view']({ ...title, stage: 'INTRO' });
+  spoken[0].onstart();
+
+  const dialogue = {
+    ...title, stage: 'ROOM_DIALOGUE',
+    encounter: { title: 'Personaje', text: 'Bienvenidos, viajeros.', visual: null }
+  };
+  listeners['screen:view'](dialogue);
+  assert.equal(cancelled, 1);
+  assert.equal(document.querySelector('#openingOverlay').hidden, true);
+  assert.equal(spoken[1].text, dialogue.encounter.text);
+  assert.equal(spoken[1].lang, 'es-ES');
+  assert.equal(spoken[1].voice, voices[2]);
+  spoken[1].onstart();
+  listeners['screen:view']({ ...dialogue, stage: 'ROOM_RIDDLE', encounter: { ...dialogue.encounter, visual: { id: 'new' } } });
+  assert.equal(spoken.length, 2);
+
+  const updated = { ...dialogue, encounter: { ...dialogue.encounter, text: 'Otra pista.' } };
+  listeners['screen:view'](updated);
+  assert.equal(cancelled, 2);
+  assert.equal(spoken[2].text, 'Otra pista.');
+  spoken[1].onend();
+  spoken[2].onerror({ error: 'not-allowed' });
+  const retry = document.querySelector('#retryNarration');
+  assert.equal(retry.hidden, false);
+  retry.listeners.click();
+  assert.equal(spoken[3].text, 'Otra pista.');
+  spoken[3].onstart();
+  assert.equal(retry.hidden, true);
+  listeners['screen:view']({ ...dialogue, encounter: null });
+  assert.equal(cancelled, 3);
+  spoken[3].onerror({ error: 'not-allowed' });
+  assert.equal(retry.hidden, true);
+
+  listeners['screen:view'](updated);
+  assert.equal(spoken.length, 5);
+  spoken[4].onend();
+  voices = [{ lang: 'es-ES', name: 'Microsoft Helena' }];
+  speechListeners.voiceschanged();
+  listeners['screen:view'](dialogue);
+  assert.equal(spoken[5].voice, voices[0]);
+  assert.equal(spoken[5].pitch, 0.8);
+  voices = [];
+  speechListeners.voiceschanged();
+  listeners['screen:view'](updated);
+  assert.equal(spoken[6].voice, undefined);
+  assert.equal(spoken[6].lang, 'es-ES');
+  assert.equal(spoken[6].pitch, 0.8);
+});
