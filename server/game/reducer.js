@@ -951,15 +951,10 @@ function reduceAction(state, action, content) {
         const system = state.galaxy.systems.find(entry => entry.id === state.currentSystemId);
         if (!system) return state;
         const scopeId = system.id;
-        const cycle = state.mapNavigation?.stage === state.stage
-          && state.mapNavigation.scopeId === scopeId
-          && state.mapNavigation.direction === action.direction;
         const selectedPlanetId = moveSelection(
           system.planets,
           state.selectedPlanetId,
-          action.direction,
-          'planet',
-          cycle
+          action.direction
         );
         return {
           ...state,
@@ -972,7 +967,7 @@ function reduceAction(state, action, content) {
         const planet = state.galaxy.planets.find(entry => entry.id === state.selectedPlanetId);
         if (!planet) return state;
         const locations = getPlanetLocations(planet);
-        const selectedLocationId = moveSelection(locations, state.selectedLocationId, action.direction, 'location');
+        const selectedLocationId = moveSelection(locations, state.selectedLocationId, action.direction);
         return { ...state, selectedLocationId, mapNavigation: null };
       }
       return state;

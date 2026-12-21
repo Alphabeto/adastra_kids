@@ -309,6 +309,40 @@ test('repeating the same arrow cycles through every system and planet', () => {
   assert.equal(planetIds.size, system.planets.length);
 });
 
+test('planet and location navigation cycles by name from the first arrow', () => {
+  let state = startMap('named-navigation');
+  const locations = [
+    { id: 3, name: 'Zulu', position: { x: 1, y: 0, z: 0 } },
+    { id: 1, name: 'Alpha', position: { x: 0, y: 1, z: 0 } },
+    { id: 2, name: 'Beta', position: { x: 0, y: 0, z: 1 } }
+  ];
+  const planets = [
+    { id: 3, name: 'Epsilon Solaris III', locations },
+    { id: 1, name: 'Epsilon Solaris I', locations },
+    { id: 2, name: 'Epsilon Solaris II', locations }
+  ];
+  const system = { id: 1, planets };
+  state = {
+    ...state,
+    galaxy: { ...state.galaxy, systems: [system], planets },
+    stage: 'PLANET_MAP',
+    currentSystemId: system.id,
+    selectedPlanetId: 1,
+    mapNavigation: null
+  };
+  for (const expected of [2, 3, 1]) {
+    state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'right' }, content);
+    assert.equal(state.selectedPlanetId, expected);
+  }
+  state = { ...state, stage: 'LOCATION_MAP', selectedPlanetId: 1, selectedLocationId: 1 };
+  for (const expected of [2, 3, 1]) {
+    state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'up' }, content);
+    assert.equal(state.selectedLocationId, expected);
+  }
+  state = reduce(state, { type: 'NAVIGATE_MAP', direction: 'down' }, content);
+  assert.equal(state.selectedLocationId, 3);
+});
+
 test('location progress is tracked independently for each player', () => {
   const firstSystemMap = startMap('repeatable-seed');
   const secondSystemMap = startMap('repeatable-seed');

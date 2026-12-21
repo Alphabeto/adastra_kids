@@ -134,58 +134,32 @@ export function moveSystemSelection(systems, currentId, direction) {
   return ordered[((currentIndex < 0 ? 0 : currentIndex) + 1) % ordered.length].id;
 }
 
-export function moveSelection(items, currentId, direction, level = 'system', cycle = false) {
-  const directionData = {
-    left: { axis: 'x', sign: -1 },
-    right: { axis: 'x', sign: 1 },
-    up: { axis: level === 'location' ? 'z' : 'y', sign: 1 },
-    down: { axis: level === 'location' ? 'z' : 'y', sign: -1 }
-  }[direction];
-  if (!directionData || !items.length) return currentId;
+function selectionName(item) {
+  const name = item.name?.trim() || String(item.id);
+  return name.replace(
+    /(\s+)(?=[MDCLXVI]+$)M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/i,
+    (suffix, space) => {
+      const values = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+      const digits = suffix.trim().toUpperCase();
+      let value = 0;
+      for (let index = 0; index < digits.length; index += 1) {
+        const digit = values[digits[index]];
+        value += digit < (values[digits[index + 1]] || 0) ? -digit : digit;
+      }
+      return `${space}${value}`;
+    }
+  );
+}
 
+export function moveSelection(items, currentId, direction) {
+  const step = { left: -1, right: 1, up: 1, down: -1 }[direction];
+  if (!step || !items.length) return currentId;
+
+  const ordered = items.slice().sort((first, second) => (
+    selectionName(first).localeCompare(selectionName(second), undefined, { numeric: true, sensitivity: 'base' })
+    || String(first.id).localeCompare(String(second.id), undefined, { numeric: true })
+  ));
   const current = items.find(item => item.id === currentId) || items[0];
-  const axis = directionData.axis;
-  const currentPosition = current.position;
-  const candidates = items.filter(item => item.id !== current.id);
-  if (!candidates.length) return current.id;
-  if (cycle) {
-    const ordered = items
-      .slice()
-      .sort((first, second) => (
-        (first.position[axis] - second.position[axis]) * directionData.sign
-        || first.id - second.id
-      ));
-    const currentIndex = ordered.findIndex(item => item.id === current.id);
-    return ordered[(currentIndex + 1) % ordered.length].id;
-  }
-  const forward = candidates
-    .map(item => {
-      const position = item.position;
-      const deltaX = position.x - currentPosition.x;
-      const deltaY = position.y - currentPosition.y;
-      const deltaZ = position.z - currentPosition.z;
-      const forwardDistance = (position[axis] - currentPosition[axis]) * directionData.sign;
-      const perpendicularDistance = axis === 'x'
-        ? Math.hypot(deltaY, deltaZ)
-        : axis === 'y'
-          ? Math.hypot(deltaX, deltaZ)
-          : Math.hypot(deltaX, deltaY);
-      return {
-        item,
-        forwardDistance,
-        score: Math.atan2(perpendicularDistance, Math.max(forwardDistance, 1e-9))
-          + Math.hypot(deltaX, deltaY, deltaZ) * 1e-5
-      };
-    })
-    .filter(candidate => candidate.forwardDistance > 0)
-    .sort((first, second) => first.score - second.score);
-  if (forward.length) return forward[0].item.id;
-
-  const reverseDirection = directionData.sign;
-  return candidates
-    .slice()
-    .sort((first, second) => (
-      (first.position[axis] - second.position[axis]) * reverseDirection
-      || first.id - second.id
-    ))[0].id;
+  const currentIndex = ordered.findIndex(item => item.id === current.id);
+  return ordered[(currentIndex + step + ordered.length) % ordered.length].id;
 }

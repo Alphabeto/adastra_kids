@@ -12,8 +12,8 @@ import { getGalaxyOverview, getOverviewCameraPosition, getStarPathPoints } from 
 import { getFocusedStarCameraPosition } from './star-camera.js';
 
 const SYSTEM_SCALE = 0.18;
-const STAR_VISUAL_RADIUS = 0.2;
-const STAR_CAMERA_DISTANCE = 2;
+const STAR_VISUAL_RADIUS = 0.5;
+const STAR_CAMERA_DISTANCE = 1;
 const SYSTEM_ENTRY_DURATION = 1000;
 const SYSTEM_FOCUS_DURATION = 1250;
 const LOCATION_CAMERA_HEIGHT = 1.8;
@@ -262,7 +262,7 @@ export class SpaceScene {
     if (home) {
       this.keyLight.position.copy(home.position);
       this.homeSystemRing = new THREE.Mesh(
-        new THREE.RingGeometry(STAR_VISUAL_RADIUS * 2.15, STAR_VISUAL_RADIUS * 2.28, 64),
+        new THREE.RingGeometry(STAR_VISUAL_RADIUS * 3.15, STAR_VISUAL_RADIUS * 3.18, 64),
         new THREE.MeshBasicMaterial({
           color: 0xffb52e,
           side: THREE.DoubleSide,

@@ -149,17 +149,31 @@ test('system planet layouts retain depth and keep every planet outside the star 
   assert.ok(Math.max(...betaLayout.map(planet => Math.abs(planet.renderPosition.z))) >= 0.3);
 });
 
-test('directional selection moves to spatial neighbors and wraps at the map edge', () => {
+test('selection cycles by name in both directions, including Roman numerals', () => {
   const items = [
-    { id: 'center', position: { x: 0, y: 0, z: 0 } },
-    { id: 'right', position: { x: 2, y: 0, z: 0 } },
-    { id: 'upper', position: { x: 0, y: 3, z: 0 } },
-    { id: 'left', position: { x: -1, y: 0, z: 0 } }
+    { id: 9, name: 'Epsilon Solaris IX' },
+    { id: 2, name: 'Epsilon solaris II' },
+    { id: 10, name: 'Epsilon Solaris X' },
+    { id: 1, name: 'Epsilon Solaris I' },
+    { id: 5, name: 'Epsilon Solaris V' },
+    { id: 4, name: 'Epsilon Solaris IV' },
+    { id: 3, name: 'Epsilon Solaris III' }
   ];
-  assert.equal(moveSelection(items, 'center', 'right'), 'right');
-  assert.equal(moveSelection(items, 'center', 'up'), 'upper');
-  assert.equal(moveSelection(items, 'right', 'right'), 'left');
-  assert.equal(moveSelection(items, 'center', 'invalid'), 'center');
+  const sequence = (start, direction) => {
+    const ids = [start];
+    for (let index = 0; index < items.length; index += 1) {
+      ids.push(moveSelection(items, ids[ids.length - 1], direction));
+    }
+    return ids;
+  };
+  assert.deepEqual(sequence(1, 'right'), [1, 2, 3, 4, 5, 9, 10, 1]);
+  assert.deepEqual(sequence(1, 'up'), [1, 2, 3, 4, 5, 9, 10, 1]);
+  assert.deepEqual(sequence(1, 'left'), [1, 10, 9, 5, 4, 3, 2, 1]);
+  assert.deepEqual(sequence(1, 'down'), [1, 10, 9, 5, 4, 3, 2, 1]);
+  assert.equal(moveSelection(items, 1, 'invalid'), 1);
+  assert.equal(moveSelection([], 1, 'right'), 1);
+  assert.equal(moveSelection([items[0]], 9, 'right'), 9);
+  assert.deepEqual(items.map(item => item.id), [9, 2, 10, 1, 5, 4, 3]);
 });
 
 test('galaxy navigation cycles complete groups in both directions', () => {
@@ -187,20 +201,16 @@ test('galaxy navigation cycles complete groups in both directions', () => {
   assert.equal(moveSystemSelection([], 1, 'right'), 1);
 });
 
-test('repeating a direction cycles every item in spatial order', () => {
+test('selection orders arbitrary names naturally and breaks ties by id', () => {
   const items = [
-    { id: 'center', position: { x: 0, y: 0, z: 0 } },
-    { id: 'right', position: { x: 2, y: 0, z: 0 } },
-    { id: 'upper', position: { x: 0, y: 3, z: 0 } },
-    { id: 'left', position: { x: -1, y: 0, z: 0 } }
+    { id: 4, name: 'Site 10' },
+    { id: 3, name: 'site 2' },
+    { id: 2, name: 'SITE 2' },
+    { id: 1, name: 'Alpha' }
   ];
-  let selectedId = 'center';
-  const visited = new Set([selectedId]);
-  selectedId = moveSelection(items, selectedId, 'right');
-  visited.add(selectedId);
-  for (let index = 0; index < items.length; index += 1) {
-    selectedId = moveSelection(items, selectedId, 'right', 'system', true);
-    visited.add(selectedId);
-  }
-  assert.deepEqual(visited, new Set(items.map(item => item.id)));
+  assert.equal(moveSelection(items, 1, 'right'), 2);
+  assert.equal(moveSelection(items, 2, 'right'), 3);
+  assert.equal(moveSelection(items, 3, 'right'), 4);
+  assert.equal(moveSelection(items, 4, 'right'), 1);
+  assert.equal(moveSelection(items, 'missing', 'right'), 1);
 });
