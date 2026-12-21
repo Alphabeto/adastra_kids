@@ -630,11 +630,13 @@ export function buildScreenView(state, content, padConnected = false) {
       return {
         id: player.id,
         name: character?.name || 'Jugador',
+        image: character?.image || null,
+        color: character?.color || '#ffffff',
         score: player.id === state.activePlayerId
           ? state.artifactScore ?? 0
           : player.gameState?.artifactScore ?? 0
       };
-    }),
+    }).sort((a, b) => b.score - a.score),
     encounter: ['TRAVEL_CHOICE', 'TRAVEL_RESULT', 'TRAVEL_ADRIFT'].includes(state.stage)
       ? state.stage === 'TRAVEL_CHOICE'
         ? { title: state.interaction?.title, text: state.interaction?.text, visual: state.interaction?.visual, roll: null }

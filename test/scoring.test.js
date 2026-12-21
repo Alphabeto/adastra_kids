@@ -48,6 +48,11 @@ test('first planet and system visits score once per player and appear on the cen
   const planet = system.planets[0];
   const first = land(initial, planet, planet.locations[0].id);
   const score = content.config.scoring.firstPlanet + content.config.scoring.firstSystem;
+  const scores = buildScreenView(first, content).playerScores;
+  assert.equal(scores.length, 3);
+  assert.ok(scores.every((player, index) => index === 0 || scores[index - 1].score >= player.score));
+  assert.ok(scores.every(player => player.image && player.color));
+  assert.equal(scores[0].score, score);
   assert.equal(first.artifactScore, score);
   assert.match(buildScreenView(first, content).encounter.text, /\+\d+ puntos por visitar un planeta nuevo/);
   assert.match(buildScreenView(first, content).encounter.text, /\+\d+ puntos por visitar un sistema nuevo/);

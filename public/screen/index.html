@@ -26,6 +26,7 @@
     <header class="status">
       <section class="ship-resources" aria-label="Personaje y recursos del jugador">
         <div id="activeCharacterBadge" class="active-character" hidden><img id="activeCharacterImage" alt=""></div>
+        <div class="status-turn"><span class="status-label"></span><span id="turnBanner"></span></div>
         <div id="shipUpgrades" class="ship-upgrades" aria-label="Mejoras de la nave"></div>
         <div class="resource"><span class="resource-label">Tiempo</span><div id="timeMeter" class="time-meter" role="meter" aria-label="Unidades de tiempo" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="500"><div id="timeFill" class="time-fill"></div><span id="timeUnits">500/1000</span></div></div>
         <div class="resource"><span class="resource-label">Salud</span><div id="healthMeter" class="health-meter" role="meter" aria-label="Salud del jugador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="healthFill" class="health-fill"></div><span id="health">100/100</span></div></div>
@@ -40,7 +41,6 @@
           <strong>0</strong>
         </span>
       </section>
-      <section id="artifactCollection" class="artifact-collection" aria-label="Piezas de la misión"></section>
     </header>
     <section id="stageArea" class="stage">
       <div id="travelWarning" class="travel-warning" role="alert" hidden></div>
@@ -101,10 +101,9 @@
         <span id="padStatus">Esperando al mando</span>
       </div>
       <span class="status-divider" aria-hidden="true"></span>
-      <div class="status-turn"><span class="status-label">Turno</span><span id="turnBanner"></span></div>
       <div id="progress" class="status-progress"></div>
-      <div id="artifactProgress" class="status-progress"></div>
       <div id="teamScores" class="team-scores" aria-label="Puntuación del equipo"></div>
+      <section id="artifactCollection" class="artifact-collection" aria-label="Piezas de la misión"></section>
     </footer>
     <aside id="debugPanel" hidden aria-label="Panel de depuración">
       <header class="debug-header">

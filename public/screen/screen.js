@@ -508,10 +508,28 @@ socket.on('screen:view', view => {
   document.querySelector('#progress').textContent = view.location
     ? `${view.location.planet} · ${view.location.name}`
     : '';
-  document.querySelector('#artifactProgress').textContent = `Piezas: ${view.missionProgress.artifactsFound}/${view.missionProgress.artifactsTotal}`;
-  document.querySelector('#teamScores').replaceChildren(...view.playerScores.map(player => {
+  const orderedPlayerScores = [...(view.playerScores || [])].sort((a, b) => b.score - a.score);
+  document.querySelector('#teamScores').replaceChildren(...orderedPlayerScores.map(player => {
     const score = document.createElement('span');
-    score.textContent = `${player.name}: ${player.score}`;
+    score.className = 'team-score';
+    score.title = `${player.name}: ${player.score} puntos`;
+    score.setAttribute('aria-label', score.title);
+
+    const roundel = document.createElement('span');
+    roundel.className = 'team-score-roundel';
+    const playerColor = player.color || '#ffffff';
+    roundel.style.setProperty('--player-color', playerColor);
+    if (player.image) {
+      const image = document.createElement('img');
+      image.src = player.image;
+      image.alt = '';
+      roundel.append(image);
+    }
+    score.append(roundel);
+
+    const value = document.createElement('strong');
+    value.textContent = String(player.score);
+    score.append(value);
     return score;
   }));
   padStatus.textContent = view.padConnected ? 'Mando conectado' : 'Esperando al mando';

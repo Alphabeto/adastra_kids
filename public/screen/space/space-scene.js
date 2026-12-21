@@ -5,6 +5,7 @@ import {
   getSystemPlanetRenderData
 } from './planet-factory.js';
 import { createStarfield } from './starfield.js';
+import { createStar } from './star-factory.js';
 import { createLabels } from './labels.js';
 import { getPixelRatio, getStarCount } from './quality.js';
 import { getGalaxyOverview, getOverviewCameraPosition, getStarPathPoints } from './star-path.js';
@@ -12,30 +13,16 @@ import { getFocusedStarCameraPosition } from './star-camera.js';
 
 const SYSTEM_SCALE = 0.18;
 const STAR_VISUAL_RADIUS = 0.2;
-const STAR_CAMERA_DISTANCE = 5;
+const STAR_CAMERA_DISTANCE = 2;
 const SYSTEM_ENTRY_DURATION = 1000;
 const SYSTEM_FOCUS_DURATION = 1250;
 const LOCATION_CAMERA_HEIGHT = 1.8;
-const STAR_SURFACE_TEXTURE = '/screen/space/images/stars/sun_surface.png';
 const EMPTY_ARTIFACT_MARKERS = {
   found: { systemIds: [], planetIds: [], locationIds: [] },
   hinted: { systemIds: [], planetIds: [], locationIds: [] }
 };
 const MARKER_COLORS = { default: 0xf6d67e, found: 0x3ddc84, hinted: 0xb8f5c8 };
 const EMPTY_EXPLORATION = { locationIds: [], planetIds: [], systemIds: [] };
-function loadStarSurfaceTexture(THREE, cache) {
-  if (cache.has(STAR_SURFACE_TEXTURE)) return cache.get(STAR_SURFACE_TEXTURE);
-  const texture = new THREE.TextureLoader().load(
-    STAR_SURFACE_TEXTURE,
-    undefined,
-    undefined,
-    error => console.error('Could not load the star surface texture.', error)
-  );
-  texture.colorSpace = THREE.SRGBColorSpace;
-  cache.set(STAR_SURFACE_TEXTURE, texture);
-  return texture;
-}
-
 function scaledPosition(position, scale) {
   return new THREE.Vector3(position.x * scale, position.y * scale, position.z * scale);
 }
@@ -248,31 +235,11 @@ export class SpaceScene {
 
     for (const system of galaxy.systems) {
       const systemPosition = scaledPosition(system.position, SYSTEM_SCALE);
-      const star = new THREE.Mesh(
-        new THREE.SphereGeometry(STAR_VISUAL_RADIUS, 64, 48),
-        new THREE.MeshBasicMaterial({
-          map: loadStarSurfaceTexture(THREE, this.textureCache),
-          color: system.starColor,
-          blending: THREE.AdditiveBlending,
-          transparent: true,
-          depthWrite: false
-        })
-      );
+      const star = createStar(THREE, system.starColor, STAR_VISUAL_RADIUS, this.textureCache);
       star.position.copy(systemPosition);
       star.userData.systemId = system.id;
       this.starRoot.add(star);
       this.starObjects.set(system.id, star);
-      const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(STAR_VISUAL_RADIUS * 1.3, 16, 12),
-        new THREE.MeshBasicMaterial({
-          color: system.starColor,
-          side: THREE.BackSide,
-          transparent: true,
-          opacity: 0.2
-        })
-      );
-      star.add(glow);
-
       const systemGroup = new THREE.Group();
       systemGroup.position.copy(systemPosition);
       this.planetRoot.add(systemGroup);

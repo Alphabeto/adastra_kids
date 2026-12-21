@@ -8,12 +8,44 @@ import {
   getPlanetRenderData,
   getSystemPlanetRenderData
 } from '../public/screen/space/planet-factory.js';
+import { createStar } from '../public/screen/space/star-factory.js';
 
 const content = loadContent();
 
 function galaxy(seed = 'AZUL-ZORRO-42') {
   return generateGalaxy(seed, content);
 }
+
+test('stars have bright opaque textured surfaces and color-matched additive halos', () => {
+  const texture = new THREE.Texture();
+  const textureCache = new Map([['/screen/space/images/stars/sun_surface.png', texture]]);
+  for (const color of ['#ffad50', '#aaccff', '#012710', '#000000']) {
+    const star = createStar(THREE, color, 0.2, textureCache);
+    const glow = star.children[0];
+    const source = new THREE.Color(color);
+    const maximum = Math.max(source.r, source.g, source.b);
+    assert.equal(star.material.map, texture);
+    assert.equal(star.material.transparent, false);
+    assert.equal(star.material.depthWrite, true);
+    assert.equal(star.material.blending, THREE.NormalBlending);
+    for (const channel of ['r', 'g', 'b']) {
+      assert.ok(Math.abs(star.material.color[channel] - (maximum ? source[channel] / maximum : 0)) < 1e-10);
+    }
+    assert.deepEqual(glow.material.uniforms.uColor.value, star.material.color);
+    assert.equal(glow.material.blending, THREE.AdditiveBlending);
+    assert.equal(glow.material.depthTest, true);
+    assert.equal(glow.material.depthWrite, false);
+    assert.ok(glow.geometry.parameters.radius >= star.geometry.parameters.radius * 2.5);
+    const shader = { fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+    star.material.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader, /mix\(diffuseColor\.rgb, diffuse, 0\.65\)/);
+    star.traverse(object => {
+      object.geometry?.dispose();
+      object.material?.dispose();
+    });
+  }
+  texture.dispose();
+});
 
 test('system neighborhood generation is deterministic and changes with the seed', () => {
   assert.deepEqual(galaxy(), galaxy());
