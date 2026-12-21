@@ -14,8 +14,8 @@ const content = {
   config: { ...loadedContent.config, travel: { ...loadedContent.config.travel, eventChance: 0 } }
 };
 
-function startGame(seed = 'encounter-seed') {
-  let state = createInitialState(content, seed);
+function startGame(seed = 'encounter-seed', activeContent = content) {
+  let state = createInitialState(activeContent, seed);
   for (const action of [
     { type: 'START_GAME' },
     { type: 'SELECT_CHARACTER', characterId: 1 },
@@ -23,11 +23,11 @@ function startGame(seed = 'encounter-seed') {
     { type: 'SELECT_CHARACTER', characterId: 9 },
     { type: 'CONFIRM_CHARACTERS' }, { type: 'SELECT_MISSION', missionId: 'maquina_misteriosa' },
     { type: 'CONTINUE' }
-  ]) state = reduce(state, action, content);
+  ]) state = reduce(state, action, activeContent);
   return state;
 }
 
-function control(state, controlId, value = true) {
+function control(state, controlId, value = true, activeContent = content) {
   if (controlId === 'continue' && state.stage === 'ROOM_SCENE') {
     const entries = Object.entries(state.site.occupants);
     const chosen = entries.find(([, occupants]) => occupants.some(entry => entry.content?.type === 'key'))
@@ -36,14 +36,14 @@ function control(state, controlId, value = true) {
     if (state.site.places.find(place => place.id === chosen[0])?.hidden) {
       state = { ...state, revealedHiddenPlaces: [...(state.revealedHiddenPlaces || []), chosen[0]] };
     }
-    return reduce(state, { type: 'SELECT_SITE_PLACE', placeId: chosen[0] }, content);
+    return reduce(state, { type: 'SELECT_SITE_PLACE', placeId: chosen[0] }, activeContent);
   }
-  const action = resolvePadAction(state, content, {
+  const action = resolvePadAction(state, activeContent, {
     type: 'control',
     payload: { controlId, value }
   });
   assert.ok(action, `Expected valid control ${controlId}:${value}.`);
-  return reduce(state, action, content);
+  return reduce(state, action, activeContent);
 }
 
 function withOccupants(state, entries) {
@@ -341,7 +341,7 @@ test('event and NPC visuals follow the active encounter and survive player state
 });
 
 test('all six portrait NPCs can be triggered and send their images to the screen', () => {
-  for (const npcId of ['bruno', 'luma', 'tiko', 'zorak', 'gremlin', 'centinela']) {
+  for (const npcId of ['bruno', 'luma', 'tiko', 'zorak', 'vortex', 'centinela']) {
     let state = startGame(`portrait-${npcId}`);
     const planet = state.galaxy.planets[0];
     const location = planet.locations[0];
@@ -357,6 +357,30 @@ test('all six portrait NPCs can be triggered and send their images to the screen
     assert.equal(encounter.visual.id, npcId);
     assert.equal(encounter.visual.image, content.npcs.find(npc => npc.id === npcId).image);
     assert.equal(state.stage, content.npcs.find(npc => npc.id === npcId).kind === 'foe' ? 'ROOM_DEFENSE' : 'ROOM_DIALOGUE');
+  }
+});
+
+test('configured event images reach the screen with the original visual as fallback', () => {
+  for (const eventId of ['meteoritos', 'luma_aparece']) {
+    for (const image of ['/img/encounter/custom.jpg', '/invalid.png', null]) {
+      let state = startGame(`event-image-${eventId}`);
+      const planet = state.galaxy.planets[0];
+      const event = { ...content.events.find(entry => entry.id === eventId), image };
+      const customContent = { ...content, events: content.events.map(entry => entry.id === eventId ? event : entry) };
+      state = withOccupants({
+        ...state,
+        stage: 'ROOM_SCENE',
+        currentPlanetId: planet.id,
+        currentLocationId: planet.locations[0].id,
+        selectedLocationId: planet.locations[0].id
+      }, [{ type: 'random', eventId }]);
+      state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: state.site.focusPlaceId }, customContent);
+      const visual = buildScreenView(state, customContent).encounter.visual;
+      assert.equal(visual.image, image);
+      assert.deepEqual(visual.fallbackVisual, event.type === 'npc'
+        ? { category: 'npc', id: 'luma', image: '/img/character/char2.png' }
+        : { category: 'encounter', id: eventId });
+    }
   }
 });
 
@@ -609,7 +633,7 @@ test('bonus clues progressively reveal only their level and persist across playe
   const clue = content.clues[0];
   const placement = state.keyEventAssignments.find(entry => entry.id === `artifact:${clue.artifactId}`);
   const planet = state.galaxy.planets.find(entry => entry.id === placement.planetId);
-  for (let level = 0; level < 4; level += 1) {
+  for (let level = content.config.informants.minClueLevel; level < 4; level += 1) {
     state = withOccupants({
       ...state,
       stage: 'ROOM_SCENE',
@@ -632,6 +656,26 @@ test('bonus clues progressively reveal only their level and persist across playe
   assert.equal(state.activePlayerId, 'player-2');
   assert.equal(state.clueLevels[clue.artifactId], 3);
   assert.equal(buildScreenView(state, content).clueJournal.length, 1);
+});
+
+test('bonus clues respect the configured minimum clue level', () => {
+  const customContent = {
+    ...content,
+    config: {
+      ...content.config,
+      informants: { ...content.config.informants, minClueLevel: 2 }
+    }
+  };
+  let state = startGame('bonus-clue-minimum', customContent);
+  const clue = customContent.clues[0];
+  state = withOccupants({
+    ...state,
+    stage: 'ROOM_SCENE',
+    timeUnits: 1000
+  }, [{ type: 'bonusClue', clueId: clue.id, roll: 1 }]);
+  state = control(state, 'continue', true, customContent);
+  state = control(state, 'ask_pieces', true, customContent);
+  assert.equal(state.clueLevels[clue.artifactId], 2);
 });
 
 test('players can leave an unresolved riddle or defense and retry a fixed clue', () => {

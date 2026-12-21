@@ -42,7 +42,7 @@
     "firstClueMaxSystemDistance": 1,
     "chainHint": "Alguien en este sistema quizá sepa dónde está lo que andais buscando."
   },
-  "informants": { "cluePrice": 10, "paidClueChance": 0.33 },
+  "informants": { "cluePrice": 10, "paidClueChance": 0.33, "minClueLevel": 1 },
   "scanner": { "occupantBadgeMinLevel": 1, "hiddenRevealMinLevel": 2 },
   "timeUnits": {
     "start": 500,

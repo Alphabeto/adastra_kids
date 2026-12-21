@@ -101,6 +101,14 @@ test('scanner thresholds must name existing upgrade levels', () => {
   }
 });
 
+test('informant minimum clue level must be between 0 and 3', () => {
+  for (const value of [-1, 4, 1.5]) {
+    const invalid = copyContent(loadContent());
+    invalid.config.informants.minClueLevel = value;
+    assert.throws(() => validateContent(invalid), /config\.json\.informants\.minClueLevel/);
+  }
+});
+
 test('uses the default place catalogue for unspecified location types', () => {
   const content = copyContent(loadContent());
   delete content.places.forest;

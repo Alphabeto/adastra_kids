@@ -150,7 +150,7 @@ test('friendly NPC encounters require a valid payoff', () => {
 
 test('informant choices reveal places, charge configured prices, and never reduce clue precision', () => {
   const rules = structuredClone(content);
-  rules.config.informants = { cluePrice: 17, paidClueChance: 1 };
+  rules.config.informants = { cluePrice: 17, paidClueChance: 1, minClueLevel: 1 };
   let state = startGame('paid-informant');
   const planet = state.galaxy.planets[0];
   state = land(state, planet, planet.locations[0].id);
@@ -227,7 +227,7 @@ test('referrals identify the actual clue holder locally and remotely and stop at
 
 test('a fully precise clue produces a free referral to its holder', () => {
   const rules = structuredClone(content);
-  rules.config.informants = { cluePrice: 17, paidClueChance: 1 };
+  rules.config.informants = { cluePrice: 17, paidClueChance: 1, minClueLevel: 1 };
   let state = startGame('referral-choice');
   const clue = [...rules.clues].sort((a, b) => a.order - b.order)[0];
   const key = state.keyEventAssignments.find(entry => entry.id === `clue:${clue.id}`);

@@ -266,11 +266,14 @@ export function validateContent(content) {
     'config.json.keyEvents.firstClueMaxSystemDistance debe ser un entero no negativo.'
   );
   assertString(config.keyEvents.chainHint, 'config.json.keyEvents.chainHint');
-  assertFields(config.informants, ['cluePrice', 'paidClueChance'], 'config.json.informants');
+  assertFields(config.informants, ['cluePrice', 'paidClueChance', 'minClueLevel'], 'config.json.informants');
   assert(Number.isSafeInteger(config.informants.cluePrice) && config.informants.cluePrice >= 0,
     'config.json.informants.cluePrice debe ser un entero no negativo.');
   assert(Number.isFinite(config.informants.paidClueChance) && config.informants.paidClueChance >= 0
     && config.informants.paidClueChance <= 1, 'config.json.informants.paidClueChance debe estar entre 0 y 1.');
+  assert(Number.isInteger(config.informants.minClueLevel) && config.informants.minClueLevel >= 0
+    && config.informants.minClueLevel <= 3,
+  'config.json.informants.minClueLevel debe ser un entero entre 0 y 3.');
   assertFields(config.scanner, ['occupantBadgeMinLevel', 'hiddenRevealMinLevel'], 'config.json.scanner');
   for (const field of ['occupantBadgeMinLevel', 'hiddenRevealMinLevel']) {
     assert(Number.isInteger(config.scanner[field]) && config.scanner[field] >= 1

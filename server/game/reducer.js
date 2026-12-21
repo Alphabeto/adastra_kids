@@ -260,7 +260,7 @@ function bonusClueResult(state, interaction, content) {
   if (!clue) throw new Error('No se pudo resolver la pista de la pieza.');
   const previous = state.clueLevels?.[clue.artifactId] ?? -1;
   const rolled = interaction.roll <= 45 ? 0 : interaction.roll <= 75 ? 1 : interaction.roll <= 95 ? 2 : 3;
-  const level = Math.min(3, Math.max(previous + 1, rolled));
+  const level = Math.min(3, Math.max(previous + 1, rolled, content.config.informants.minClueLevel));
   const { artifact, destination } = getClueDestination(state, content, clue.artifactId, level);
   return {
     ...state,
@@ -361,7 +361,12 @@ function beginSiteInteraction(state, content, next) {
         const item = content.items.find(entry => entry.id === gained?.itemId);
         return item
           ? { category: 'item', id: item.id, image: item.image }
-          : { category: 'encounter', id: event.id, image: event.image };
+          : {
+              category: 'encounter',
+              id: event.id,
+              image: event.image,
+              ...(event.image !== undefined ? { fallbackVisual: { category: 'encounter', id: event.id } } : {})
+            };
       })(),
       lastResult: [event.description, healthChangeText(withEffects.fx), scoreEffectText(withEffects.fx, event.name.toLowerCase())].filter(Boolean).join(' ')
     };
@@ -376,7 +381,14 @@ function beginSiteInteraction(state, content, next) {
     interaction: {
       kind: isFoe ? 'foe' : 'friend',
       ...(!isFoe ? { cluePrice, roll: int(informantRandom, 1, 100), payoff: event.payoff } : {}),
-      visual: { category: 'npc', id: npc.id, image: event.image || npc.image },
+      visual: event.image === undefined
+        ? { category: 'npc', id: npc.id, image: npc.image }
+        : {
+            category: 'npc',
+            id: npc.id,
+            image: event.image,
+            fallbackVisual: { category: 'npc', id: npc.id, image: npc.image }
+          },
       title: npc.name,
       text: isFoe ? npc.defenseText : (npc.dialogue[0] || npc.description)
     }

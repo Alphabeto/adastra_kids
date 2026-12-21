@@ -5,23 +5,26 @@
     "type": "event",
     "weight": 3,
     "description": "¡Una roca os roza durante la lluvia de meteoritos!",
-    "effects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }]
+    "effects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }],
+    "image": "meteoritos.png"
   },
   {
     "id": "averia_motor",
     "name": "Avería del motor",
     "type": "event",
     "weight": 1,
-    "description": "Una pieza suelta hace que perdáis 1 de combustible.",
-    "effects": [{ "do": "fuel", "delta": -1 }]
+    "description": "El motor se avería y pierdes 2 de combustible.",
+    "effects": [{ "do": "fuel", "delta": -2 }],
+    "image": "averia_motor.png"
   },
   {
     "id": "desvio_espacial",
     "name": "Desvío espacial",
     "type": "event",
     "weight": 1,
-    "description": "Un desvío inesperado os cuesta 20 TU.",
-    "effects": [{ "do": "timeUnits", "delta": -20 }]
+    "description": "Un desvío inesperado os cuesta 100 TU.",
+    "effects": [{ "do": "timeUnits", "delta": -100 }],
+    "image": "averia_motor.png"
   },
   {
     "id": "senal_misteriosa",
@@ -69,7 +72,8 @@
     "type": "event",
     "weight": 1,
     "description": "Una comerciante os agradece vuestra ayuda con unos créditos.",
-    "effects": [{ "do": "score", "delta": 5 }, { "do": "credits", "delta": 15 }]
+    "effects": [{ "do": "score", "delta": 5 }, { "do": "credits", "delta": 15 }],
+    "image": "trade.png"
   },
   {
     "id": "animales_espaciales",
@@ -103,10 +107,10 @@
     "weight": 1
   },
   {
-    "id": "gremlin_aparece",
-    "name": "Gremlin travieso",
+    "id": "vortex_aparece",
+    "name": "Vortex",
     "type": "npc",
-    "npcId": "gremlin",
+    "npcId": "vortex",
     "weight": 1
   },
   {

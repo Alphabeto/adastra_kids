@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { contentImageSources, renderContentImage } from '../public/shared/content-images.js';
 
 function imageElement() {
@@ -14,7 +13,15 @@ function imageElement() {
   };
 }
 
-test('categories resolve IDs, explicit artwork and existing fallbacks', () => {
+test('categories resolve IDs, explicit artwork and default fallbacks', () => {
+  const fallbacks = {
+    item: '/img/item/default.jpg',
+    encounter: '/img/encounter/default.jpg',
+    npc: '/img/npc/default.jpg',
+    riddle: '/img/riddle/default.jpg',
+    location: '/img/locations/aurora.jpg',
+    room: '/img/room/default.jpg'
+  };
   for (const [category, directory] of Object.entries({
     item: 'item', encounter: 'encounter', npc: 'npc', riddle: 'riddle',
     location: 'locations', room: 'room'
@@ -22,9 +29,11 @@ test('categories resolve IDs, explicit artwork and existing fallbacks', () => {
     const sources = contentImageSources({ category, id: 'example' });
     assert.equal(
       sources.primary,
-      category === 'location' ? '/img/locations/aurora.jpg' : `/img/${directory}/example.png`
+      category === 'location' ? '/img/locations/aurora.jpg'
+        : category === 'encounter' ? '/img/encounter/default.jpg'
+          : `/img/${directory}/example.png`
     );
-    assert.ok(existsSync(new URL(`../public${sources.fallback}`, import.meta.url)), category);
+    assert.equal(sources.fallback, fallbacks[category]);
     assert.equal(contentImageSources({ category }).primary, sources.fallback);
   }
   assert.equal(contentImageSources({ category: 'item', id: 'foo', image: '/img/item/blue_orb.png' }).primary, '/img/item/blue_orb.png');
@@ -39,7 +48,10 @@ test('categories resolve IDs, explicit artwork and existing fallbacks', () => {
   assert.ok(['/img/locations/forest.png', '/img/locations/jungle1.jpg'].includes(
     contentImageSources({ category: 'location', id: 3, locationType: 'forest' }).primary
   ));
-  assert.equal(contentImageSources({ category: 'item', id: '../bad', image: '/img/../private.png' }).primary, '/img/fallbacks/item.svg');
+  assert.equal(contentImageSources({ category: 'item', id: '../bad', image: '/img/../private.png' }).primary, '/img/item/default.jpg');
+  assert.equal(contentImageSources({ category: 'encounter', id: 'desvio_espacial', image: 'averia_motor.png' }).primary, '/img/encounter/averia_motor.png');
+  assert.equal(contentImageSources({ category: 'encounter', id: 'meteoritos' }).primary, '/img/encounter/default.jpg');
+  assert.equal(contentImageSources({ category: 'encounter', id: 'meteoritos', image: '../private.png' }).primary, '/img/encounter/default.jpg');
   assert.equal(contentImageSources({ category: 'unknown' }), null);
 });
 
@@ -48,14 +60,14 @@ test('broken images fall back, recover after changes, and hide if the fallback a
   renderContentImage(image, { category: 'item', id: 'first' });
   assert.equal(image.getAttribute('src'), '/img/item/first.png');
   image.onerror();
-  assert.equal(image.getAttribute('src'), '/img/fallbacks/item.svg');
+  assert.equal(image.getAttribute('src'), '/img/item/default.jpg');
   renderContentImage(image, null);
   assert.equal(image.hidden, true);
   renderContentImage(image, { category: 'item', id: 'first' });
   assert.equal(image.getAttribute('src'), '/img/item/first.png');
   renderContentImage(image, { category: 'npc', id: 'second' });
   image.onerror();
-  assert.equal(image.getAttribute('src'), '/img/fallbacks/npc.svg');
+  assert.equal(image.getAttribute('src'), '/img/npc/default.jpg');
   const originalError = console.error;
   try {
     const errors = [];
@@ -65,5 +77,26 @@ test('broken images fall back, recover after changes, and hide if the fallback a
     assert.equal(errors.length, 1);
   } finally {
     console.error = originalError;
+  }
+});
+
+test('event overrides fall back to the original encounter or NPC artwork', () => {
+  for (const previous of [
+    { category: 'encounter', id: 'meteoritos' },
+    { category: 'npc', id: 'luma', image: '/img/character/char2.png' }
+  ]) {
+    const original = contentImageSources(previous);
+    for (const invalid of ['', 'aurora', '/img/../private.png', 42, null]) {
+      assert.deepEqual(contentImageSources({ ...previous, image: invalid, fallbackVisual: previous }), original);
+    }
+
+    const element = imageElement();
+    const visual = { ...previous, image: '/img/encounter/custom.jpg', fallbackVisual: previous };
+    renderContentImage(element, visual);
+    assert.equal(element.getAttribute('src'), visual.image);
+    element.onerror();
+    assert.equal(element.getAttribute('src'), original.primary);
+    element.onerror();
+    assert.equal(element.getAttribute('src'), original.fallback);
   }
 });
