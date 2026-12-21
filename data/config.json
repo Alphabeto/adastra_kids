@@ -13,7 +13,7 @@
     { "id": "rest", "name": "Recuperación prolongada", "amount": 40, "credits": 1, "timeUnits": 200 }
   ],
   "scoring": {
-    "artifactCredits": 50,
+    "artifactCredits": 100,
     "firstPlanet": 5,
     "firstSystem": 10,
     "completePlanet": 20,
@@ -25,7 +25,7 @@
     "friendlyNpc": 5
   },
   "travel": {
-    "eventChance": 0.25,
+    "eventChance": 0.40,
     "minDistance": 100,
     "hullDamage": { "min": 10, "max": 30 },
     "adrift": { "timeUnits": 100, "fuel": 1, "hull": 25 }
@@ -49,7 +49,7 @@
     "perTurn": 500,
     "max": 1000,
     "minActionCost": 50,
-    "costs": { "starTravel": 400, "planetTravel": 100, "locationTravel": 50, "placeTravel": 50, "explore": 100 }
+    "costs": { "starTravel": 300, "planetTravel": 100, "locationTravel": 50, "placeTravel": 30, "explore": 50 }
   },
   "skillBonus": 2,
   "dice": "d6"

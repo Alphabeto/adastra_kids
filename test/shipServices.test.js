@@ -304,28 +304,35 @@ function atHospital(type = 'city') {
 }
 
 test('hospitals offer configured fixed-price treatments on the pad and show results on screen', () => {
-  const initial = atHospital();
+  const hospital = atHospital();
+  const treatments = content.config.healthServices;
+  const initial = {
+    ...hospital,
+    health: Math.min(hospital.health, hospital.maxHealth - 1),
+    timeUnits: Math.max(hospital.timeUnits, ...treatments.map(service => service.timeUnits)),
+    ship: { ...hospital.ship, credits: Math.max(hospital.ship.credits, ...treatments.map(service => service.credits)) }
+  };
   const image = state => contentImageSources(buildScreenView(state, content).location.visual).primary;
   assert.equal(image(initial), '/img/locations/hospital.png');
   const options = buildPadView(initial, content).controls.find(entry => entry.id === 'health_service').options;
-  assert.deepEqual(options.map(({ id, detail }) => [id, detail]), [
-    ['basic', '10 créditos · 20 TU'], ['advanced', '20 créditos · 20 TU'], ['rest', '1 crédito · 200 TU']
-  ]);
+  assert.deepEqual(options.map(({ id, detail }) => [id, detail]), treatments.map(service => [
+    service.id, `${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} · ${service.timeUnits} TU`
+  ]));
   assert.equal(buildScreenView(initial, content).site, null);
-  for (const [id, health, credits, time] of [['basic', 40, 40, 430], ['advanced', 50, 30, 430], ['rest', 60, 49, 250]]) {
-    const result = reduce(initial, padAction(initial, 'health_service', id), content);
-    assert.equal(result.health, health);
-    assert.equal(result.ship.credits, credits);
-    assert.equal(result.timeUnits, time);
+  for (const service of treatments) {
+    const result = reduce(initial, padAction(initial, 'health_service', service.id), content);
+    assert.equal(result.health, Math.min(initial.maxHealth, initial.health + service.amount));
+    assert.equal(result.ship.credits, initial.ship.credits - service.credits);
+    assert.equal(result.timeUnits, initial.timeUnits - service.timeUnits);
     assert.equal(image(result), '/img/locations/hospital.png');
     assert.deepEqual(result.site.occupants, initial.site.occupants);
-    assert.match(buildScreenView(result, content).encounter.text, /puntos de salud/);
+    assert.match(buildScreenView(result, content).encounter.text, /puntos? de salud/);
     assert.equal(buildScreenView(result, content).encounter.title, 'Servicios de salud');
   }
-  const nearlyFull = { ...initial, health: 99 };
-  const result = reduce(nearlyFull, padAction(nearlyFull, 'health_service', 'advanced'), content);
-  assert.equal(result.health, 100);
-  assert.equal(result.ship.credits, 30);
+  const nearlyFull = { ...initial, health: initial.maxHealth - 1 };
+  const result = reduce(nearlyFull, padAction(nearlyFull, 'health_service', treatments[0].id), content);
+  assert.equal(result.health, initial.maxHealth);
+  assert.equal(result.ship.credits, initial.ship.credits - treatments[0].credits);
   assert.match(buildScreenView(result, content).encounter.text, /recuperas 1 punto/);
   const closed = reduce(result, padAction(result, 'close_health'), content);
   assert.ok(buildScreenView(closed, content).site);
@@ -385,7 +392,7 @@ test('health treatment settings validate and persist independently across saves 
   const result = reduce(state, action, custom);
   assert.equal(result.health, 27);
   assert.equal(result.ship.credits, 47);
-  assert.equal(result.timeUnits, 435);
+  assert.equal(result.timeUnits, state.timeUnits - custom.config.healthServices[0].timeUnits);
   for (const change of [
     rules => { rules.pop(); },
     rules => { rules[0].amount = 0; },

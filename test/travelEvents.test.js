@@ -102,12 +102,18 @@ test('jump costs are atomic and outcome resources do not prevent an already paid
       { do: 'credits', delta: 7 }, { do: 'score', delta: 5 }, { do: 'setFlag', key: 'ayuda' }
     ]
   });
-  const state = startGame(content);
+  const initial = startGame(content);
+  const state = {
+    ...initial,
+    timeUnits: Math.max(initial.timeUnits, content.config.timeUnits.costs.starTravel),
+    fuel: Math.max(initial.fuel, 1),
+    ship: { ...initial.ship, engineLevel: 0 }
+  };
   const { selected, next, planet } = selectJump(state, content);
   assert.equal(next.stage, 'TRAVEL_CHOICE');
   assert.equal(next.jumpCounter, 1);
   assert.deepEqual(next.position, state.position);
-  assert.equal(next.timeUnits, 600);
+  assert.equal(next.timeUnits, state.timeUnits - content.config.timeUnits.costs.starTravel);
   assert.equal(next.fuel, state.fuel - 1);
   assert.equal(next.visitedPlanets.includes(planet.id), false);
   assert.equal(resolvePadAction(next, content, { type: 'control', payload: { controlId: 'travel_choice', value: 'falso' } }), null);
@@ -127,7 +133,11 @@ test('jump costs are atomic and outcome resources do not prevent an already paid
   assert.equal(landed.fuel, 0);
   assert.equal(landed.timeUnits, 0);
   assert.equal(landed.visitedPlanets.includes(planet.id), true);
-  for (const poor of [{ ...selected, fuel: 0 }, { ...selected, timeUnits: 399 }]) {
+  const poorStates = [{ ...selected, fuel: 0 }];
+  if (content.config.timeUnits.costs.starTravel > 0) {
+    poorStates.push({ ...selected, timeUnits: content.config.timeUnits.costs.starTravel - 1 });
+  }
+  for (const poor of poorStates) {
     const failed = reduce(poor, { type: 'SELECT_MAP_TARGET' }, content);
     assert.equal(failed.stage, 'GALAXY_MAP');
     assert.equal(failed.timeUnits, poor.timeUnits);
@@ -163,15 +173,21 @@ test('star selection pays before an encounter and completes the jump even if res
 test('hull damage clamps and adrift shows a result before requiring pass turn', () => {
   const content = fixture({ text: 'Una roca alcanza la nave.', hullDamage: true, effects: [] });
   content.config.travel.hullDamage = { min: 30, max: 30 };
-  const state = startGame(content);
+  const initial = startGame(content);
+  const state = {
+    ...initial,
+    timeUnits: Math.max(initial.timeUnits, content.config.timeUnits.costs.starTravel),
+    fuel: Math.max(initial.fuel, 1),
+    ship: { ...initial.ship, engineLevel: 0 }
+  };
   const { planet, next } = selectJump({ ...state, ship: { ...state.ship, hull: 10 } }, content);
   const result = control(next, content, 'travel_choice', 'actuar');
   assert.equal(result.stage, 'TRAVEL_RESULT');
   assert.match(result.lastResult, /pierde 10 de casco/);
   assert.match(result.lastResult, /a la deriva/);
   assert.equal(result.ship.hull, content.config.travel.adrift.hull);
-  assert.equal(result.timeUnits, 500);
-  assert.equal(result.fuel, state.fuel - 2);
+  assert.equal(result.timeUnits, Math.max(0, next.timeUnits - content.config.travel.adrift.timeUnits));
+  assert.equal(result.fuel, Math.max(0, next.fuel - content.config.travel.adrift.fuel));
   assert.equal(result.position.systemId, result.galaxy.homeSystemId);
   assert.equal(result.visitedPlanets.includes(planet.id), false);
   assert.equal(result.recoveryTurns, 0);

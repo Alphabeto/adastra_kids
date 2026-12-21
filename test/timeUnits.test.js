@@ -115,21 +115,27 @@ test('location changes and exploration have their own costs', () => {
 
 test('engine multipliers apply to star jumps, including visited systems', () => {
   const state = startMap('engine-cost');
-  for (const [level, expected] of [[0, 400], [1, 300], [2, 240], [3, 160]]) {
+  for (const { level, effects } of [{ level: 0, effects: null }, ...content.upgrades.engine]) {
     const upgraded = { ...state, ship: { ...state.ship, engineLevel: level }, visitedStars: [state.galaxy.systems[1].id] };
-    assert.equal(getStarTravelCost(upgraded, content), expected);
-    assert.equal(getStarFuelCost(upgraded, content), 1);
+    const expectedTime = effects && costs.starTravel > 0
+      ? Math.max(1, Math.round(costs.starTravel * effects.timeMultiplier))
+      : costs.starTravel;
+    const expectedFuel = effects ? Math.max(1, Math.round(effects.fuelMultiplier)) : 1;
+    assert.equal(getStarTravelCost(upgraded, content), expectedTime);
+    assert.equal(getStarFuelCost(upgraded, content), expectedFuel);
   }
   const altered = structuredClone(content);
   altered.config.timeUnits.costs.starTravel = 3;
-  altered.upgrades.engine[2].effects.timeMultiplier = 0.1;
-  altered.upgrades.engine[2].effects.fuelMultiplier = 2.6;
-  const advanced = { ...state, ship: { ...state.ship, engineLevel: 3 } };
+  const engine = altered.upgrades.engine[0];
+  engine.effects.timeMultiplier = 0.1;
+  engine.effects.fuelMultiplier = 2.6;
+  const advanced = { ...state, ship: { ...state.ship, engineLevel: engine.level } };
   assert.equal(getStarTravelCost(advanced, altered), 1);
   assert.equal(getStarFuelCost(advanced, altered), 3);
   altered.config.timeUnits.costs.starTravel = 0;
   assert.equal(getStarTravelCost(advanced, altered), 0);
-  assert.throws(() => getStarTravelCost({ ...advanced, ship: { ...advanced.ship, engineLevel: 4 } }, altered), /Nivel de motor desconocido/);
+  const unknownLevel = Math.max(...altered.upgrades.engine.map(upgrade => upgrade.level)) + 1;
+  assert.throws(() => getStarTravelCost({ ...advanced, ship: { ...advanced.ship, engineLevel: unknownLevel } }, altered), /Nivel de motor desconocido/);
 });
 
 test('unaffordable star and planet jumps explain the reason and restore the current location', () => {
