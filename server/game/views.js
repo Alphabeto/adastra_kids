@@ -456,6 +456,7 @@ function getOccupantBadge(state, content, place) {
     || (state.visitedSitePlaces || []).includes(place.id)) return null;
   const { occupant } = getSitePlaceVisit(state, content, place.id);
   if (!occupant) return null;
+  if (occupant.content?.type === 'randomPuzzle') return '❓';
   if (occupant.content?.type === 'key') {
     const key = state.keyEventAssignments.find(entry => entry.id === occupant.content.keyEventId);
     if (key?.type === 'artifact') return '✦';
@@ -669,9 +670,7 @@ export function buildScreenView(state, content, padConnected = false) {
               title: state.interaction.title,
               visual: state.interaction.visual || null,
               secondaryVisual: state.interaction.secondaryVisual || null,
-              text: state.stage === 'ROOM_RIDDLE' && state.lastResult?.startsWith('¡Casi!')
-                ? `${state.interaction.text} ${state.lastResult}`
-                : state.interaction.text,
+              text: state.interaction.text,
               roll: null
             }
           : null

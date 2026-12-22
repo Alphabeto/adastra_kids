@@ -220,13 +220,12 @@ test('fixed riddle clues reveal their assigned artifact location only when solve
 
   const puzzle = content.puzzles.find(entry => entry.id === clue.riddleId);
   const wrongAnswer = puzzle.data.choices.find(answer => answer !== puzzle.data.answer);
-  state = control(state, 'riddle_answer', wrongAnswer);
-  assert.equal(state.stage, 'ROOM_RIDDLE');
-  assert.deepEqual(state.revealedClues, []);
-  assert.equal(buildPadView(state, content).prompt, '');
-  assert.equal(buildScreenView(state, content).encounter.text, `${state.interaction.text} ${state.lastResult}`);
-  assert.equal(buildScreenView(state, content).narration, '');
-  assert.deepEqual(buildPadView(state, content).controls[0].options.map(option => option.id), puzzle.data.choices);
+  const failed = control(state, 'riddle_answer', wrongAnswer);
+  assert.equal(failed.stage, 'ROOM_RESULT');
+  assert.deepEqual(failed.revealedClues, []);
+  assert.equal(buildScreenView(failed, content).encounter.text, 'Lo siento. Esa no es la respuesta correcta');
+  assert.deepEqual(buildPadView(failed, content).controls.map(entry => entry.id).sort(), ['continue', 'leave_location']);
+  assert.equal(reduce(failed, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content), failed);
 
   state = control(state, 'riddle_answer', puzzle.data.answer);
   assert.equal(state.stage, 'ROOM_RESULT');

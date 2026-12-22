@@ -115,24 +115,25 @@ export function assignKeyEvents(seed, galaxy, content) {
   ];
 }
 
-export function selectVisitEvents(state, content, locationId) {
+export function selectVisitEvents(state, content, locationId, encounterCount = content.config.encounters.perLocationVisit) {
   const fixed = state.keyEventAssignments
     .filter(entry => entry.locationId === locationId && !state.resolvedKeyEvents.includes(entry.id))
     .map(entry => ({ type: 'key', keyEventId: entry.id }));
   const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:visit:${state.encounterCounter || 0}`);
-  const totalWeight = content.events.reduce((sum, event) => sum + event.weight, 0);
-  function drawEvent(excludedId) {
-    const candidates = content.events.filter(event => event.id !== excludedId);
+  let candidates = [...content.events];
+  function drawEvent() {
+    if (!candidates.length) candidates = [...content.events];
     const weight = candidates.reduce((sum, event) => sum + event.weight, 0);
-    let choice = int(random, 1, weight || totalWeight);
-    const event = (weight ? candidates : content.events).find(entry => {
+    let choice = int(random, 1, weight);
+    const event = candidates.find(entry => {
       choice -= entry.weight;
       return choice <= 0;
     });
     if (!event) throw new RangeError('No se pudo elegir un encuentro aleatorio.');
+    candidates = candidates.filter(entry => entry.id !== event.id);
     return { type: 'random', eventId: event.id };
   }
-  const first = drawEvent();
+  const encounters = Array.from({ length: encounterCount }, drawEvent);
   const clueRandom = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:clue:${state.encounterCounter || 0}`);
   const clues = content.clues.filter(clue => (
     !(state.collectedArtifacts || []).includes(clue.artifactId)
@@ -147,14 +148,17 @@ export function selectVisitEvents(state, content, locationId) {
 
   return {
     fixed,
-    encounters: [first, drawEvent(first.eventId)],
+    encounters,
     bonusClue,
     encounterCounter: (state.encounterCounter || 0) + 1
   };
 }
 
 export function createVisitOccupants(state, content, locationId, places) {
-  const visit = selectVisitEvents(state, content, locationId);
+  const encounterPlaces = places.filter(place => !place.hidden && place.types.includes('encounter'));
+  const { perLocationVisit, maxPerPlace } = content.config.encounters;
+  const encounterCount = Math.min(perLocationVisit, encounterPlaces.length * maxPerPlace);
+  const visit = selectVisitEvents(state, content, locationId, encounterCount);
   const occupants = {};
   const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:places:${state.encounterCounter || 0}`);
   const add = (place, occupant) => {
@@ -176,8 +180,31 @@ export function createVisitOccupants(state, content, locationId, places) {
     const hidden = keyEvent.type === 'clue' && places.find(place => place.hidden && place.types.includes(kind));
     add(hidden || placeFor(kind, fixedRandom), { kind, content: entry });
   }
+  const encounterCounts = new Map();
   for (const entry of visit.encounters) {
-    add(placeFor('encounter', random), { kind: 'encounter', content: entry });
+    const candidates = encounterPlaces.filter(place => (encounterCounts.get(place.id) || 0) < maxPerPlace);
+    const place = candidates[int(random, 0, candidates.length - 1)];
+    add(place, { kind: 'encounter', content: entry });
+    encounterCounts.set(place.id, (encounterCounts.get(place.id) || 0) + 1);
+  }
+  const puzzlePlaces = shuffle(createRng(`${state.seed}:${state.activePlayerId}:${locationId}:puzzle-places:${state.encounterCounter || 0}`),
+    places.filter(place => !place.hidden && place.types.includes('puzzle')));
+  const puzzleRandom = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:puzzles:${state.encounterCounter || 0}`);
+  const riddles = content.puzzles.filter(puzzle => puzzle.type === 'riddle');
+  let availableRiddles = [];
+  for (let index = 0; index < content.config.puzzles.perLocationVisit && puzzlePlaces.length; index += 1) {
+    if (!availableRiddles.length) {
+      if (!riddles.length) throw new RangeError('No hay acertijos disponibles para la visita.');
+      availableRiddles = shuffle(puzzleRandom, riddles);
+    }
+    const puzzle = availableRiddles.pop();
+    const points = int(puzzleRandom, 25, 50);
+    const reward = puzzleRandom() < 0.5
+      ? { type: 'credits', amount: int(puzzleRandom, 25, 50) }
+      : { type: 'health', amount: int(puzzleRandom, 5, 10) };
+    add(puzzlePlaces[index % puzzlePlaces.length], {
+      kind: 'puzzle', content: { type: 'randomPuzzle', puzzleId: puzzle.id, points, reward }
+    });
   }
   if (visit.bonusClue) add(placeFor('informant', random), { kind: 'informant', content: visit.bonusClue });
   for (const place of places.filter(entry => !entry.hidden && entry.types.includes('service'))) {

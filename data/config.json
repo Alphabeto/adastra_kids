@@ -32,12 +32,19 @@
     "adrift": { "timeUnits": 100, "fuel": 1, "hull": 25 }
   },
   "encounters": {
+    "perLocationVisit": 8,
+    "maxPerPlace": 2,
     "diceSides": 6,
     "defenseTarget": 4,
     "defenseSkills": ["agilidad", "ingenio", "labia"],
     "bonusModifier": 1,
     "successEffects": [],
     "failureEffects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }]
+  },
+  "puzzles": {
+    "perLocationVisit": 2,
+    "friendlyImage": "/img/riddle/friendly.jpg",
+    "hostileImage": "/img/riddle/hostile.jpg"
   },
   "keyEvents": {
     "firstClueMaxSystemDistance": 1,

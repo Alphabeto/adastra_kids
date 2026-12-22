@@ -116,7 +116,8 @@ test('riddle difficulty, successful defense and helping a friend award points on
   const riddle = { ...state, stage: 'ROOM_RIDDLE', interaction: { kind: 'clue', keyEventId: keyEvent.id, puzzleId: puzzle.id } };
   const wrong = reduce(riddle, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.choices.find(choice => choice !== puzzle.data.answer) }, rules);
   assert.equal(wrong.artifactScore, 0);
-  const solved = reduce(wrong, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, rules);
+  assert.equal(reduce(wrong, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, rules), wrong);
+  const solved = reduce(riddle, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, rules);
   assert.equal(solved.artifactScore, rules.config.scoring.riddlePerDifficulty * 3);
   assert.match(solved.lastResult, /\+30 puntos por resolver el acertijo/);
   assert.equal(reduce(solved, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, rules), solved);

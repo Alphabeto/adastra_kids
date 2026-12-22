@@ -1,41 +1,5 @@
 [
   {
-    "id": "rocas_puente",
-    "type": "riddle",
-    "image": "/img/item/blue_cube.png",
-    "difficulty": { "8": 1 },
-    "data": {
-      "question": "Tengo cuatro patas y no puedo andar. ¿Qué soy?",
-      "choices": ["Una mesa", "Un pez", "Una nube"],
-      "answer": "Una mesa",
-      "hint": "Suele estar en una cocina o en un comedor."
-    }
-  },
-  {
-    "id": "sombra",
-    "type": "riddle",
-    "image": "/img/item/blue_cube.png",
-    "difficulty": { "8": 1 },
-    "data": {
-      "question": "Me sigues de día, pero desaparezco en la oscuridad. ¿Qué soy?",
-      "choices": ["Tu sombra", "Una estrella", "Un zapato"],
-      "answer": "Tu sombra",
-      "hint": "Aparezco cuando la luz te ilumina."
-    }
-  },
-  {
-    "id": "eco",
-    "type": "riddle",
-    "image": "/img/item/blue_cube.png",
-    "difficulty": { "8": 1 },
-    "data": {
-      "question": "Repito lo que dices, pero no tengo boca. ¿Qué soy?",
-      "choices": ["Un eco", "Un pájaro", "Un reloj"],
-      "answer": "Un eco",
-      "hint": "Puedes oírme en una montaña."
-    }
-  },
-  {
     "id": "masa",
     "type": "riddle",
     "image": "/img/item/blue_cube.png",
@@ -45,6 +9,30 @@
       "choices": ["Un agujero negro", "Una estrella de neutrones", "Un quásar"],
       "answer": "Un agujero negro",
       "hint": "Es un objeto astronómico extremadamente denso."
+    }
+  },
+  {
+    "id": "vacío",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Qué es el vacío?",
+      "choices": ["La ausencia de materia", "Un tipo de estrella", "Un planeta"],
+      "answer": "La ausencia de materia",
+      "hint": "Es un espacio completamente desprovisto de materia."
+    }
+  },
+  {
+    "id": "gravedad",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Qué es la gravedad?",
+      "choices": ["Una fuerza que atrae los objetos hacia el centro de la Tierra", "Una forma de energía", "La curvatura del espacio-tiempo"],
+      "answer": "La curvatura del espacio-tiempo",
+      "hint": "No es como el electromagnetismo"
     }
   },
   {
@@ -60,6 +48,41 @@
     }
   },
   {
+    "id": "microondas",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Qué son las microondas?",
+      "choices": ["Un tipo de radiación electromagnética", "Un tipo de sonido", "Un tipo de partícula subatómica"],
+      "answer": "Un tipo de radiación electromagnética",
+      "hint": "Es de la misma familia que la luz visible y los rayos X."
+    }
+  },
+  {"id":  "estrella_neutrones",
+  "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Qué es una estrella de neutrones?",
+      "choices": ["Un tipo de estrella muy densa formada por neutrones", "Una estrella que emite rayos X", "Una estrella que ha explotado"],
+      "answer": "Un tipo de estrella muy densa formada por neutrones",
+      "hint": "Es el remanente de una supernova."
+    }
+  },
+  {
+    "id": "agujero_negro",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Qué es un agujero negro?",
+      "choices": ["Un objeto astronómico con una gravedad tan fuerte que nada puede escapar de él", "Un tipo de estrella que ha explotado", "Un planeta muy denso"],
+      "answer": "Un objeto astronómico con una gravedad tan fuerte que nada puede escapar de él",
+      "hint": "Ni siquiera la luz puede escapar de su atracción gravitatoria."
+    }
+  },
+  {
     "id": "galaxia",
     "type": "riddle",
     "image": "/img/item/blue_cube.png",
@@ -70,5 +93,53 @@
       "answer": "Andrómeda",
       "hint": "Es la galaxia más cercana a la Vía Láctea."
     }
-  }
+  },
+  {
+    "id": "molécula",
+    "type": "riddle",
+    "image": "/img/item/blue_cube.png",
+    "difficulty": { "8": 1 },
+    "data": {
+      "question": "¿Qué es una molécula?",
+      "choices": ["La unidad más pequeña de un elemento", "La combinación de átomos", "Un tipo de célula"],
+      "answer": "La combinación de átomos",
+      "hint": "Está formada por dos o más átomos unidos químicamente."
+    }
+  },
+    {
+        "id": "planeta",
+        "type": "riddle",
+        "image": "/img/item/blue_cube.png",
+        "difficulty": { "8": 1 },
+        "data": {
+        "question": "¿Cuál es el planeta más grande del sistema solar?",
+        "choices": ["Júpiter", "Saturno", "Neptuno"],
+        "answer": "Júpiter",
+        "hint": "Es un gigante gaseoso con una gran mancha roja."
+        }
+    },
+    {
+        "id": "estrella",
+        "type": "riddle",
+        "image": "/img/item/blue_cube.png",
+        "difficulty": { "8": 1 },
+        "data": {
+        "question": "¿Cuál es la estrella más cercana a la Tierra?",
+        "choices": ["Proxima Centauri", "Sirius", "Sol"],
+        "answer": "Sol",
+        "hint": "Es la fuente principal de luz y energía para nuestro planeta."
+        }
+    },
+    {
+        "id": "cometa",
+        "type": "riddle",
+        "image": "/img/item/blue_cube.png",
+        "difficulty": { "8": 1 },
+        "data": {
+        "question": "¿Qué es un cometa?",
+        "choices": ["Un asteroide que orbita el Sol", "Un cuerpo celeste compuesto de hielo y polvo", "Una estrella fugaz"],
+        "answer": "Un cuerpo celeste compuesto de hielo y polvo",
+        "hint": "Cuando se acerca al Sol, desarrolla una cola brillante."
+        }
+    }
 ]

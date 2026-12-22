@@ -251,8 +251,12 @@ export function validateContent(content) {
   assert(Number.isInteger(config.travel.adrift.hull) && config.travel.adrift.hull > 0
     && config.travel.adrift.hull <= config.ship.hullMax, 'config.json.travel.adrift.hull debe estar entre 1 y hullMax.');
   assertFields(config.encounters, [
-    'diceSides', 'defenseTarget', 'defenseSkills', 'bonusModifier', 'successEffects', 'failureEffects'
+    'perLocationVisit', 'maxPerPlace', 'diceSides', 'defenseTarget', 'defenseSkills', 'bonusModifier', 'successEffects', 'failureEffects'
   ], 'config.json.encounters');
+  for (const field of ['perLocationVisit', 'maxPerPlace']) {
+    assert(Number.isSafeInteger(config.encounters[field]) && config.encounters[field] >= 0,
+      `config.json.encounters.${field} debe ser un entero no negativo.`);
+  }
   assertPositiveInteger(config.encounters.diceSides, 'config.json.encounters.diceSides');
   assertPositiveInteger(config.encounters.defenseTarget, 'config.json.encounters.defenseTarget');
   assert(Array.isArray(config.encounters.defenseSkills), 'config.json.encounters.defenseSkills debe ser una lista.');
@@ -262,6 +266,14 @@ export function validateContent(content) {
   assert(Number.isInteger(config.encounters.bonusModifier), 'config.json.encounters.bonusModifier debe ser un entero.');
   validateEffectList(config.encounters.successEffects, 'config.json.encounters.successEffects');
   validateEffectList(config.encounters.failureEffects, 'config.json.encounters.failureEffects');
+  assertFields(config.puzzles, ['perLocationVisit', 'friendlyImage', 'hostileImage'], 'config.json.puzzles');
+  assert(Number.isSafeInteger(config.puzzles.perLocationVisit) && config.puzzles.perLocationVisit >= 0,
+    'config.json.puzzles.perLocationVisit debe ser un entero no negativo.');
+  for (const field of ['friendlyImage', 'hostileImage']) {
+    assert(typeof config.puzzles[field] === 'string'
+      && /^\/img\/(?:[\w-]+\/)*[\w-]+\.(?:png|jpe?g|webp|svg)$/i.test(config.puzzles[field]),
+    `config.json.puzzles.${field} debe ser una ruta de imagen válida.`);
+  }
   assertFields(config.keyEvents, ['firstClueMaxSystemDistance', 'chainHint'], 'config.json.keyEvents');
   assert(
     Number.isInteger(config.keyEvents.firstClueMaxSystemDistance) && config.keyEvents.firstClueMaxSystemDistance >= 0,
@@ -455,6 +467,8 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
       assert(puzzle.data.choices.includes(puzzle.data.answer), `${label}.data.answer debe coincidir con una opción.`);
     }
   }
+  assert(config.puzzles.perLocationVisit === 0 || content.puzzles.some(puzzle => puzzle.type === 'riddle'),
+    'puzzles.json debe contener al menos un acertijo para las visitas.');
   for (const [index, event] of content.events.entries()) {
     const label = `events.json[${index}]`;
     assertFields(event, ['name', 'type', 'weight'], label);

@@ -34,7 +34,7 @@ function startGame(seed = 'site-test') {
   return state;
 }
 
-function land(state, planet, locationId) {
+function land(state, planet, locationId, rules = content) {
   return reduce({
     ...state,
     stage: 'LOCATION_MAP',
@@ -46,7 +46,7 @@ function land(state, planet, locationId) {
     currentLocationId: null,
     position: { systemId: planet.systemId, planetId: planet.id, locationId: null },
     timeUnits: 1000
-  }, { type: 'SELECT_MAP_TARGET' }, content);
+  }, { type: 'SELECT_MAP_TARGET' }, rules);
 }
 
 function findOccupant(site, predicate) {
@@ -320,6 +320,295 @@ test('visits assign all selected content to compatible places, including shared 
   }
 });
 
+test('configurable random encounters respect place capacity without limiting other occupants', () => {
+  const state = {
+    ...createInitialState(content, 'encounter-capacity'),
+    activePlayerId: 'player-1',
+    keyEventAssignments: [{ id: 'artifact:test', type: 'artifact', contentId: 'test', locationId: 42 }]
+  };
+  const places = [
+    { id: 'first', types: ['encounter', 'informant', 'key', 'service'] },
+    { id: 'second', types: ['encounter'] },
+    { id: 'hidden', types: ['encounter'], hidden: true }
+  ];
+  for (const [perLocationVisit, maxPerPlace, expected] of [
+    [0, 2, 0], [5, 0, 0], [1, 2, 1], [4, 2, 4], [9, 2, 4], [5, 3, 5]
+  ]) {
+    const rules = {
+      ...content,
+      config: { ...content.config, encounters: { ...content.config.encounters, perLocationVisit, maxPerPlace } }
+    };
+    const visit = createVisitOccupants(state, rules, 42, places);
+    const entries = Object.values(visit.occupants).flat();
+    assert.equal(entries.filter(entry => entry.kind === 'encounter').length, expected);
+    assert.ok(Object.values(visit.occupants).every(occupants => (
+      occupants.filter(entry => entry.kind === 'encounter').length <= maxPerPlace
+    )));
+    assert.ok(!visit.occupants.hidden);
+    assert.ok(entries.some(entry => entry.content?.keyEventId === 'artifact:test'));
+    assert.ok(entries.some(entry => entry.kind === 'service'));
+    assert.deepEqual(visit, createVisitOccupants(state, rules, 42, places));
+  }
+});
+
+test('random riddles are distributed among compatible visible places independently of fixed clues', () => {
+  const state = {
+    ...createInitialState(content, 'random-riddle-placement'),
+    activePlayerId: 'player-1',
+    keyEventAssignments: [{ id: 'clue:pista_nucleo', type: 'clue', contentId: 'pista_nucleo', locationId: 42 }]
+  };
+  const places = [
+    { id: 'first', types: ['puzzle', 'informant'] },
+    { id: 'second', types: ['puzzle'] },
+    { id: 'other', types: ['encounter'] },
+    { id: 'hidden', types: ['puzzle'], hidden: true }
+  ];
+  for (const count of [0, 1, 2, 8]) {
+    const rules = { ...content, config: { ...content.config, puzzles: { perLocationVisit: count } } };
+    const visit = createVisitOccupants(state, rules, 42, places);
+    assert.deepEqual(visit, createVisitOccupants(state, rules, 42, places));
+    const puzzles = Object.entries(visit.occupants).flatMap(([placeId, entries]) => entries
+      .filter(entry => entry.content?.type === 'randomPuzzle').map(entry => ({ placeId, ...entry.content })));
+    assert.equal(puzzles.length, count);
+    assert.ok(puzzles.every(entry => ['first', 'second'].includes(entry.placeId)));
+    assert.equal(visit.occupants.hidden[0].content.keyEventId, 'clue:pista_nucleo');
+    if (count <= content.puzzles.length) assert.equal(new Set(puzzles.map(entry => entry.puzzleId)).size, count);
+    if (count >= 2) assert.equal(new Set(puzzles.map(entry => entry.placeId)).size, 2);
+    for (const puzzle of puzzles) {
+      assert.ok(puzzle.points >= 25 && puzzle.points <= 50);
+      assert.ok(puzzle.reward.type === 'credits'
+        ? puzzle.reward.amount >= 25 && puzzle.reward.amount <= 50
+        : puzzle.reward.type === 'health' && puzzle.reward.amount >= 5 && puzzle.reward.amount <= 10);
+    }
+  }
+  const noCompatiblePlace = createVisitOccupants({ ...state, keyEventAssignments: [] }, content, 42, [places[0], places[2]]
+    .map(place => ({ ...place, types: place.types.filter(type => type !== 'puzzle') })));
+  assert.ok(Object.values(noCompatiblePlace.occupants).flat().every(entry => entry.content?.type !== 'randomPuzzle'));
+  const many = { ...content, config: { ...content.config, puzzles: { perLocationVisit: content.puzzles.length + 2 } } };
+  const singlePlace = createVisitOccupants(state, many, 42, [places[0], places[2], places[3]]);
+  const drawn = singlePlace.occupants.first.filter(entry => entry.content?.type === 'randomPuzzle');
+  assert.equal(new Set(drawn.slice(0, content.puzzles.length).map(entry => entry.content.puzzleId)).size, content.puzzles.length);
+});
+
+test('random riddles award points and credits or capped health without resolving clues', () => {
+  const found = new Set();
+  for (let attempt = 0; attempt < 100 && found.size < 2; attempt += 1) {
+    let state = startGame(`random-riddle-${attempt}`);
+    const planet = state.galaxy.planets[0];
+    state = land(state, planet, planet.locations[0].id);
+    const placeId = findOccupant(state.site, entry => entry.content?.type === 'randomPuzzle');
+    const occupant = state.site.occupants[placeId].find(entry => entry.content?.type === 'randomPuzzle');
+    const { reward, points, puzzleId } = occupant.content;
+    if (found.has(reward.type)) continue;
+    state = {
+      ...state,
+      health: 98,
+      ship: { ...state.ship, scannerLevel: 1 },
+      site: { ...state.site, occupants: { [placeId]: [occupant] } }
+    };
+    assert.equal(buildScreenView(state, content).site.places.find(place => place.id === placeId).badge, '❓');
+    state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
+    assert.equal(state.stage, 'ROOM_RIDDLE');
+    if (state.interaction.disposition !== 'friendly') continue;
+    found.add(reward.type);
+    const puzzle = content.puzzles.find(entry => entry.id === puzzleId);
+    assert.equal(buildScreenView(state, content).encounter.text, puzzle.data.question);
+    assert.equal(buildPadView(state, content).controls[0].id, 'riddle_answer');
+    const before = state;
+    const failed = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.choices.find(choice => choice !== puzzle.data.answer) }, content);
+    assert.equal(failed.stage, 'ROOM_RESULT');
+    assert.equal(failed.lastResult, 'Lo siento. Esa no es la respuesta correcta');
+    assert.deepEqual(buildPadView(failed, content).controls.map(entry => entry.id).sort(), ['continue', 'leave_location']);
+    assert.equal(failed.artifactScore, before.artifactScore);
+    assert.equal(failed.ship.credits, before.ship.credits);
+    assert.equal(failed.health, before.health);
+    assert.equal(failed.site.occupants[placeId], undefined);
+    assert.equal(reduce(failed, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content), failed);
+    const continued = reduce(failed, { type: 'CONTINUE' }, content);
+    assert.equal(reduce(continued, { type: 'SELECT_SITE_PLACE', placeId }, content).lastResult, 'Nada interesante aquí.');
+    const legacyInteraction = { ...before.interaction };
+    delete legacyInteraction.disposition;
+    const legacy = reduce({ ...before, interaction: legacyInteraction }, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content);
+    assert.equal(legacy.artifactScore, before.artifactScore + points);
+    const directory = mkdtempSync(path.join(tmpdir(), 'site-riddle-'));
+    const file = path.join(directory, 'save.json');
+    try {
+      writeSave(file, state);
+      state = loadSave(file, createInitialState, content);
+    } finally {
+      rmSync(file, { force: true });
+      rmdirSync(directory);
+    }
+    assert.deepEqual(state.interaction.reward, reward);
+    state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content);
+    assert.equal(state.stage, 'ROOM_RESULT');
+    assert.equal(state.artifactScore, before.artifactScore + points);
+    assert.deepEqual(state.revealedClues, before.revealedClues);
+    assert.deepEqual(state.resolvedKeyEvents, before.resolvedKeyEvents);
+    assert.equal(state.ship.credits, before.ship.credits + (reward.type === 'credits' ? reward.amount : 0));
+    assert.equal(state.health, reward.type === 'health' ? 100 : before.health);
+    assert.match(state.lastResult, reward.type === 'credits' ? /créditos/ : /salud/);
+    assert.equal(state.site.occupants[placeId], undefined);
+    const repeated = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content);
+    assert.equal(repeated.artifactScore, state.artifactScore);
+  }
+  assert.deepEqual([...found].sort(), ['credits', 'health']);
+});
+
+test('random riddle disposition is chosen on reveal and hostile penalties apply only on failure', () => {
+  const rules = structuredClone(content);
+  rules.config.puzzles.friendlyImage = '/img/riddle/test-friendly.png';
+  rules.config.puzzles.hostileImage = '/img/riddle/test-hostile.png';
+  let state = startGame('riddle-disposition');
+  const planet = state.galaxy.planets[0];
+  state = land(state, planet, planet.locations[0].id, rules);
+  const placeId = findOccupant(state.site, entry => entry.content?.type === 'randomPuzzle');
+  const occupant = state.site.occupants[placeId].find(entry => entry.content?.type === 'randomPuzzle');
+  const puzzle = rules.puzzles.find(entry => entry.id === occupant.content.puzzleId);
+  state = { ...state, health: 100, timeUnits: 500, site: { ...state.site, occupants: { [placeId]: [occupant] } } };
+  const variants = {};
+  for (let attempt = 0; attempt < 100 && Object.keys(variants).length < 2; attempt += 1) {
+    const revealed = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, rules);
+    variants[revealed.interaction.disposition] = revealed;
+  }
+  assert.deepEqual(Object.keys(variants).sort(), ['friendly', 'hostile']);
+  for (const [disposition, revealed] of Object.entries(variants)) {
+    const screen = buildScreenView(revealed, rules);
+    assert.equal(screen.encounter.visual.image, rules.config.puzzles[`${disposition}Image`]);
+    assert.equal(screen.encounter.title, disposition === 'friendly' ? 'Acertijo amistoso' : 'Acertijo hostil');
+    assert.notEqual(screen.encounter.visual.image, puzzle.image);
+  }
+
+  const directory = mkdtempSync(path.join(tmpdir(), 'hostile-riddle-'));
+  const file = path.join(directory, 'save.json');
+  let hostile;
+  try {
+    writeSave(file, variants.hostile);
+    hostile = loadSave(file, createInitialState, rules);
+  } finally {
+    rmSync(file, { force: true });
+    rmdirSync(directory);
+  }
+  assert.equal(hostile.interaction.disposition, 'hostile');
+  const solved = reduce(hostile, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, rules);
+  assert.equal(solved.stage, 'ROOM_RESULT');
+  assert.equal(solved.artifactScore, hostile.artifactScore);
+  assert.equal(solved.ship.credits, hostile.ship.credits);
+  assert.equal(solved.health, hostile.health);
+  assert.equal(solved.timeUnits, hostile.timeUnits);
+  assert.match(solved.lastResult, /evitado el peligro/);
+  const wrongAnswer = puzzle.data.choices.find(choice => choice !== puzzle.data.answer);
+  const failed = reduce(hostile, { type: 'RESOLVE_RIDDLE', answer: wrongAnswer }, rules);
+  assert.equal(failed.stage, 'ROOM_RESULT');
+  assert.ok(hostile.health - failed.health >= 10 && hostile.health - failed.health <= 30);
+  assert.equal(failed.timeUnits, hostile.timeUnits - 50);
+  assert.equal(failed.artifactScore, hostile.artifactScore);
+  assert.equal(failed.ship.credits, hostile.ship.credits);
+  assert.match(failed.lastResult, /Lo siento\. Esa no es la respuesta correcta.*salud.*50 unidades de tiempo/);
+  assert.equal(failed.site.occupants[placeId], undefined);
+  assert.deepEqual(buildPadView(failed, rules).controls.map(entry => entry.id).sort(), ['continue', 'leave_location']);
+  assert.equal(reduce(failed, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, rules), failed);
+  const lowTime = reduce({ ...hostile, timeUnits: 17 }, { type: 'RESOLVE_RIDDLE', answer: wrongAnswer }, rules);
+  assert.equal(lowTime.timeUnits, 0);
+  assert.match(lowTime.lastResult, /17 unidades de tiempo/);
+  const defeated = reduce({ ...hostile, health: 1 }, { type: 'RESOLVE_RIDDLE', answer: wrongAnswer }, rules);
+  assert.equal(defeated.health, 0);
+  assert.equal(defeated.recoveryTurns, 2);
+});
+
+test('returning to a location generates new random riddle occupants', () => {
+  let state = startGame('return-riddles');
+  const planet = state.galaxy.planets[0];
+  const locationId = planet.locations[0].id;
+  state = land(state, planet, locationId);
+  const places = state.site.places;
+  const first = Object.values(state.site.occupants).flat()
+    .filter(entry => entry.content?.type === 'randomPuzzle');
+  assert.equal(first.length, content.config.puzzles.perLocationVisit);
+  state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
+  const expected = createVisitOccupants(state, content, locationId, places);
+  state = land(state, planet, locationId);
+  assert.deepEqual(state.site.occupants, expected.occupants);
+  const second = Object.values(state.site.occupants).flat()
+    .filter(entry => entry.content?.type === 'randomPuzzle');
+  assert.equal(second.length, first.length);
+  assert.notDeepEqual(second, first);
+});
+
+test('a failed random riddle does not consume a separate fixed clue using the same riddle', () => {
+  let state = startGame('same-riddle-different-occupants');
+  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:pista_nucleo');
+  const clue = content.clues.find(entry => entry.id === key.contentId);
+  const puzzle = content.puzzles.find(entry => entry.id === clue.riddleId);
+  const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
+  state = land(state, planet, key.locationId);
+  const fixedPlace = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
+  const randomPlace = state.site.places.find(place => !place.hidden && place.types.includes('puzzle'));
+  state = {
+    ...state,
+    revealedHiddenPlaces: [...state.revealedHiddenPlaces, fixedPlace],
+    site: {
+      ...state.site,
+      occupants: {
+        ...state.site.occupants,
+        [randomPlace.id]: [{
+          kind: 'puzzle', content: { type: 'randomPuzzle', puzzleId: puzzle.id, points: 25, reward: { type: 'credits', amount: 25 } }
+        }]
+      }
+    }
+  };
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: randomPlace.id }, content);
+  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.choices.find(choice => choice !== puzzle.data.answer) }, content);
+  assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), fixedPlace);
+  assert.ok(!state.resolvedKeyEvents.includes(key.id));
+  state = reduce(state, { type: 'CONTINUE' }, content);
+  state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: fixedPlace }, content);
+  assert.equal(state.stage, 'ROOM_RIDDLE');
+  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.answer }, content);
+  assert.ok(state.resolvedKeyEvents.includes(key.id));
+});
+
+test('encounter draws repeat only after the event catalogue is exhausted', () => {
+  const rules = {
+    ...content,
+    events: content.events.slice(0, 2),
+    config: { ...content.config, encounters: { ...content.config.encounters, perLocationVisit: 5 } }
+  };
+  const state = { ...createInitialState(rules, 'repeat-encounters'), activePlayerId: 'player-1' };
+  const encounters = selectVisitEvents(state, rules, 42).encounters;
+  assert.equal(encounters.length, 5);
+  assert.equal(new Set(encounters.slice(0, 2).map(entry => entry.eventId)).size, 2);
+  assert.equal(new Set(encounters.slice(2, 4).map(entry => entry.eventId)).size, 2);
+});
+
+test('returning to a location replaces its previous random occupants', () => {
+  const rules = {
+    ...content,
+    config: { ...content.config, encounters: { ...content.config.encounters, perLocationVisit: 4, maxPerPlace: 1 } }
+  };
+  let state = startGame('regenerate-occupants');
+  const planet = state.galaxy.planets[0];
+  const locationId = planet.locations[0].id;
+  state = land(state, planet, locationId, rules);
+  const places = state.site.places;
+  const expectedCount = Math.min(4, places.filter(place => !place.hidden && place.types.includes('encounter')).length);
+  assert.equal(Object.values(state.site.occupants).flat().filter(entry => entry.kind === 'encounter').length, expectedCount);
+  const placeId = places.find(place => place.types.includes('encounter')).id;
+  state = {
+    ...state,
+    site: {
+      ...state.site,
+      occupants: { ...state.site.occupants, [placeId]: [{ kind: 'encounter', content: { type: 'random', eventId: 'old-visit' } }] }
+    }
+  };
+  state = reduce(state, { type: 'LEAVE_LOCATION' }, rules);
+  const expected = createVisitOccupants(state, rules, locationId, places);
+  state = land(state, planet, locationId, rules);
+  assert.deepEqual(state.site.occupants, expected.occupants);
+  assert.equal(state.encounterCounter, expected.encounterCounter);
+  assert.equal(Object.values(state.site.occupants).flat().filter(entry => entry.kind === 'encounter').length, expectedCount);
+});
+
 test('extra clues retain the seeded one-third chance and scanner bonus', () => {
   const state = { ...createInitialState(content, 'scanner'), activePlayerId: 'player-1' };
   for (let counter = 0; counter < 300; counter += 1) {
@@ -352,8 +641,10 @@ test('fixed clue stays on the same place after leaving and until its riddle is s
   assert.equal(state.site.discoveries[placeId], 'clue');
   assert.equal(buildScreenView(state, content).site.focus, placeId);
   state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Un pez' }, content);
-  assert.equal(state.stage, 'ROOM_RIDDLE');
+  assert.equal(state.stage, 'ROOM_RESULT');
   assert.ok(!state.resolvedKeyEvents.includes(key.id));
+  assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), undefined);
+  assert.equal(reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Una mesa' }, content), state);
   state = reduce(state, { type: 'LEAVE_LOCATION' }, content);
   state = land(state, planet, key.locationId);
   assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), placeId);

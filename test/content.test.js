@@ -101,6 +101,42 @@ test('scanner thresholds must name existing upgrade levels', () => {
   }
 });
 
+test('encounter counts must be non-negative safe integers', () => {
+  for (const field of ['perLocationVisit', 'maxPerPlace']) {
+    for (const value of [-1, 1.5, null, Number.MAX_SAFE_INTEGER + 1, undefined]) {
+      const invalid = copyContent(loadContent());
+      invalid.config.encounters[field] = value;
+      assert.throws(() => validateContent(invalid), new RegExp(`config\\.json\\.encounters.*${field}`));
+    }
+    const valid = copyContent(loadContent());
+    valid.config.encounters[field] = 0;
+    assert.equal(validateContent(valid), valid);
+  }
+});
+
+test('random puzzle count and riddle catalogue are validated', () => {
+  for (const value of [-1, 1.5, null, Number.MAX_SAFE_INTEGER + 1, undefined]) {
+    const invalid = copyContent(loadContent());
+    invalid.config.puzzles.perLocationVisit = value;
+    assert.throws(() => validateContent(invalid), /config\.json\.puzzles.*perLocationVisit/);
+  }
+  const content = copyContent(loadContent());
+  content.puzzles.forEach(puzzle => { puzzle.type = 'other'; });
+  assert.throws(() => validateContent(content), /al menos un acertijo/);
+  content.config.puzzles.perLocationVisit = 0;
+  assert.equal(validateContent(content), content);
+});
+
+test('random riddle images must be valid local image paths', () => {
+  for (const field of ['friendlyImage', 'hostileImage']) {
+    for (const value of [undefined, '', '/outside/image.png', '/img/riddle/../secret.png', 'https://example.com/image.png']) {
+      const invalid = copyContent(loadContent());
+      invalid.config.puzzles[field] = value;
+      assert.throws(() => validateContent(invalid), new RegExp(`config\\.json\\.puzzles.*${field}`));
+    }
+  }
+});
+
 test('informant minimum clue level must be between 0 and 3', () => {
   for (const value of [-1, 4, 1.5]) {
     const invalid = copyContent(loadContent());

@@ -271,6 +271,26 @@ function bonusClueResult(state, interaction, content) {
 
 function beginSiteInteraction(state, content, next) {
   const base = { ...state, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
+  if (next.type === 'randomPuzzle') {
+    const puzzle = content.puzzles.find(entry => entry.id === next.puzzleId && entry.type === 'riddle');
+    if (!puzzle) throw new Error(`No se pudo encontrar el acertijo ${next.puzzleId}.`);
+    const disposition = rollDefense(2) === 1 ? 'friendly' : 'hostile';
+    return {
+      ...base,
+      stage: 'ROOM_RIDDLE',
+      lastResult: '',
+      interaction: {
+        kind: 'randomPuzzle',
+        puzzleId: puzzle.id,
+        disposition,
+        points: next.points,
+        reward: next.reward,
+        visual: { category: 'riddle', id: puzzle.id, image: content.config.puzzles[`${disposition}Image`] },
+        title: disposition === 'friendly' ? 'Acertijo amistoso' : 'Acertijo hostil',
+        text: puzzle.data.question
+      }
+    };
+  }
   const informantRandom = createRng(`${state.seed}:${state.activePlayerId}:${state.currentLocationId}:${state.site?.currentPlaceId}:${state.encounterCounter}:informant`);
   const cluePrice = informantRandom() < content.config.informants.paidClueChance ? content.config.informants.cluePrice : 0;
   if (next.type === 'bonusClue') {
@@ -480,14 +500,55 @@ function selectSitePlace(state, content, placeId) {
 }
 
 function resolveRiddle(state, answer, content) {
-  if (state.stage !== 'ROOM_RIDDLE' || state.interaction?.kind !== 'clue') return state;
+  if (state.stage !== 'ROOM_RIDDLE' || !['clue', 'randomPuzzle'].includes(state.interaction?.kind)) return state;
   const puzzle = content.puzzles.find(entry => entry.id === state.interaction.puzzleId);
   if (!puzzle?.data.choices.includes(answer)) return state;
-  if (state.resolvedKeyEvents.includes(state.interaction.keyEventId)) {
+  if (state.interaction.kind === 'clue' && state.resolvedKeyEvents.includes(state.interaction.keyEventId)) {
     return { ...state, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Esta pista ya se ha descubierto.' };
   }
   if (answer !== puzzle.data.answer) {
-    return { ...state, lastResult: `¡Casi! ${puzzle.data.hint}` };
+    const hostile = state.interaction.kind === 'randomPuzzle' && state.interaction.disposition === 'hostile';
+    const result = hostile ? withEffectResult(state, [
+      { do: 'health', minDelta: -30, maxDelta: -10 },
+      { do: 'timeUnits', delta: -50 }
+    ], content) : state;
+    return {
+      ...result,
+      stage: 'ROOM_RESULT',
+      lastResult: [
+        'Lo siento. Esa no es la respuesta correcta',
+        ...(hostile ? [healthChangeText(result.fx), `Pierdes ${state.timeUnits - result.timeUnits} unidades de tiempo.`] : [])
+      ].filter(Boolean).join(' '),
+      resultVisual: state.interaction.visual,
+      resultSecondaryVisual: state.interaction.secondaryVisual ?? null,
+      interaction: null
+    };
+  }
+  if (state.interaction.kind === 'randomPuzzle') {
+    const { points, reward, visual } = state.interaction;
+    if (state.interaction.disposition === 'hostile') {
+      return {
+        ...state,
+        stage: 'ROOM_RESULT',
+        lastResult: '¡Respuesta correcta! Habéis evitado el peligro.',
+        resultVisual: visual,
+        interaction: null
+      };
+    }
+    const result = withEffectResult(state, [
+      { do: 'score', delta: points },
+      { do: reward.type, delta: reward.amount }
+    ], content);
+    const rewardText = reward.type === 'health'
+      ? healthChangeText(result.fx)
+      : `Ganáis ${reward.amount} créditos.`;
+    return {
+      ...result,
+      stage: 'ROOM_RESULT',
+      lastResult: [pointsText(points, 'resolver el acertijo'), rewardText].filter(Boolean).join(' '),
+      resultVisual: visual,
+      interaction: null
+    };
   }
   const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
   const resolved = clueResult(state, keyEvent, content);

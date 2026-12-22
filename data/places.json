@@ -19,7 +19,7 @@
       { "id": "workshop", "name": "Taller de Motores Cuánticos de {location}", "icon": "/img/places/service.svg", "types": ["service"] },
       { "id": "cantina", "name": "Cantina del Neón Azul", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
       { "id": "dark-quarter", "name": "Distrito de las Sombras Sintéticas", "icon": "/img/places/encounter.svg", "types": ["encounter", "key"] },
-      { "id": "notice-board", "name": "Red de Anuncios de {location}", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "notice-board", "name": "Red de Anuncios de {location}", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] },
       { "id": "plasma-garage", "name": "Hangar de Plasma de {planet}", "icon": "/img/places/service.svg", "types": ["service"] },
       { "id": "android-market", "name": "Mercado de los Androides Errantes", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "cipher-vault", "name": "Bóveda de Códigos de {location}", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
@@ -36,7 +36,7 @@
       { "id": "crystal-canopy", "name": "Dosel de Cristales Resonantes", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
       { "id": "ranger-outpost", "name": "Puesto de Guardabosques Estelares", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "bioluminescent-marsh", "name": "Pantano de Luces Extraterrestres", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "forest-beacon", "name": "Baliza del Bosque de {planet}", "icon": "/img/places/board.svg", "types": ["board"] }
+      { "id": "forest-beacon", "name": "Baliza del Bosque de {planet}", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] }
     ]
   },
   "sea": {
@@ -45,7 +45,7 @@
       { "id": "harbor", "name": "Puerto de Hidronaves de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
       { "id": "sunken-ruins", "name": "Ciudad Sumergida de los Antiguos", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
       { "id": "dark-reef", "name": "Arrecife de la Sombra Abisal", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "coastal-board", "name": "Faro de Mensajes Subespaciales", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "coastal-board", "name": "Faro de Mensajes Subespaciales", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] },
       { "id": "abyssal-laboratory", "name": "Laboratorio Abisal de {planet}", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
       { "id": "floating-station", "name": "Estación Flotante de las Mareas", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "storm-trench", "name": "Fosa de las Tormentas Magnéticas", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
@@ -62,7 +62,7 @@
       { "id": "gravity-spire", "name": "Aguja Gravitatoria de {location}", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
       { "id": "summit-observatory", "name": "Observatorio de Rayos Cósmicos", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "meteor-crater", "name": "Cráter del Meteorito Errante", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "ridge-relay", "name": "Repetidor de la Cresta Polar", "icon": "/img/places/board.svg", "types": ["board"] }
+      { "id": "ridge-relay", "name": "Repetidor de la Cresta Polar", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] }
     ]
   },
   "mountains": {
@@ -75,7 +75,7 @@
       { "id": "stellar-vault", "name": "Santuario de la Estrella Caída", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
       { "id": "cloud-platform", "name": "Plataforma Aérea de {planet}", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "ion-cavern", "name": "Caverna de la Tormenta Iónica", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "summit-transmitter", "name": "Transmisor de las Siete Cimas", "icon": "/img/places/board.svg", "types": ["board"] }
+      { "id": "summit-transmitter", "name": "Transmisor de las Siete Cimas", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] }
     ]
   },
   "desert": {
@@ -84,7 +84,7 @@
       { "id": "oasis", "name": "Oasis de los Navegantes del Polvo", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
       { "id": "buried-temple", "name": "Templo Enterrado del Sol Binario", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
       { "id": "dark-dunes", "name": "Dunas de la Tormenta Solar", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "caravan-board", "name": "Terminal de las Caravanas Estelares", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "caravan-board", "name": "Terminal de las Caravanas Estelares", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] },
       { "id": "buried-starship", "name": "Nave Sepultada de {location}", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
       { "id": "solar-traders", "name": "Mercado de los Comerciantes Solares", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "glass-wastes", "name": "Mar de Cristal de {planet}", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
@@ -101,7 +101,7 @@
       { "id": "alien-obelisk", "name": "Obelisco de la Civilización Perdida", "icon": "/img/places/key.svg", "types": ["key", "puzzle"] },
       { "id": "rover-station", "name": "Estación de Vehículos Exploradores", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "fallen-probe", "name": "Sonda Caída del Horizonte Gris", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "horizon-relay", "name": "Relevo de Comunicaciones del Horizonte", "icon": "/img/places/board.svg", "types": ["board"] }
+      { "id": "horizon-relay", "name": "Relevo de Comunicaciones del Horizonte", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] }
     ]
   },
   "default": {
@@ -110,7 +110,7 @@
       { "id": "meeting-point", "name": "Enclave de Viajeros Interestelares", "icon": "/img/places/informant.svg", "types": ["informant", "key"] },
       { "id": "ancient-site", "name": "Vestigios de la Puerta Dimensional", "icon": "/img/places/key.svg", "types": ["puzzle", "key"] },
       { "id": "unknown-zone", "name": "Anomalía Desconocida de {location}", "icon": "/img/places/encounter.svg", "types": ["encounter"] },
-      { "id": "signal-board", "name": "Nodo de Señales de {planet}", "icon": "/img/places/board.svg", "types": ["board"] },
+      { "id": "signal-board", "name": "Nodo de Señales de {planet}", "icon": "/img/places/board.svg", "types": ["board", "puzzle"] },
       { "id": "alien-sanctum", "name": "Santuario del Núcleo Alienígena", "icon": "/img/places/puzzle.svg", "types": ["puzzle", "key"] },
       { "id": "scout-outpost", "name": "Avanzadilla de la Flota Exploradora", "icon": "/img/places/informant.svg", "types": ["informant"] },
       { "id": "energy-rift", "name": "Grieta de Energía Oscura", "icon": "/img/places/encounter.svg", "types": ["encounter"] },

@@ -6,7 +6,7 @@
     "artifactId": "blue_orb",
     "dialogue": "¡Hola, exploradores! He visto un brillo azul cerca de las montañas.",
     "text": "Buscad donde las rocas parecen un puente.",
-    "riddleId": "rocas_puente"
+    "riddleId": "estrella"
   },
   {
     "id": "pista_engranaje",
@@ -15,7 +15,7 @@
     "artifactId": "blue_cube",
     "dialogue": "¡Eh, tripulación! Oí un clic-clic bajo la arena.",
     "text": "El cubo está cerca de una llanura de arena.",
-    "riddleId": "sombra"
+    "riddleId": "cometa"
   },
   {
     "id": "pista_lente",
@@ -24,7 +24,7 @@
     "artifactId": "green_pod",
     "dialogue": "Anoche vi una luz reflejada en el agua.",
     "text": "Buscad el contenedor junto a un lugar azul y brillante.",
-    "riddleId": null
+    "riddleId": "microondas"
   },
   {
     "id": "pista_pluma",
@@ -33,7 +33,7 @@
     "artifactId": "purple_prism",
     "dialogue": "Un prisma cayó del cielo y rodó hacia las colinas.",
     "text": "El prisma está donde el terreno sube.",
-    "riddleId": "eco"
+    "riddleId": "estrella_neutrones"
   },
   {
     "id": "pista_brujula",
