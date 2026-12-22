@@ -178,7 +178,9 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['ship', 'services', 'healthServices', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
+  assertFields(config, ['narration', 'ship', 'services', 'healthServices', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
+  assert(['male', 'female', 'off'].includes(config.narration),
+    'config.json.narration debe ser "male", "female" u "off".');
   const shipNumbers = ['hull', 'hullMax', 'fuel', 'fuelMax', 'engineLevel', 'credits', 'cargoSlots'];
   assertFields(config.ship, [...shipNumbers, 'image'], 'config.json.ship');
   for (const key of shipNumbers) {

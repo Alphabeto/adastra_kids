@@ -144,6 +144,7 @@ test('opening narration plays once per game with a late-loaded Spanish voice and
   const intro = { ...title, stage: 'INTRO' };
   const characterSelect = { ...title, stage: 'CHARACTER_SELECT' };
   listeners.connect();
+  listeners['screen:config']({ narration: 'female' });
   listeners['screen:view'](title);
   voices = [{ lang: 'es-MX' }, { lang: 'es_ES', name: 'Castellano' }];
   speechListeners.voiceschanged();
@@ -188,6 +189,7 @@ test('opening narration plays once per game with a late-loaded Spanish voice and
   assert.equal(opening.hidden, true);
 
   listeners.connect();
+  listeners['screen:config']({ narration: 'female' });
   listeners['screen:view'](characterSelect);
   assert.equal(spoken.length, 5);
   listeners['screen:view'](title);
@@ -254,6 +256,7 @@ test('dialogues speak once per displayed text, prefer Spanish male voices, and s
   const content = loadContent();
   const title = buildScreenView(createInitialState(content), content);
   listeners.connect();
+  listeners['screen:config']({ narration: 'male' });
   listeners['screen:view'](title);
   voices = [
     { lang: 'es-ES', name: 'Microsoft Helena' },
@@ -301,7 +304,7 @@ test('dialogues speak once per displayed text, prefer Spanish male voices, and s
   voices = [{ lang: 'es-ES', name: 'Microsoft Helena' }];
   speechListeners.voiceschanged();
   listeners['screen:view'](dialogue);
-  assert.equal(spoken[5].voice, voices[0]);
+  assert.equal(spoken[5].voice, undefined);
   assert.equal(spoken[5].pitch, 0.8);
   voices = [];
   speechListeners.voiceschanged();

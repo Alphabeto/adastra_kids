@@ -28,10 +28,12 @@ app.use('/pad', express.static(path.join(root, 'public/pad')));
 app.use('/shared', express.static(path.join(root, 'public/shared')));
 app.use('/shared', express.static(path.join(root, 'shared')));
 app.use('/img', express.static(path.join(root, 'public/img')));
+app.use('/audio', express.static(path.join(root, 'public/audio')));
 app.use('/vendor', express.static(path.join(root, 'public/vendor')));
 
 app.get('/screen', (_req, res) => res.sendFile(path.join(root, 'public/screen/index.html')));
 app.get('/pad', (_req, res) => res.sendFile(path.join(root, 'public/pad/index.html')));
+app.get('/config.json', (_req, res) => res.json({ narration: content.config.narration }));
 
 let padSocket = null;
 
@@ -62,6 +64,7 @@ function handlePadAction(message) {
 io.on('connection', socket => {
   socket.on('screen:join', () => {
     socket.join('screen');
+    socket.emit('screen:config', { narration: content.config.narration });
     socket.emit('screen:view', buildScreenView(gameState, content, Boolean(padSocket)));
   });
 

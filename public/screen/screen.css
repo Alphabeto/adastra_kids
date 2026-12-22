@@ -87,7 +87,7 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .encounter-overlay.site-notice { top: auto; bottom: 1%; left: 50%; width: auto; max-width: 70%; height: auto; max-height: 18%; padding: 8px 18px; transform: translateX(-50%); pointer-events: none; }
 .encounter-overlay.site-notice.arriving { animation: none; }
 .encounter-overlay.arriving { animation: encounter-arrive .45s ease-out both; }
-.encounter-padding { margin-top: 8vh; }
+.encounter-padding { margin-top: 3vh; }
 @keyframes encounter-arrive { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .artifact-glow { position: fixed; z-index: 4; inset: 0; pointer-events: none; opacity: 0; }
 .artifact-glow.celebrating { animation: artifact-light 4s ease-out both; }
@@ -106,7 +106,7 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .clue-journal h2 { margin: 0 0 6px; color: #b8f5c8; font-size: 12px; letter-spacing: .12em; }
 .clue-journal ul { margin: 0; padding: 0; list-style: none; font-size: clamp(12px, 1.1vw, 16px); line-height: 1.45; }
 .encounter-images { display: flex; gap: 8px; }
-.encounter-image { display: block; min-width: 0; width: 100%; height: clamp(190px, 45vh, 700px); margin-bottom: 16px; border-radius: 4px; object-fit: contain; background: #101b30; }
+.encounter-image { display: block; min-width: 0; width: 100%; height: clamp(190px, 40vh, 600px); margin-bottom: 16px; border-radius: 4px; object-fit: contain; background: #101b30; }
 .encounter-image:not([hidden]) { flex: 1 1 0; }
 .encounter-image[hidden] { display: none; }
 .encounter-title { margin: 0 0 8px; color: #8ce7f0; font-size: clamp(20px, 2.5vw, 36px); font-weight: 700; }

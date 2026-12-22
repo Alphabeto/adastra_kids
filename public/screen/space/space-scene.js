@@ -83,6 +83,8 @@ export class SpaceScene {
     this.swooshStartedAt = 0;
     this.swooshDuration = 2500;
     this.swooshTimeout = null;
+    this.hyperspaceAudio = new Audio('/audio/hyperspeed.ogg');
+    this.hyperspaceAudio.preload = 'auto';
     this.travelDuration = 2500;
     this.cameraTransition = null;
     this.systemEntryTransition = null;
@@ -205,7 +207,14 @@ export class SpaceScene {
       this.updateLocationMarkers(this.planetObjects.get(this.selectedPlanetId));
     }
 
-    if (enteringSystemView) this.startHyperspace(SYSTEM_ENTRY_DURATION);
+    if (enteringSystemView) {
+      this.startHyperspace(SYSTEM_ENTRY_DURATION);
+      this.hyperspaceAudio.pause();
+      this.hyperspaceAudio.currentTime = 0;
+      this.hyperspaceAudio.play().catch(error => {
+        console.warn('Could not play hyperspace sound.', error);
+      });
+    }
     if (travelStarted) {
       this.startHyperspace(this.travelDuration);
     }
@@ -787,6 +796,7 @@ export class SpaceScene {
     if (this.disposed) return;
     this.disposed = true;
     if (this.swooshTimeout !== null) window.clearTimeout(this.swooshTimeout);
+    this.hyperspaceAudio.pause();
     this.resizeObserver.disconnect();
     this.labels?.dispose();
     this.clearGroup(this.starRoot);

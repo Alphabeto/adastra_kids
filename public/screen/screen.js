@@ -23,6 +23,7 @@ let dialogueAttempt = 0;
 let dialoguePending = false;
 let dialogueKey = null;
 let retrySpeech = null;
+let narrationMode = "female";
 let debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
 let threeEnabled = new URLSearchParams(window.location.search).get('no3d') !== '1';
 let director = null;
@@ -38,13 +39,56 @@ debugPanel.hidden = !debugEnabled;
 overlay.classList.add('hidden');
 document.querySelector('#openingText').textContent = openingNarration;
 
+const FEMALE_VOICE = /\b(monica|marisol|lucia|helena|laura|elvira|ximena|paulina|sabina|dalia|paloma|victoria|camila|sofia|elena|esperanza|carmen|francisca|aria|flo|sandy|shelley|grandma|abuela)(neural)?\b|\b(female|femenino|mujer)\b|google espanol de estados unidos/i;
+const MALE_VOICE = /\b(alvaro|jorge|pablo|raul|enrique|diego|juan|carlos|sergio|alonso|eddy|reed|rocko|grandpa|abuelo)(neural)?\b|\b(male|masculino|hombre)\b|^google espanol$/i;
+
+const plainName = voice => voice.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const voiceLang = voice => voice.lang.replace(/_/g, '-').toLowerCase();
+
 function loadVoices() {
-  spanishVoices = speech.getVoices().filter(voice => voice.lang.replace(/_/g, '-').toLowerCase() === 'es-es');
+  spanishVoices = speech.getVoices()
+      .filter(voice => voiceLang(voice).startsWith('es'))
+      // Spain first, then other Spanish variants
+      .sort((a, b) => (voiceLang(b) === 'es-es') - (voiceLang(a) === 'es-es'));
+}
+
+function narrationVoice() {
+  if (!speech) return null;
+  loadVoices(); // the list may have arrived late
+
+  const wanted = narrationMode === 'male' ? MALE_VOICE : FEMALE_VOICE;
+  const unwanted = narrationMode === 'male' ? FEMALE_VOICE : MALE_VOICE;
+
+  const voice = spanishVoices.find(v => wanted.test(plainName(v)))
+      || spanishVoices.find(v => !unwanted.test(plainName(v)))
+      || null;
+
+  console.log('Voz elegida:', voice?.name, voice?.lang);
+  return voice;
+}
+
+function setNarrationMode(mode) {
+  const nextMode = ['male', 'female', 'off'].includes(mode) ? mode : 'off';
+  if (narrationMode === nextMode) return;
+  narrationMode = nextMode;
+  if (narrationMode === 'off') {
+    stopOpening();
+    stopDialogue();
+  }
 }
 
 if (speech && window.SpeechSynthesisUtterance) {
   loadVoices();
   speech.addEventListener('voiceschanged', loadVoices);
+}
+
+if (typeof fetch === 'function') {
+  fetch('/config.json')
+    .then(response => response.ok ? response.json() : null)
+    .then(config => {
+      if (config) setNarrationMode(config.narration);
+    })
+    .catch(() => {});
 }
 
 function stopOpening() {
@@ -72,6 +116,7 @@ function stopDialogue() {
 function speakOpening() {
   stopDialogue();
   stopOpening();
+  if (!narrationMode || narrationMode === 'off') return;
   openingOverlay.hidden = false;
   if (!speech || !window.SpeechSynthesisUtterance) {
     console.warn('La síntesis de voz no está disponible en esta pantalla.');
@@ -81,7 +126,13 @@ function speakOpening() {
   openingPending = true;
   const utterance = new window.SpeechSynthesisUtterance(openingNarration);
   utterance.lang = 'es-ES';
-  if (spanishVoices[0]) utterance.voice = spanishVoices[0];
+  const voice = narrationVoice();
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+  }
+  if (narrationMode === 'male') utterance.pitch = 0.8;
+  if (narrationMode === 'female') utterance.pitch = 1.1;
   utterance.onstart = () => {
     if (attempt !== narrationAttempt) return;
     openingSpeaking = true;
@@ -111,6 +162,7 @@ function speakOpening() {
 function speakDialogue(text) {
   stopOpening();
   stopDialogue();
+  if (!narrationMode || narrationMode === 'off') return;
   if (!speech || !window.SpeechSynthesisUtterance) {
     console.warn('La síntesis de voz no está disponible en esta pantalla.');
     return;
@@ -119,12 +171,13 @@ function speakDialogue(text) {
   dialoguePending = true;
   const utterance = new window.SpeechSynthesisUtterance(text);
   utterance.lang = 'es-ES';
-  const maleVoice = spanishVoices.find(voice => (
-    /\b(alvaro|jorge|pablo|enrique|diego|carlos|sergio)(neural)?\b|\b(male|masculino)\b/i
-      .test(voice.name.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
-  ));
-  if (maleVoice || spanishVoices[0]) utterance.voice = maleVoice || spanishVoices[0];
-  if (!maleVoice) utterance.pitch = 0.8;
+  const voice = narrationVoice();
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+  }
+  if (narrationMode === 'male') utterance.pitch = 0.8;
+  if (narrationMode === 'female') utterance.pitch = 1.1;
   utterance.onstart = () => {
     if (attempt !== dialogueAttempt) return;
     retrySpeech = null;
@@ -398,6 +451,9 @@ socket.on('connect', () => {
   previousStage = null;
   socket.emit('screen:join');
   socket.emit('screen:debug', debugEnabled);
+});
+socket.on('screen:config', config => {
+  setNarrationMode(config?.narration);
 });
 socket.on('screen:intro', () => {
   if (currentView?.stage === 'INTRO') speakOpening();
