@@ -11,7 +11,7 @@ export function getOrbitalHospitalLocations(seed, galaxy) {
 }
 
 export function isSelectablePlace(place) {
-  return place.selectable !== false && place.type !== 'scenery' && !place.types?.includes('scenery');
+  return place.selectable !== false;
 }
 
 export function isVisiblePlace(state, place, content) {

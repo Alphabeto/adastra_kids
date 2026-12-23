@@ -7,10 +7,10 @@
     "score": 50
   },
   {
-    "id": "blue_cube",
-    "name": "Blue Cube",
-    "description": "Un cubo de metal con grabados extraños que emiten un brillo azul.",
-    "image": "/img/item/blue_cube.png",
+    "id": "time_cube",
+    "name": "The Time Cube",
+    "description": "Un cubo de metal con grabados extraños que emiten un zumbido y parecen distorsionar el tiempo.",
+    "image": "/img/item/time_cube.png",
     "score": 50
   },
   {

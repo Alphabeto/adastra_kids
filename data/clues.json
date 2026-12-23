@@ -1,6 +1,6 @@
 [
   {
-    "id": "pista_nucleo",
+    "id": "blue_orb_clue",
     "order": 1,
     "npcId": "luma",
     "artifactId": "blue_orb",
@@ -9,16 +9,16 @@
     "riddleId": "estrella"
   },
   {
-    "id": "pista_engranaje",
+    "id": "time_cube_clue",
     "order": 2,
     "npcId": "tiko",
-    "artifactId": "blue_cube",
+    "artifactId": "time_cube",
     "dialogue": "¡Eh, tripulación! Oí un clic-clic bajo la arena.",
     "text": "El cubo está cerca de una llanura de arena.",
     "riddleId": "cometa"
   },
   {
-    "id": "pista_lente",
+    "id": "green_pod_clue",
     "order": 3,
     "npcId": "luma",
     "artifactId": "green_pod",
@@ -27,7 +27,7 @@
     "riddleId": "microondas"
   },
   {
-    "id": "pista_pluma",
+    "id": "purple_prism_clue",
     "order": 4,
     "npcId": "tiko",
     "artifactId": "purple_prism",
@@ -36,7 +36,7 @@
     "riddleId": "estrella_neutrones"
   },
   {
-    "id": "pista_brujula",
+    "id": "star_scanner_clue",
     "order": 5,
     "npcId": "luma",
     "artifactId": "star_scanner",

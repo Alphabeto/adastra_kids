@@ -218,7 +218,7 @@ test('saved artifact IDs migrate without losing placements, progress, or queued 
         { id: 'artifact:nucleo_azul', type: 'artifact', contentId: 'nucleo_azul', locationId: 9, planetId: 10 }
       ],
       collectedArtifacts: ['engranaje_lunar'],
-      resolvedKeyEvents: ['artifact:engranaje_lunar', 'clue:pista_nucleo'],
+      resolvedKeyEvents: ['artifact:engranaje_lunar', 'clue:blue_orb_clue'],
       clueLevels: { nucleo_azul: 2 },
       interactionQueue: [{ type: 'key', keyEventId: 'artifact:nucleo_azul' }],
       characters: [{
@@ -232,16 +232,16 @@ test('saved artifact IDs migrate without losing placements, progress, or queued 
     };
     writeSave(file, state);
     const loaded = loadSave(file, createInitialState, content);
-    assert.deepEqual(loaded.collectedArtifacts, ['blue_cube']);
-    assert.deepEqual(loaded.resolvedKeyEvents, ['artifact:blue_cube', 'clue:pista_nucleo']);
+    assert.deepEqual(loaded.collectedArtifacts, ['time_cube']);
+    assert.deepEqual(loaded.resolvedKeyEvents, ['artifact:time_cube', 'clue:blue_orb_clue']);
     assert.deepEqual(loaded.clueLevels, { blue_orb: 2 });
     assert.deepEqual(loaded.keyEventAssignments[0], {
-      id: 'artifact:blue_cube', type: 'artifact', contentId: 'blue_cube', locationId: 7, planetId: 8
+      id: 'artifact:time_cube', type: 'artifact', contentId: 'time_cube', locationId: 7, planetId: 8
     });
     assert.equal(loaded.interactionQueue[0].keyEventId, 'artifact:blue_orb');
     assert.equal(loaded.characters[0].gameState.interactionQueue[0].keyEventId, 'artifact:blue_orb');
     assert.deepEqual(loaded.characters[0].gameState.resultVisual, {
-      category: 'item', id: 'blue_cube', image: '/img/item/blue_cube.png', celebration: 'artifact'
+      category: 'item', id: 'time_cube', image: '/img/item/time_cube.png', celebration: 'artifact'
     });
     assert.equal(loaded.characters[0].gameState.artifactScore, 10);
     writeSave(file, loaded);

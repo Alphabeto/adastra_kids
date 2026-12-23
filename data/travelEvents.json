@@ -4,6 +4,7 @@
     "name": "Campo de asteroides",
     "weight": 3,
     "text": "¡Un campo de asteroides aparece delante de la nave!",
+    "image": "/img/encounter/meteoritos.png",
     "choices": [
       {
         "id": "esquivar",
@@ -26,6 +27,7 @@
     "name": "Restos espaciales",
     "weight": 2,
     "text": "Un montón de piezas flotantes cruza vuestro camino.",
+    "image": "/img/encounter/meteoritos.png",
     "choices": [
       {
         "id": "recoger",

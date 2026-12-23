@@ -108,7 +108,7 @@ test('scanner badges expose only occupant categories on the screen for unvisited
 
 test('hidden places cannot be selected until a referral or configured scanner level reveals them', () => {
   let state = startGame('scanner-hidden');
-  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:pista_nucleo');
+  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:blue_orb_clue');
   const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
   state = land(state, planet, key.locationId);
   const hidden = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
@@ -291,7 +291,7 @@ test('visits assign all selected content to compatible places, including shared 
         ...createInitialState(content, 'occupants'),
         activePlayerId: 'player-1',
         encounterCounter: counter,
-        keyEventAssignments: [{ id: 'clue:pista_nucleo', type: 'clue', contentId: 'pista_nucleo', locationId: 42 }]
+        keyEventAssignments: [{ id: 'clue:blue_orb_clue', type: 'clue', contentId: 'blue_orb_clue', locationId: 42 }]
       };
       const map = generateSiteMap(state.seed, 42, type, content.places, {
         requiredRoles: ['encounter', 'informant', 'key', 'puzzle']
@@ -355,7 +355,7 @@ test('random riddles are distributed among compatible visible places independent
   const state = {
     ...createInitialState(content, 'random-riddle-placement'),
     activePlayerId: 'player-1',
-    keyEventAssignments: [{ id: 'clue:pista_nucleo', type: 'clue', contentId: 'pista_nucleo', locationId: 42 }]
+    keyEventAssignments: [{ id: 'clue:blue_orb_clue', type: 'clue', contentId: 'blue_orb_clue', locationId: 42 }]
   };
   const places = [
     { id: 'first', types: ['puzzle', 'informant'] },
@@ -371,7 +371,7 @@ test('random riddles are distributed among compatible visible places independent
       .filter(entry => entry.content?.type === 'randomPuzzle').map(entry => ({ placeId, ...entry.content })));
     assert.equal(puzzles.length, count);
     assert.ok(puzzles.every(entry => ['first', 'second'].includes(entry.placeId)));
-    assert.equal(visit.occupants.hidden[0].content.keyEventId, 'clue:pista_nucleo');
+    assert.equal(visit.occupants.hidden[0].content.keyEventId, 'clue:blue_orb_clue');
     if (count <= content.puzzles.length) assert.equal(new Set(puzzles.map(entry => entry.puzzleId)).size, count);
     if (count >= 2) assert.equal(new Set(puzzles.map(entry => entry.placeId)).size, 2);
     for (const puzzle of puzzles) {
@@ -537,7 +537,7 @@ test('returning to a location generates new random riddle occupants', () => {
 
 test('a failed random riddle does not consume a separate fixed clue using the same riddle', () => {
   let state = startGame('same-riddle-different-occupants');
-  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:pista_nucleo');
+  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:blue_orb_clue');
   const clue = content.clues.find(entry => entry.id === key.contentId);
   const puzzle = content.puzzles.find(entry => entry.id === clue.riddleId);
   const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
@@ -627,7 +627,7 @@ test('extra clues retain the seeded one-third chance and scanner bonus', () => {
 
 test('fixed clue stays on the same place after leaving and until its riddle is solved', () => {
   let state = startGame();
-  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:pista_nucleo');
+  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:blue_orb_clue');
   const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
   state = land(state, planet, key.locationId);
   const placeId = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);
@@ -788,7 +788,7 @@ test('fixed artifacts award their finder once and are shared', () => {
 
 test('a clue resolved by another player cannot be scored again from an interrupted riddle', () => {
   let state = startGame('shared-clue-site');
-  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:pista_nucleo');
+  const key = state.keyEventAssignments.find(entry => entry.id === 'clue:blue_orb_clue');
   const planet = state.galaxy.planets.find(entry => entry.id === key.planetId);
   state = land(state, planet, key.locationId);
   const placeId = findOccupant(state.site, entry => entry.content?.keyEventId === key.id);

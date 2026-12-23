@@ -214,7 +214,7 @@ test('fixed riddle clues reveal their assigned artifact location only when solve
   assert.equal(buildPadView(state, content).controls[0].id, 'riddle_answer');
   assert.equal(buildScreenView(state, content).encounter.visual.category, 'riddle');
   assert.equal(buildScreenView(state, content).encounter.visual.id, clue.riddleId);
-  assert.equal(buildScreenView(state, content).encounter.visual.image, '/img/item/blue_cube.png');
+  assert.equal(buildScreenView(state, content).encounter.visual.image, '/img/item/time_cube.png');
   assert.equal(buildScreenView(state, content).encounter.secondaryVisual.id, clue.npcId);
   assert.equal(buildScreenView(state, content).encounter.secondaryVisual.image, content.npcs.find(npc => npc.id === clue.npcId).image);
 
@@ -572,7 +572,7 @@ test('each new location visit draws two different weighted random encounters', (
   assert.equal(state.encounterCounter, 1);
   const randomEvents = Object.values(state.site.occupants).flat()
     .filter(entry => entry.kind === 'encounter').map(entry => entry.content);
-  assert.equal(randomEvents.length, 2);
+  assert.equal(randomEvents.length, 4);
   assert.notEqual(randomEvents[0].eventId, randomEvents[1].eventId);
   const firstEvent = randomEvents[0];
   assert.ok(content.events.some(event => event.id === firstEvent.eventId));

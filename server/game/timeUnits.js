@@ -22,8 +22,9 @@ export function getStarTravelCost(state, content) {
 }
 
 export function getStarFuelCost(state, content) {
+  const costs = content.config.travel.fuelCosts;
   const effects = getEngineEffects(state, content);
-  return effects ? Math.max(1, Math.round(effects.fuelMultiplier)) : 1;
+  return effects ? Math.max(1, Math.round(costs.starTravel * effects.fuelMultiplier)) : costs.starTravel;
 }
 
 export function getTravelCost(state, content, planet, locationId) {
@@ -39,7 +40,7 @@ export function getTravelCost(state, content, planet, locationId) {
 
 export function getFuelCost(state, content, planet) {
   if (systemTravel(state, planet)) return getStarFuelCost(state, content);
-  return state.position?.planetId != null && state.position.planetId !== planet.id ? 1 : 0;
+  return state.position?.planetId != null && state.position.planetId !== planet.id ? content.config.travel.fuelCosts.planetTravel : 0;
 }
 
 export function canAfford(state, cost) {

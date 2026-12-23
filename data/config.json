@@ -1,10 +1,10 @@
 {
   "narration": "female",
-  "ship": { "hull": 100, "hullMax": 100, "fuel": 10, "fuelMax": 10, "engineLevel": 0, "credits": 50, "cargoSlots": 6, "image": "/img/ship/ship1.png" },
+  "ship": { "hull": 60, "hullMax": 100, "fuel": 5, "fuelMax": 10, "engineLevel": 0, "credits": 20, "cargoSlots": 6, "image": "/img/ship/ship1.png" },
   "services": {
     "locationTypes": ["Orbit", "city"],
     "repair": { "amount": 10, "creditsPerPoint": 2, "timeUnits": 10 },
-    "refuel": { "amount": 1, "creditsPerUnit": 10, "timeUnits": 10 },
+    "refuel": { "amount": 2, "creditsPerUnit": 10, "timeUnits": 10 },
     "emergencyRepair": { "amount": 10, "timeUnits": 200 }
   },
   "player": { "health": 100, "maxHealth": 100 },
@@ -29,7 +29,8 @@
     "eventChance": 0.40,
     "minDistance": 100,
     "hullDamage": { "min": 10, "max": 30 },
-    "adrift": { "timeUnits": 100, "fuel": 1, "hull": 25 }
+    "adrift": { "timeUnits": 100, "fuel": 1, "hull": 25 },
+    "fuelCosts": { "starTravel": 3, "planetTravel": 2, "locationTravel": 1 }
   },
   "encounters": {
     "perLocationVisit": 8,
@@ -42,7 +43,7 @@
     "failureEffects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }]
   },
   "puzzles": {
-    "perLocationVisit": 2,
+    "perLocationVisit": 1,
     "friendlyImage": "/img/riddle/friendly.jpg",
     "hostileImage": "/img/riddle/hostile.jpg"
   },

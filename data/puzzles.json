@@ -2,7 +2,7 @@
   {
     "id": "masa",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Cuál de estas cosas es más pesada (más masa)?",
@@ -14,7 +14,7 @@
   {
     "id": "vacío",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Qué es el vacío?",
@@ -26,7 +26,7 @@
   {
     "id": "gravedad",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Qué es la gravedad?",
@@ -38,7 +38,7 @@
   {
     "id": "luz",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Cuál de estas cosas viaja más rápido?",
@@ -50,7 +50,7 @@
   {
     "id": "microondas",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Qué son las microondas?",
@@ -61,7 +61,7 @@
   },
   {"id":  "estrella_neutrones",
   "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Qué es una estrella de neutrones?",
@@ -73,7 +73,7 @@
   {
     "id": "agujero_negro",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Qué es un agujero negro?",
@@ -85,7 +85,7 @@
   {
     "id": "galaxia",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Cuál es la galaxia más próxima a la Vía Láctea?",
@@ -97,7 +97,7 @@
   {
     "id": "molécula",
     "type": "riddle",
-    "image": "/img/item/blue_cube.png",
+    "image": "/img/item/time_cube.png",
     "difficulty": { "8": 1 },
     "data": {
       "question": "¿Qué es una molécula?",
@@ -109,7 +109,7 @@
     {
         "id": "planeta",
         "type": "riddle",
-        "image": "/img/item/blue_cube.png",
+        "image": "/img/item/time_cube.png",
         "difficulty": { "8": 1 },
         "data": {
         "question": "¿Cuál es el planeta más grande del sistema solar?",
@@ -121,7 +121,7 @@
     {
         "id": "estrella",
         "type": "riddle",
-        "image": "/img/item/blue_cube.png",
+        "image": "/img/item/time_cube.png",
         "difficulty": { "8": 1 },
         "data": {
         "question": "¿Cuál es la estrella más cercana a la Tierra?",
@@ -133,7 +133,7 @@
     {
         "id": "cometa",
         "type": "riddle",
-        "image": "/img/item/blue_cube.png",
+        "image": "/img/item/time_cube.png",
         "difficulty": { "8": 1 },
         "data": {
         "question": "¿Qué es un cometa?",

@@ -9,7 +9,7 @@ export const OLD_SAVE_MESSAGE = 'La partida guardada es de una versión anterior
 function migrateArtifactIds(save, content) {
   const replacements = {
     nucleo_azul: 'blue_orb',
-    engranaje_lunar: 'blue_cube',
+    engranaje_lunar: 'time_cube',
     lente_estelar: 'green_pod',
     pluma_cometa: 'purple_prism',
     brujula_cosmica: 'star_scanner'

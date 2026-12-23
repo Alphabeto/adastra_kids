@@ -282,7 +282,7 @@ export class SpaceScene {
         })
       );
       this.homeSystemRing.renderOrder = 5;
-      home.add(this.homeSystemRing);
+      //home.add(this.homeSystemRing);
     }
     this.labels = createLabels(this.labelsContainer, galaxy);
   }
