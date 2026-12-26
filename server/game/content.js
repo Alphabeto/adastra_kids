@@ -526,7 +526,7 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
         assert(!outcome.hullDamage || !outcome.effects.some(effect => effect.do === 'hull'),
           `${outcomeLabel} no puede combinar hullDamage con un efecto hull.`);
         for (const effect of outcome.effects) {
-          assert(['hull', 'fuel', 'credits', 'score', 'timeUnits', 'setFlag', 'clearFlag'].includes(effect.do),
+          assert(['hull', 'health', 'fuel', 'credits', 'score', 'timeUnits', 'setFlag', 'clearFlag'].includes(effect.do),
             `${outcomeLabel} contiene un efecto no permitido.`);
           if (effect.do === 'hull') assert(effect.delta >= 0, `${outcomeLabel}: el daño al casco debe usar hullDamage.`);
           if (['setFlag', 'clearFlag'].includes(effect.do)) assert(typeof effect.key === 'string' && effect.key.trim(), `${outcomeLabel} necesita una clave.`);

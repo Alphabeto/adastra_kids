@@ -3,7 +3,7 @@
     "id": "meteoritos",
     "name": "Lluvia de meteoritos",
     "type": "event",
-    "weight": 3,
+    "weight": 195,
     "description": "¡Una roca os roza durante la lluvia de meteoritos!",
     "effects": [{ "do": "health", "minDelta": -30, "maxDelta": -10 }],
     "image": "meteoritos.png"
@@ -12,7 +12,7 @@
     "id": "averia_motor",
     "name": "Avería del motor",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "El motor se avería y pierdes 2 de combustible y 50 unidades de tiempo.",
     "effects": [{ "do": "fuel", "delta": -2 }, { "do": "timeUnits", "delta": -50 }],
     "image": "averia_motor.png"
@@ -21,7 +21,7 @@
     "id": "desvio_espacial",
     "name": "Desvío espacial",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "Un desvío inesperado os cuesta 100 unidades de tiempo.",
     "effects": [{ "do": "timeUnits", "delta": -100 }],
     "image": "averia_motor.png"
@@ -30,7 +30,7 @@
     "id": "senal_misteriosa",
     "name": "Señal misteriosa",
     "type": "event",
-    "weight": 2,
+    "weight": 130,
     "description": "¡Una señal amistosa os envía suministros! Ganáis 1 de combustible y 20 créditos.",
     "effects": [{ "do": "fuel", "delta": 1 }, { "do": "credits", "delta": 20 }]
   },
@@ -38,7 +38,7 @@
     "id": "refugio_calido",
     "name": "Refugio cálido",
     "type": "event",
-    "weight": 2,
+    "weight": 130,
     "description": "Encontráis un refugio donde descansar y 10 créditos.",
     "effects": [{ "do": "health", "minDelta": 10, "maxDelta": 30 }, { "do": "credits", "delta": 10 }]
   },
@@ -46,7 +46,7 @@
     "id": "zona_tranquila",
     "name": "Zona tranquila",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "La zona está tranquila. Recuperáis 20 unidades de tiempo.",
     "effects": [{ "do": "timeUnits", "delta": 20 }]
   },
@@ -54,7 +54,7 @@
     "id": "descubrimiento_cientifico",
     "name": "Descubrimiento científico",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "Descubrís unos minerales que brillan en la oscuridad.",
     "effects": [{ "do": "score", "delta": 10 }, { "do": "credits", "delta": 10 }]
   },
@@ -62,7 +62,7 @@
     "id": "rescate_espacial",
     "name": "Rescate espacial",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "Ayudáis a una nave que se había quedado atrapada.",
     "effects": [{ "do": "score", "delta": 15 }, { "do": "credits", "delta": 20 }]
   },
@@ -70,7 +70,7 @@
     "id": "comercio_amistoso",
     "name": "Intercambio amistoso",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "Una comerciante os agradece vuestra ayuda con unos créditos.",
     "effects": [{ "do": "score", "delta": 5 }, { "do": "credits", "delta": 15 }],
     "image": "trade.png"
@@ -79,7 +79,7 @@
     "id": "animales_espaciales",
     "name": "Animales espaciales",
     "type": "event",
-    "weight": 1,
+    "weight": 65,
     "description": "Observáis a unos animales espaciales sin molestarlos.",
     "effects": [{ "do": "score", "delta": 5 }]
   },
@@ -89,7 +89,7 @@
     "type": "npc",
     "npcId": "luma",
     "payoff": { "type": "cluePrecision" },
-    "weight": 2
+    "weight": 130
   },
   {
     "id": "tiko_aparece",
@@ -97,21 +97,21 @@
     "type": "npc",
     "npcId": "tiko",
     "payoff": { "type": "cluePrecision" },
-    "weight": 2
+    "weight": 130
   },
   {
     "id": "zorak_aparece",
     "name": "Zorak ataca",
     "type": "npc",
     "npcId": "zorak",
-    "weight": 1
+    "weight": 114
   },
   {
     "id": "vortex_aparece",
     "name": "Vortex",
     "type": "npc",
     "npcId": "vortex",
-    "weight": 1
+    "weight": 114
   },
   {
     "id": "bruno_aparece",
@@ -119,13 +119,13 @@
     "type": "npc",
     "npcId": "bruno",
     "payoff": { "type": "cluePrecision" },
-    "weight": 1
+    "weight": 65
   },
   {
     "id": "centinela_aparece",
     "name": "El centinela ataca",
     "type": "npc",
     "npcId": "centinela",
-    "weight": 1
+    "weight": 114
   }
 ]

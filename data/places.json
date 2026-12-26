@@ -2,7 +2,7 @@
   "Orbit": {
     "count": [3, 5],
     "places": [
-      { "id": "spaceport", "name": "Puerto Orbital de {planet}", "icon": "/img/places/service.svg", "types": ["service", "encounter"] },
+      { "id": "spaceport", "name": "Puerto Orbital de {planet}", "icon": "/img/places/service.svg", "types": ["service"] },
       { "id": "observation-deck", "name": "Observatorio de Neutrinos de {location}", "icon": "/img/places/informant.svg", "types": ["informant", "key", "encounter"] },
       { "id": "abandoned-module", "name": "Módulo Fantasma de {location}", "icon": "/img/places/encounter.svg", "types": ["encounter", "key"] },
       { "id": "navigation-archive", "name": "Archivo Holográfico de {planet}", "icon": "/img/places/puzzle.svg", "types": ["puzzle"] },

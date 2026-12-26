@@ -26,8 +26,8 @@
     "friendlyNpc": 5
   },
   "travel": {
-    "eventChance": 0.40,
-    "minDistance": 100,
+    "eventChance": 0.60,
+    "minDistance": 10,
     "hullDamage": { "min": 10, "max": 30 },
     "adrift": { "timeUnits": 100, "fuel": 1, "hull": 25 },
     "fuelCosts": { "starTravel": 3, "planetTravel": 2, "locationTravel": 1 }

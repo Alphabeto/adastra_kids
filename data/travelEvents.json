@@ -2,7 +2,7 @@
   {
     "id": "asteroides",
     "name": "Campo de asteroides",
-    "weight": 3,
+    "weight": 75,
     "text": "¡Un campo de asteroides aparece delante de la nave!",
     "image": "/img/encounter/meteoritos.png",
     "choices": [
@@ -25,7 +25,7 @@
   {
     "id": "restos_espaciales",
     "name": "Restos espaciales",
-    "weight": 2,
+    "weight": 50,
     "text": "Un montón de piezas flotantes cruza vuestro camino.",
     "image": "/img/encounter/meteoritos.png",
     "choices": [
@@ -48,7 +48,7 @@
   {
     "id": "llamarada_solar",
     "name": "Llamarada solar",
-    "weight": 2,
+    "weight": 100,
     "text": "¡Una estrella cercana lanza una llamarada!",
     "choices": [
       {
@@ -70,7 +70,7 @@
   {
     "id": "carguero_amigo",
     "name": "Carguero amigo",
-    "weight": 2,
+    "weight": 50,
     "text": "Un carguero amistoso os ofrece algunos suministros.",
     "choices": [
       {
@@ -92,7 +92,7 @@
   {
     "id": "senal_auxilio",
     "name": "Señal de auxilio",
-    "weight": 2,
+    "weight": 50,
     "text": "Una pequeña nave pide ayuda. ¿Qué vais a hacer?",
     "choices": [
       {
@@ -108,6 +108,93 @@
         "skill": "labia",
         "success": { "text": "¡Otra nave acude a ayudar!", "effects": [{ "do": "score", "delta": 5 }] },
         "failure": { "text": "Tardáis un rato en contactar con alguien.", "effects": [{ "do": "timeUnits", "delta": -20 }] }
+      }
+    ]
+  },
+  {
+    "id": "nave_pirata",
+    "name": "Nave pirata",
+    "weight": 78,
+    "text": "¡Una nave pirata os corta el paso y prepara sus cañones! ¡Elegid cómo defenderos!",
+    "choices": [
+      {
+        "id": "esquivar",
+        "label": "Esquivar los disparos",
+        "skill": "agilidad",
+        "success": { "text": "¡Esquiváis los disparos y dejáis atrás a los piratas!", "effects": [] },
+        "failure": { "text": "Un disparo pirata alcanza la nave.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -20 }, { "do": "health", "delta": -25 }] }
+      },
+      {
+        "id": "escudos",
+        "label": "Reforzar los escudos",
+        "skill": "ingenio",
+        "success": { "text": "¡Los escudos resisten el ataque pirata!", "effects": [] },
+        "failure": { "text": "Los disparos atraviesan los escudos.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -20 }, { "do": "health", "delta": -25 }] }
+      },
+      {
+        "id": "negociar",
+        "label": "Intentar negociar",
+        "skill": "labia",
+        "success": { "text": "Convencéis a los piratas de que os dejen pasar.", "effects": [] },
+        "failure": { "text": "Los piratas no os escuchan y abren fuego.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -30 }, { "do": "health", "delta": -25 }] }
+      }
+    ]
+  },
+  {
+    "id": "caza_robotico",
+    "name": "Caza robótico",
+    "weight": 78,
+    "text": "¡Un caza robótico os confunde con intrusos y se acerca para atacar! ¡Elegid cómo defenderos!",
+    "choices": [
+      {
+        "id": "maniobrar",
+        "label": "Hacer una maniobra evasiva",
+        "skill": "agilidad",
+        "success": { "text": "¡Vuestra maniobra despista al caza!", "effects": [] },
+        "failure": { "text": "El caza os alcanza durante la maniobra.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -40 }, { "do": "health", "delta": -25 }] }
+      },
+      {
+        "id": "interferir",
+        "label": "Interferir sus sensores",
+        "skill": "ingenio",
+        "success": { "text": "Los sensores del caza pierden vuestra pista.", "effects": [] },
+        "failure": { "text": "La interferencia falla y el caza dispara.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -20 }, { "do": "health", "delta": -30 }] }
+      },
+      {
+        "id": "identificarse",
+        "label": "Identificarse por radio",
+        "skill": "labia",
+        "success": { "text": "El caza reconoce vuestra señal y se retira.", "effects": [] },
+        "failure": { "text": "El caza no reconoce vuestra señal y dispara.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -20 }, { "do": "health", "delta": -25 }] }
+      }
+    ]
+  },
+  {
+    "id": "patrullera_hostil",
+    "name": "Patrullera hostil",
+    "weight": 78,
+    "text": "¡Una patrullera hostil os persigue y os apunta con sus armas! ¡Elegid cómo defenderos!",
+    "choices": [
+      {
+        "id": "escapar",
+        "label": "Escapar a toda velocidad",
+        "skill": "agilidad",
+        "success": { "text": "¡Aceleráis y escapáis de la patrullera!", "effects": [] },
+        "failure": { "text": "La patrullera alcanza vuestra nave antes de escapar.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -40 }, { "do": "health", "delta": -25 }] }
+      },
+      {
+        "id": "senuelos",
+        "label": "Activar señuelos",
+        "skill": "ingenio",
+        "success": { "text": "Los señuelos confunden a la patrullera y podéis huir.", "effects": [] },
+        "failure": { "text": "La patrullera descubre el truco y dispara.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -40 }, { "do": "health", "delta": -25 }] }
+      },
+      {
+        "id": "dialogar",
+        "label": "Pedirles que os dejen pasar",
+        "skill": "labia",
+        "success": { "text": "Conseguís que la patrullera abandone la persecución.", "effects": [] },
+        "failure": { "text": "La patrullera rechaza el diálogo y dispara.", "hullDamage": true, "effects": [{ "do": "timeUnits", "delta": -40 }, { "do": "credits", "delta": -25 }] }
       }
     ]
   }

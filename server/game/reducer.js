@@ -637,7 +637,7 @@ function resolveTravelChoice(state, choiceId, content) {
     interaction: null,
     rollCounter: nextCounter,
     lastRoll: { id: nextCounter, roll, modifier, total, target: rules.defenseTarget, success, sides: rules.diceSides, skill: choice.skill },
-    lastResult: [outcome.text, hullLost ? `La nave pierde ${hullLost} de casco.` : '',
+    lastResult: [outcome.text, hullLost ? `La nave pierde ${hullLost} de casco.` : '', healthChangeText(result.fx),
       scoreEffectText(result.fx, 'el encuentro de viaje'), pointsText(safePoints, 'viajar sin daños')].filter(Boolean).join(' ')
   };
 }

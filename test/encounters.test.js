@@ -559,6 +559,29 @@ test('health events display the actual random change and respect the maximum', (
   }
 });
 
+test('hostile location encounters are weighted 20% above the average other encounter', () => {
+  const foes = new Set(content.npcs.filter(npc => npc.kind === 'foe').map(npc => npc.id));
+  const enemies = content.events.filter(event => event.type === 'npc' && foes.has(event.npcId));
+  const others = content.events.filter(event => !enemies.includes(event));
+  const otherWeight = others.reduce((sum, event) => sum + event.weight, 0);
+  assert.ok(enemies.length > 0 && others.length > 0);
+  for (const enemy of enemies) {
+    assert.equal(enemy.weight * others.length * 5, otherWeight * 6);
+  }
+
+  const state = startGame('enemy-location-frequency');
+  const locationId = state.galaxy.planets[0].locations[0].id;
+  const enemyIds = new Set(enemies.map(event => event.id));
+  const enemyWeight = enemies.reduce((sum, event) => sum + event.weight, 0);
+  const trials = 5000;
+  let enemyDraws = 0;
+  for (let encounterCounter = 0; encounterCounter < trials; encounterCounter += 1) {
+    const visit = selectVisitEvents({ ...state, encounterCounter }, content, locationId, 1);
+    if (enemyIds.has(visit.encounters[0].eventId)) enemyDraws += 1;
+  }
+  assert.ok(Math.abs(enemyDraws / trials - enemyWeight / (otherWeight + enemyWeight)) < 0.02);
+});
+
 test('each new location visit draws two different weighted random encounters', () => {
   let state = startGame('visit-randomization');
   const locationId = state.galaxy.planets[0].locations[0].id;

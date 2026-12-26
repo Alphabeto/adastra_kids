@@ -65,6 +65,101 @@ test('travel encounter probability has the agreed threshold and linear cap', () 
   assert.equal(travelEventChance(500, rules), 1);
 });
 
+test('enemy ships are 20% more likely than the average other travel event', () => {
+  const shipIds = new Set(['nave_pirata', 'caza_robotico', 'patrullera_hostil']);
+  const ships = original.travelEvents.filter(event => shipIds.has(event.id));
+  const others = original.travelEvents.filter(event => !shipIds.has(event.id));
+  assert.equal(ships.length, shipIds.size);
+  const otherWeight = others.reduce((sum, event) => sum + event.weight, 0);
+  for (const ship of ships) {
+    assert.equal(ship.weight * others.length * 5, otherWeight * 6);
+  }
+});
+
+test('enemy ship defense choices resolve success and hull damage', () => {
+  const shipIds = new Set(['nave_pirata', 'caza_robotico', 'patrullera_hostil']);
+  const ships = original.travelEvents.filter(event => shipIds.has(event.id));
+  const base = fixture();
+  const state = startGame(base);
+  for (const ship of ships) {
+    assert.deepEqual(new Set(ship.choices.map(choice => choice.skill)), new Set(['agilidad', 'ingenio', 'labia']));
+    for (const defenseTarget of [1, 2]) {
+      const content = {
+        ...base,
+        config: { ...base.config, encounters: { ...base.config.encounters, defenseTarget } },
+        travelEvents: [ship]
+      };
+      const pending = selectJump(state, content).next;
+      assert.equal(pending.stage, 'TRAVEL_CHOICE');
+      assert.deepEqual(buildPadView(pending, content).controls[0].options.map(option => option.id),
+        ship.choices.map(choice => choice.id));
+      for (const choice of ship.choices) {
+        const result = control(pending, content, 'travel_choice', choice.id);
+        assert.equal(result.stage, 'TRAVEL_RESULT');
+        assert.equal(result.lastRoll.success, defenseTarget === 1);
+        assert.match(result.lastResult, new RegExp(defenseTarget === 1 ? choice.success.text : choice.failure.text));
+        if (defenseTarget === 1) {
+          assert.equal(result.ship.hull, pending.ship.hull);
+        } else {
+          const damage = pending.ship.hull - result.ship.hull;
+          assert.ok(damage >= content.config.travel.hullDamage.min);
+          assert.ok(damage <= content.config.travel.hullDamage.max);
+        }
+      }
+    }
+  }
+});
+
+test('travel health effects apply and report damage, healing and clamped values', () => {
+  for (const [effect, health, expected, message] of [
+    [{ do: 'health', delta: -25 }, 80, 55, /Pierdes 25 de salud/],
+    [{ do: 'health', delta: 25 }, 90, 100, /Recuperas 10 de salud/],
+    [{ do: 'health', delta: 25 }, 100, 100, /Ya tienes la salud al máximo/],
+    [{ do: 'health', minDelta: -12, maxDelta: -12 }, 80, 68, /Pierdes 12 de salud/]
+  ]) {
+    const content = fixture({ text: 'Seguís el viaje.', effects: [effect] });
+    assert.doesNotThrow(() => validateContent(content));
+    const initial = { ...startGame(content), health };
+    const { next } = selectJump(initial, content);
+    const result = control(next, content, 'travel_choice', 'actuar');
+    assert.equal(result.health, expected);
+    assert.match(result.lastResult, message);
+    assert.match(buildScreenView(result, content).encounter.text, message);
+  }
+});
+
+test('travel health loss to zero returns the player home for recovery', () => {
+  const content = fixture({ text: 'La tripulación resulta herida.', effects: [{ do: 'health', delta: -25 }] });
+  const initial = { ...startGame(content), health: 10 };
+  const { next, planet } = selectJump(initial, content);
+  const result = control(next, content, 'travel_choice', 'actuar');
+  assert.equal(result.health, 0);
+  assert.equal(result.position.systemId, result.galaxy.homeSystemId);
+  assert.equal(result.visitedPlanets.includes(planet.id), false);
+  assert.equal(result.recoveryTurns, 2);
+  assert.match(result.lastResult, /Pierdes 10 de salud/);
+  assert.deepEqual(buildPadView(result, content).controls.map(entry => entry.id), ['pass_turn']);
+});
+
+test('travel damage that depletes both health and hull shows adrift before recovery', () => {
+  const content = fixture({
+    text: 'El ataque alcanza la nave.', hullDamage: true, effects: [{ do: 'health', delta: -25 }]
+  });
+  const initial = startGame(content);
+  const state = { ...initial, health: 10, ship: { ...initial.ship, hull: 5 } };
+  const { next } = selectJump(state, content);
+  const result = control(next, content, 'travel_choice', 'actuar');
+  assert.equal(result.stage, 'TRAVEL_RESULT');
+  assert.equal(result.health, 0);
+  assert.equal(result.recoveryTurns, 2);
+  assert.equal(result.ship.hull, content.config.travel.adrift.hull);
+  assert.match(result.lastResult, /Pierdes 10 de salud/);
+  assert.match(result.lastResult, /a la deriva/);
+  const adrift = control(result, content, 'continue');
+  assert.equal(adrift.stage, 'TRAVEL_ADRIFT');
+  assert.deepEqual(buildPadView(adrift, content).controls.map(entry => entry.id), ['pass_turn']);
+});
+
 test('seed and jump counter reproduce event, defense roll and hull damage', () => {
   const content = {
     ...original,
@@ -306,6 +401,7 @@ test('travel catalog validates choices, outcomes and configuration', () => {
     [copy => { copy.travelEvents[0].weight = 0; }, /weight debe ser positivo/],
     [copy => { copy.travelEvents[0].choices[0].skill = 'magia'; }, /skill no es válida/],
     [copy => { copy.travelEvents[0].choices[0].failure.effects = [{ do: 'credits', delta: 'muchos' }]; }, /delta debe ser numérico/],
+    [copy => { copy.travelEvents[0].choices[0].failure.effects = [{ do: 'health', minDelta: 1, maxDelta: -1 }]; }, /rango de salud entero válido/],
     [copy => { copy.travelEvents[0].choices[0].failure.hullDamage = 'sí'; }, /hullDamage debe ser booleano/],
     [copy => { const outcome = copy.travelEvents[0].choices[0].failure; delete outcome.hullDamage; outcome.effects = [{ do: 'hull', delta: -2 }]; }, /daño al casco debe usar hullDamage/],
     [copy => { copy.travelEvents[0].choices[0].failure.effects = [{ do: 'hull', delta: 2 }]; }, /no puede combinar hullDamage/],
