@@ -447,6 +447,10 @@ import('./space/director.js').then(spaceDirector => {
   if (currentView) updateLocationScreen(currentView);
 });
 
+socket.on("connection", (socket) => {
+  socket.on("latency", (ack) => ack());
+});
+
 socket.on('connect', () => {
   previousStage = null;
   socket.emit('screen:join');

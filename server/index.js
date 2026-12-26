@@ -62,6 +62,12 @@ function handlePadAction(message) {
 }
 
 io.on('connection', socket => {
+
+  socket.on('latency', (ack) => {
+    //console.log('latency ping from', socket.id);
+    ack();
+  });
+
   socket.on('screen:join', () => {
     socket.join('screen');
     socket.emit('screen:config', { narration: content.config.narration });

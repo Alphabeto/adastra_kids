@@ -201,6 +201,12 @@ if (typeof window.io !== 'function') {
   }
   localStorage.setItem('padToken', token);
   let joinTimer;
+  // Keep the phone's Wi-Fi awake
+  setInterval(() => {
+    if (socket.connected && document.visibilityState === 'visible') {
+      socket.emit('latency', () => {});
+    }
+  }, 500);
 
   socket.on('connect', () => {
     status.textContent = 'Conectado; preparando el mando…';
