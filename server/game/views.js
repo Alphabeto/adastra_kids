@@ -11,6 +11,27 @@ function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
 }
 
+function serviceControl(service) {
+  return {
+    ...controlButton(service.id, service.label, 'secondary'),
+    icon: service.id === 'refuel' ? 'fuel' : 'tools',
+    description: `Recupera ${service.amount} de ${service.id === 'refuel' ? 'combustible' : 'casco'}.`,
+    detail: `${service.credits} créditos · ${service.timeUnits} TU`,
+    disabled: service.disabled
+  };
+}
+
+function upgradeOption(upgrade) {
+  return {
+    id: upgrade.id,
+    label: upgrade.name,
+    icon: 'gear',
+    description: upgrade.description,
+    detail: `${upgrade.cost} créditos`,
+    disabled: upgrade.disabled
+  };
+}
+
 function getPlayerResources(state, content) {
   return {
     timeUnits: state.timeUnits ?? 0,
@@ -141,13 +162,7 @@ export function buildPadView(state, content) {
       prompt: 'Elige un servicio para la nave.',
       character: padCharacter,
       controls: [
-        ...services.map(service => ({
-          ...controlButton(service.id, service.label, 'secondary'),
-          icon: service.id === 'refuel' ? 'fuel' : 'tools',
-          description: `Recupera ${service.amount} de ${service.id === 'refuel' ? 'combustible' : 'casco'}.`,
-          detail: `${service.credits} créditos · ${service.timeUnits} TU`,
-          disabled: service.disabled
-        })),
+        ...services.map(serviceControl),
         controlButton('close_services', 'Atrás', 'secondary')
       ],
       resources: getPlayerResources(state, content)
@@ -164,14 +179,7 @@ export function buildPadView(state, content) {
         ...(upgrades.length ? [{
           type: 'choice',
           id: 'upgrade',
-          options: upgrades.map(upgrade => ({
-            id: upgrade.id,
-            label: upgrade.name,
-            icon: 'gear',
-            description: upgrade.description,
-            detail: `${upgrade.cost} créditos`,
-            disabled: upgrade.disabled
-          }))
+          options: upgrades.map(upgradeOption)
         }] : []),
         controlButton('close_upgrades', 'Atrás', 'secondary')
       ],
@@ -232,21 +240,23 @@ export function buildPadView(state, content) {
     }];
   } else if (state.stage === 'ROOM_SCENE' && state.site?.locationId === state.currentLocationId) {
     const focused = state.site.places.find(place => place.id === state.site.focusPlaceId);
-    controls = [{
-      type: 'dpad', id: 'mapNavigation', siteControls: true,
-      disabled: { select: !focused || !isSelectablePlace(focused) }
-    }];
     const services = getShipServices(state, content);
     if (services.length) {
       controls.push({ ...controlButton('open_services', 'Reparar y repostar', 'secondary'), icon: 'tools' });
       controls.push({ ...controlButton('open_upgrades', 'Mejorar nave', 'secondary'), icon: 'gear' });
+    } else {
+      controls.push({
+        type: 'dpad', id: 'mapNavigation', siteControls: true,
+        disabled: { select: !focused || !isSelectablePlace(focused) }
+      });
     }
     if (getHealthServices(state, content).length) {
       controls.push(controlButton('open_health', 'Recuperar salud', 'secondary'));
     }
+    if (services.length) controls.push(controlButton('leave_ship_services', 'Atrás', 'secondary'));
     controls.push(controlButton('pass_turn', 'Pasar turno', 'secondary'));
     const cost = focused ? getSitePlaceVisit(state, content, focused.id).cost : 0;
-    prompt = `Visitar: ${cost} unidades de tiempo y 0 de combustible.`;
+    prompt = services.length ? 'Elige un servicio para la nave.' : `Visitar: ${cost} unidades de tiempo y 0 de combustible.`;
   } else if (state.stage === 'BRIEFING' || state.stage === 'ROOM_SCENE' || state.stage === 'ROOM_RESULT') {
     controls = [controlButton(
       'continue',
@@ -514,6 +524,34 @@ function buildSiteView(state, content, planet, location, activeCharacter) {
   };
 }
 
+function buildShipMenuView(state, content) {
+  if (state.stage !== 'ROOM_SCENE') return null;
+  const pad = buildPadView(state, content);
+  const controls = pad.controls;
+  const selection = state.shipMenuSelection;
+  if (controls.some(control => control.id === 'close_services')) {
+    return {
+      title: pad.prompt,
+      options: controls.filter(control => control.id !== 'close_services').map(control =>
+        selection?.type === 'service' && selection.id === control.id
+          ? { ...serviceControl(selection), selected: true }
+          : control)
+    };
+  }
+  if (controls.some(control => control.id === 'close_upgrades')) {
+    const options = controls.find(control => control.id === 'upgrade')?.options || [];
+    const selected = selection?.type === 'upgrade'
+      ? UPGRADE_TRACKS.flatMap(track => content.upgrades[track]).find(upgrade => upgrade.id === selection.id)
+      : null;
+    return {
+      title: pad.prompt,
+      options: [...(selected ? [{ ...upgradeOption(selected), selected: true }] : []), ...options]
+    };
+  }
+  const options = controls.filter(control => ['open_services', 'open_upgrades'].includes(control.id));
+  return options.length ? { title: 'Servicios de la nave', options } : null;
+}
+
 export function buildScreenView(state, content, padConnected = false) {
   const mission = content.missions.find(entry => entry.id === state.selectedMissionId);
   const mapStages = ['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'];
@@ -697,6 +735,7 @@ export function buildScreenView(state, content, padConnected = false) {
           }
         }
       : null,
+    shipMenu: buildShipMenuView(state, content),
     site: ['ROOM_SCENE', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)
       && state.site?.locationId === state.currentLocationId
       && !state.serviceMenuOpen && !state.healthMenuOpen && !state.upgradeMenuOpen

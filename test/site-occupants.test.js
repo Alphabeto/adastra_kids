@@ -1021,7 +1021,12 @@ test('reselecting the current hospital or repair place is free, even with anothe
     state = reduce(state, { type: 'CONTINUE' }, content);
     state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
     assert.equal(state.timeUnits, start);
-    assert.equal(kind === 'service' ? state.serviceMenuOpen : state.healthMenuOpen, true);
+    if (kind === 'service') {
+      assert.equal(state.serviceMenuOpen, false);
+      assert.ok(buildPadView(state, content).controls.some(control => control.id === 'open_upgrades'));
+    } else {
+      assert.equal(state.healthMenuOpen, true);
+    }
     const otherPlace = state.site.places.find(place => place.id !== placeId && place.selectable !== false);
     const moved = { ...state, stage: 'ROOM_SCENE', serviceMenuOpen: false, healthMenuOpen: false,
       site: { ...state.site, currentPlaceId: otherPlace.id } };
@@ -1039,7 +1044,9 @@ test('service is activated at its place and per-player sites survive turn change
   const placeId = findOccupant(state.site, entry => entry.kind === 'service');
   state = { ...state, ship: { ...state.ship, hull: 80, credits: 100 } };
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
-  assert.equal(state.serviceMenuOpen, true);
+  assert.equal(state.serviceMenuOpen, false);
+  assert.ok(buildPadView(state, content).controls.some(control => control.id === 'open_services'));
+  state = reduce(state, { type: 'OPEN_SERVICES' }, content);
   const otherPlace = state.site.places.find(place => place.id !== placeId);
   const wrongFocus = { ...state, site: { ...state.site, focusPlaceId: otherPlace.id } };
   assert.equal(reduce(wrongFocus, { type: 'SHIP_SERVICE', serviceId: 'repair' }, content).ship.hull, 80);

@@ -41,7 +41,6 @@ function landed(type = 'Orbit', withHospital = false) {
   const servicePlace = state.site.places.find(place => place.types.includes('service'));
   if (servicePlace) {
     state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: servicePlace.id }, content);
-    state = reduce(state, { type: 'CLOSE_SERVICES' }, content);
   }
   return { ...state, timeUnits: 500, fuel: 2, ship: { ...state.ship, hull: 80, credits: 50 } };
 }
@@ -60,7 +59,7 @@ test('repair and upgrade menus are separate and return to the location controls'
   const initial = landed();
   const initialView = buildPadView(initial, content);
   assert.deepEqual(initialView.controls.map(entry => entry.id),
-    ['mapNavigation', 'open_services', 'open_upgrades', 'pass_turn']);
+    ['open_services', 'open_upgrades', 'leave_ship_services', 'pass_turn']);
   assert.equal(initialView.controls.find(entry => entry.id === 'open_services').icon, 'tools');
   assert.equal(initialView.controls.find(entry => entry.id === 'open_upgrades').icon, 'gear');
   assert.equal(padAction(initial, 'repair'), null);
@@ -83,6 +82,82 @@ test('repair and upgrade menus are separate and return to the location controls'
   const upgrades = reduce(closed, padAction(closed, 'open_upgrades'), content);
   assert.equal(padAction(upgrades, 'open_services'), null);
   assert.equal(reduce(upgrades, { type: 'OPEN_SERVICES' }, content), upgrades);
+});
+
+test('service back returns to the location map without moving or charging, and allows re-entry', () => {
+  for (const type of ['Orbit', 'city']) {
+    const initial = landed(type);
+    const placeId = initial.site.currentPlaceId;
+    assert.equal(padAction(initial, 'mapNavigation', 'right'), null);
+    assert.equal(padAction(initial, 'mapNavigation', 'zoomOut'), null);
+    assert.equal(buildPadView(initial, content).controls.find(control => control.id === 'leave_ship_services').label, 'Atrás');
+    const services = openServices(initial);
+    assert.equal(padAction(services, 'leave_ship_services'), null);
+    assert.equal(reduce(services, { type: 'LEAVE_SHIP_SERVICES' }, content), services);
+    const hub = reduce(services, padAction(services, 'close_services'), content);
+    const map = reduce(hub, padAction(hub, 'leave_ship_services'), content);
+    assert.equal(map.stage, 'ROOM_SCENE');
+    assert.equal(map.timeUnits, initial.timeUnits);
+    assert.equal(map.site.focusPlaceId, placeId);
+    assert.equal(map.site.currentPlaceId, placeId);
+    assert.ok(buildPadView(map, content).controls.some(control => control.id === 'mapNavigation'));
+    assert.equal(buildScreenView(map, content).shipMenu, null);
+    assert.ok(buildScreenView(map, content).site);
+    assert.equal(padAction(map, 'leave_ship_services'), null);
+    const returned = reduce(map, padAction(map, 'mapNavigation', 'select'), content);
+    assert.equal(returned.timeUnits, map.timeUnits);
+    assert.equal(padAction(returned, 'mapNavigation', 'left'), null);
+    assert.ok(padAction(returned, 'open_upgrades'));
+  }
+});
+
+test('arrival and both ship menus are mirrored on screen with the purchased option highlighted', () => {
+  const landedState = landed();
+  const initial = { ...landedState, ship: { ...landedState.ship, credits: 1000 } };
+  const menu = state => buildScreenView(state, content).shipMenu;
+  assert.equal(initial.serviceMenuOpen, false);
+  assert.deepEqual(menu(initial).options.map(option => option.id), ['open_services', 'open_upgrades']);
+  assert.deepEqual(menu(initial).options, buildPadView(initial, content).controls.filter(
+    control => ['open_services', 'open_upgrades'].includes(control.id)));
+
+  const services = openServices(initial);
+  const serviceOptions = buildPadView(services, content).controls.filter(control => control.id !== 'close_services');
+  assert.deepEqual(menu(services).options, serviceOptions);
+  const repaired = reduce(services, padAction(services, 'repair'), content);
+  const selectedService = menu(repaired).options.find(option => option.selected);
+  assert.equal(selectedService.id, 'repair');
+  assert.equal(selectedService.detail, serviceOptions[0].detail);
+  const closed = reduce(repaired, padAction(repaired, 'close_services'), content);
+  assert.ok(menu(closed).options.every(option => !option.selected));
+
+  const upgrades = reduce(closed, padAction(closed, 'open_upgrades'), content);
+  const upgradeOptions = buildPadView(upgrades, content).controls.find(control => control.id === 'upgrade').options;
+  assert.deepEqual(menu(upgrades).options, upgradeOptions);
+  const bought = reduce(upgrades, padAction(upgrades, 'upgrade', 'hull_1'), content);
+  const selectedUpgrade = menu(bought).options.find(option => option.selected);
+  assert.equal(selectedUpgrade.label, upgradeOptions.find(option => option.id === 'hull_1').label);
+  assert.equal(selectedUpgrade.detail, upgradeOptions.find(option => option.id === 'hull_1').detail);
+  assert.equal(menu(bought).options.filter(option => option.selected).length, 1);
+  const secondId = buildPadView(bought, content).controls.find(control => control.id === 'upgrade').options
+    .find(option => option.id !== 'hull_2' && !option.disabled).id;
+  const boughtAgain = reduce(bought, padAction(bought, 'upgrade', secondId), content);
+  assert.deepEqual(menu(boughtAgain).options.filter(option => option.selected).map(option => option.id), [secondId]);
+  const closedUpgrades = reduce(boughtAgain, padAction(boughtAgain, 'close_upgrades'), content);
+  assert.ok(menu(closedUpgrades).options.every(option => !option.selected));
+  assert.equal(buildScreenView({ ...closedUpgrades, inventoryOpen: true }, content).shipMenu, null);
+
+  const almostMaxed = {
+    ...upgrades,
+    ship: {
+      ...upgrades.ship,
+      ...Object.fromEntries(Object.entries(content.upgrades).map(([track, entries]) => [`${track}Level`, entries.length])),
+      engineLevel: content.upgrades.engine.length - 1
+    }
+  };
+  const lastUpgrade = buildPadView(almostMaxed, content).controls.find(control => control.id === 'upgrade').options[0];
+  const fullyUpgraded = reduce(almostMaxed, padAction(almostMaxed, 'upgrade', lastUpgrade.id), content);
+  assert.deepEqual(menu(fullyUpgraded).options.map(option => option.id), [lastUpgrade.id]);
+  assert.equal(menu(fullyUpgraded).options[0].selected, true);
 });
 
 test('screen shows the hangar during services and until an upgrade is purchased', () => {
@@ -209,6 +284,7 @@ test('serviced resources survive saving and switching players', () => {
     assert.equal(restored.ship.hull, 90);
     assert.equal(restored.ship.credits, 30);
     assert.match(buildScreenView(restored, content).encounter.text, /Reparar casco/);
+    assert.equal(buildScreenView(restored, content).shipMenu.options.find(option => option.selected).id, 'repair');
     restored = reduce(restored, { type: 'PASS_TURN' }, content);
     assert.equal(restored.serviceMenuOpen, false);
     for (let turn = 0; turn < 2; turn += 1) restored = reduce(restored, { type: 'PASS_TURN' }, content);
@@ -216,6 +292,7 @@ test('serviced resources survive saving and switching players', () => {
     assert.equal(restored.ship.hull, 90);
     assert.equal(restored.ship.credits, 30);
     assert.equal(restored.serviceMenuOpen, true);
+    assert.equal(buildScreenView(restored, content).shipMenu.options.find(option => option.selected).id, 'repair');
   } finally {
     rmSync(file, { force: true });
     rmdirSync(directory);

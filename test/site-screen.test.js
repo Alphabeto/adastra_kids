@@ -24,6 +24,55 @@ function element() {
   };
 }
 
+test('ship menu overlays the location and mirrors updated selected options', () => {
+  const nodes = new Map();
+  const document = {
+    body: element(),
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    },
+    createElement: element,
+    createElementNS: element,
+    addEventListener() {}
+  };
+  const listeners = {};
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const renders = [];
+  const source = readFileSync(new URL('../public/screen/screen.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace("import('./space/director.js')", 'Promise.resolve(fakeDirector)');
+  runInNewContext(source, {
+    document, window: { location: { search: '?no3d=1' } }, URLSearchParams, console,
+    connectSocket: () => socket,
+    renderControls(container, controls) { renders.push({ container, controls }); },
+    renderContentImage() {},
+    fakeDirector: { mount() {}, setEnabled() {}, update() {} },
+    setInterval, clearInterval, setTimeout, clearTimeout
+  });
+  const content = loadContent();
+  const view = buildScreenView(createInitialState(content), content);
+  view.stage = 'ROOM_SCENE';
+  view.location = { name: 'Puerto', planet: 'Planeta', visual: {} };
+  view.shipMenu = {
+    title: 'Elige una mejora para la nave.',
+    options: [{ id: 'hull_1', label: 'Casco reforzado', selected: true }]
+  };
+  view.encounter = { title: 'Servicios de la nave', text: 'Instalado', roll: null };
+  listeners['screen:view'](view);
+  assert.equal(document.querySelector('#shipMenu').hidden, false);
+  assert.equal(document.querySelector('#locationScreen').classList.contains('has-ship-menu'), true);
+  assert.equal(document.querySelector('#encounterOverlay').classList.contains('site-notice'), true);
+  assert.equal(document.querySelector('#shipMenuTitle').textContent, view.shipMenu.title);
+  assert.equal(renders[0].controls[0].options[0].selected, true);
+  listeners['screen:view'](view);
+  assert.equal(renders.length, 1);
+  listeners['screen:view']({ ...view, shipMenu: null, encounter: null });
+  assert.equal(document.querySelector('#shipMenu').hidden, true);
+  assert.equal(document.querySelector('#locationScreen').classList.contains('has-ship-menu'), false);
+  assert.equal(renders[1].controls.length, 0);
+});
+
 test('location map renders places, discoveries, other players and updates the same moving marker', () => {
   const nodes = new Map();
   const document = {

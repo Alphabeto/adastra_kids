@@ -484,7 +484,7 @@ function selectSitePlace(state, content, placeId) {
     if (!isServiceLocation(ready, content)) {
       return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Los servicios no están disponibles en esta ubicación.' };
     }
-    return { ...ready, serviceMenuOpen: true };
+    return ready;
   }
   if (occupant?.kind === 'hospital') {
     if (!getHealthServices(ready, content).length) {
@@ -899,6 +899,7 @@ function reduceAction(state, action, content) {
       const refuel = service.id === 'refuel';
       return {
         ...spendTimeUnits(state, service.timeUnits),
+        shipMenuSelection: { type: 'service', ...service },
         ship: {
           ...state.ship,
           hull: state.ship.hull + (refuel ? 0 : service.amount),
@@ -911,11 +912,15 @@ function reduceAction(state, action, content) {
 
     case 'OPEN_SERVICES':
       if (state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || !isServiceLocation(state, content)) return state;
-      return { ...state, serviceMenuOpen: true };
+      return { ...state, serviceMenuOpen: true, shipMenuSelection: null, lastResult: '' };
 
     case 'CLOSE_SERVICES':
       if (!state.serviceMenuOpen || state.stage !== 'ROOM_SCENE') return state;
-      return { ...state, serviceMenuOpen: false };
+      return { ...state, serviceMenuOpen: false, shipMenuSelection: null, lastResult: '' };
+
+    case 'LEAVE_SHIP_SERVICES':
+      if (state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || !isServiceLocation(state, content)) return state;
+      return { ...state, site: { ...state.site, servicePlaceId: null }, lastResult: '' };
 
     case 'OPEN_HEALTH':
       if (state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || !getHealthServices(state, content).length) return state;
@@ -939,11 +944,11 @@ function reduceAction(state, action, content) {
 
     case 'OPEN_UPGRADES':
       if (state.upgradeMenuOpen || state.serviceMenuOpen || state.healthMenuOpen || !isServiceLocation(state, content)) return state;
-      return { ...state, upgradeMenuOpen: true, upgradePurchasedInMenu: false };
+      return { ...state, upgradeMenuOpen: true, upgradePurchasedInMenu: false, shipMenuSelection: null, lastResult: '' };
 
     case 'CLOSE_UPGRADES':
       if (!state.upgradeMenuOpen || state.stage !== 'ROOM_SCENE') return state;
-      return { ...state, upgradeMenuOpen: false };
+      return { ...state, upgradeMenuOpen: false, shipMenuSelection: null, lastResult: '' };
 
     case 'BUY_UPGRADE': {
       if (!state.upgradeMenuOpen || state.serviceMenuOpen || state.healthMenuOpen) return state;
@@ -952,6 +957,7 @@ function reduceAction(state, action, content) {
       return {
         ...state,
         upgradePurchasedInMenu: true,
+        shipMenuSelection: { type: 'upgrade', id: upgrade.id },
         ship: {
           ...state.ship,
           [`${upgrade.track}Level`]: upgrade.level,

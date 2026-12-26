@@ -12,6 +12,7 @@ const buttonActions = {
   emergency_repair: { type: 'SHIP_SERVICE', serviceId: 'emergency_repair' },
   open_services: { type: 'OPEN_SERVICES' },
   close_services: { type: 'CLOSE_SERVICES' },
+  leave_ship_services: { type: 'LEAVE_SHIP_SERVICES' },
   open_health: { type: 'OPEN_HEALTH' },
   close_health: { type: 'CLOSE_HEALTH' },
   open_upgrades: { type: 'OPEN_UPGRADES' },

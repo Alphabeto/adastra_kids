@@ -35,6 +35,7 @@ let encounterKey = null;
 let artifactCollectionKey = null;
 let warningKey = null;
 let warningTimer = null;
+let shipMenuKey = null;
 debugPanel.hidden = !debugEnabled;
 overlay.classList.add('hidden');
 document.querySelector('#openingText').textContent = openingNarration;
@@ -223,8 +224,20 @@ function updateLocationScreen(view) {
   document.body.classList.toggle('location-active', visible);
   locationScreen.classList.toggle('in-encounter', visible && Boolean(view.encounter));
   locationScreen.classList.toggle('has-site-map', visible && Boolean(view.site));
+  locationScreen.classList.toggle('has-ship-menu', visible && Boolean(view.shipMenu));
   locationScreen.hidden = !visible;
   if (!visible) return;
+
+  const shipMenu = document.querySelector('#shipMenu');
+  shipMenu.hidden = !view.shipMenu;
+  const nextShipMenuKey = JSON.stringify(view.shipMenu || null);
+  if (nextShipMenuKey !== shipMenuKey) {
+    shipMenuKey = nextShipMenuKey;
+    document.querySelector('#shipMenuTitle').textContent = view.shipMenu?.title || '';
+    renderControls(document.querySelector('#shipMenuOptions'), view.shipMenu
+      ? [{ type: 'choice', id: 'ship_menu_display', options: view.shipMenu.options }]
+      : [], () => {});
+  }
 
   renderContentImage(document.querySelector('#locationImage'), view.location.visual);
   document.querySelector('#locationName').textContent = view.location.name;
@@ -320,7 +333,7 @@ function updateEncounterScreen(view) {
   panel.hidden = !encounter;
   panel.classList.toggle('artifact-found', isArtifact);
   panel.classList.toggle('has-roll', Boolean(encounter?.roll));
-  panel.classList.toggle('site-notice', Boolean(view.site && view.stage === 'ROOM_SCENE' && !encounter?.roll));
+  panel.classList.toggle('site-notice', Boolean((view.site || view.shipMenu) && view.stage === 'ROOM_SCENE' && !encounter?.roll));
   const nextKey = encounter ? JSON.stringify([view.stage, encounter.title, encounter.text, encounter.visual, encounter.roll?.id]) : null;
   if (nextKey !== encounterKey) {
     encounterKey = nextKey;
