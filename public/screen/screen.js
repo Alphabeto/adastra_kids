@@ -315,12 +315,13 @@ function updateEncounterScreen(view) {
   const encounter = view.encounter;
   const panel = document.querySelector('#encounterOverlay');
   const artifactGlow = document.querySelector('#artifactGlow');
+  const dial = document.querySelector('#rollDial');
   const isArtifact = encounter?.visual?.celebration === 'artifact';
   panel.hidden = !encounter;
   panel.classList.toggle('artifact-found', isArtifact);
-  panel.classList.toggle('site-notice', Boolean(view.site && view.stage === 'ROOM_SCENE'));
+  panel.classList.toggle('has-roll', Boolean(encounter?.roll));
+  panel.classList.toggle('site-notice', Boolean(view.site && view.stage === 'ROOM_SCENE' && !encounter?.roll));
   const nextKey = encounter ? JSON.stringify([view.stage, encounter.title, encounter.text, encounter.visual, encounter.roll?.id]) : null;
-  const nextDialogueKey = encounter?.text?.trim() ? JSON.stringify([encounter.title, encounter.text]) : null;
   if (nextKey !== encounterKey) {
     encounterKey = nextKey;
     panel.classList.remove('arriving');
@@ -341,22 +342,31 @@ function updateEncounterScreen(view) {
     dialogueKey = null;
     clearInterval(rollInterval);
     clearTimeout(rollTimer);
+    animatedRollId = null;
+    dial.onanimationend = null;
+    dial.classList.remove('scanning');
     return;
   }
 
   document.querySelector('#encounterTitle').textContent = encounter.title || '';
-  document.querySelector('#encounterText').textContent = encounter.text || '';
-  if (nextDialogueKey !== dialogueKey) {
-    dialogueKey = nextDialogueKey;
-    if (nextDialogueKey) speakDialogue(encounter.text);
-    else stopDialogue();
-  }
-  const dial = document.querySelector('#rollDial');
+  const showText = displayedEncounter => {
+    document.querySelector('#encounterText').textContent = displayedEncounter.text || '';
+    const nextDialogueKey = displayedEncounter.text?.trim() ? JSON.stringify([displayedEncounter.title, displayedEncounter.text]) : null;
+    if (nextDialogueKey !== dialogueKey) {
+      dialogueKey = nextDialogueKey;
+      if (nextDialogueKey) speakDialogue(displayedEncounter.text);
+      else stopDialogue();
+    }
+  };
   const roll = encounter.roll;
   dial.hidden = !roll;
   if (!roll) {
     clearInterval(rollInterval);
     clearTimeout(rollTimer);
+    animatedRollId = null;
+    dial.onanimationend = null;
+    dial.classList.remove('scanning');
+    showText(encounter);
     return;
   }
 
@@ -367,25 +377,43 @@ function updateEncounterScreen(view) {
     animatedRollId = rollId;
     clearTimeout(rollTimer);
     clearInterval(rollInterval);
-    dial.classList.remove('spinning');
+    if (dialogueKey !== null) stopDialogue();
+    dialogueKey = null;
+    document.querySelector('#encounterText').textContent = '';
+    dial.onanimationend = null;
+    dial.classList.remove('scanning');
+    const finishRoll = () => {
+      clearTimeout(rollTimer);
+      clearInterval(rollInterval);
+      dial.onanimationend = null;
+      dial.classList.remove('scanning');
+      const latestEncounter = currentView.encounter;
+      const latestRoll = latestEncounter.roll;
+      number.textContent = String(latestRoll.roll);
+      details.textContent = `${latestRoll.roll} + ${latestRoll.modifier} = ${latestRoll.total} · objetivo ${latestRoll.target} · ${latestRoll.success ? '¡Éxito!' : '¡Fallido!'}`;
+      showText(latestEncounter);
+    };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      finishRoll();
+      return;
+    }
     number.textContent = String(Math.floor(Math.random() * roll.sides) + 1);
-    details.textContent = 'Girando…';
+    details.textContent = 'Calculando…';
     void dial.offsetWidth;
-    dial.classList.add('spinning');
+    dial.classList.add('scanning');
+    dial.onanimationend = event => {
+      if (event.animationName === 'roll-scan') finishRoll();
+    };
     rollInterval = setInterval(() => {
       number.textContent = String(Math.floor(Math.random() * roll.sides) + 1);
     }, 90);
-    rollTimer = setTimeout(() => {
-      clearInterval(rollInterval);
-      dial.classList.remove('spinning');
-      number.textContent = String(roll.roll);
-      details.textContent = `${roll.roll} + ${roll.modifier} = ${roll.total} · objetivo ${roll.target} · ${roll.success ? '¡Éxito!' : '¡Fallido!'}`;
-    }, 1400);
+    rollTimer = setTimeout(finishRoll, 1800);
     return;
   }
-  if (dial.classList.contains('spinning')) return;
+  if (dial.classList.contains('scanning')) return;
   number.textContent = String(roll.roll);
   details.textContent = `${roll.roll} + ${roll.modifier} = ${roll.total} · objetivo ${roll.target} · ${roll.success ? '¡Éxito!' : '¡Fallido!'}`;
+  showText(encounter);
 }
 
 document.querySelector('#startButton').addEventListener('click', () => overlay.classList.add('hidden'));
@@ -542,7 +570,7 @@ socket.on('screen:view', view => {
   document.querySelector('#shipUpgrades').replaceChildren(...view.status.upgrades.map(upgrade => {
     const icon = document.createElement('span');
     icon.className = 'ship-upgrade';
-    icon.textContent = `${upgrade.icon} ${upgrade.level}`;
+    icon.textContent = `${upgrade.name} ${upgrade.level}`;
     icon.title = `${upgrade.name} · nivel ${upgrade.level}`;
     icon.setAttribute('role', 'img');
     icon.setAttribute('aria-label', icon.title);

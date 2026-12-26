@@ -313,3 +313,131 @@ test('dialogues speak once per displayed text, prefer Spanish male voices, and s
   assert.equal(spoken[6].lang, 'es-ES');
   assert.equal(spoken[6].pitch, 0.8);
 });
+
+test('roll result and narration wait for the scan and follow the latest encounter', () => {
+  const nodes = new Map();
+  const document = {
+    body: element(),
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    },
+    createElement: element,
+    createElementNS: element,
+    addEventListener() {}
+  };
+  const listeners = {};
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const spoken = [];
+  let cancelled = 0;
+  const speech = {
+    getVoices: () => [],
+    addEventListener() {},
+    speak(utterance) { spoken.push(utterance.text); },
+    cancel() { cancelled += 1; }
+  };
+  const timers = new Map();
+  const intervals = new Map();
+  let nextTimer = 0;
+  const source = readFileSync(new URL('../public/screen/screen.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace("import('./space/director.js')", 'Promise.resolve(fakeDirector)');
+  runInNewContext(source, {
+    document,
+    window: { location: { search: '?no3d=1' }, speechSynthesis: speech, SpeechSynthesisUtterance: function (text) { this.text = text; } },
+    URLSearchParams, console: { log() {}, error() {}, warn() {} },
+    connectSocket: () => socket, renderControls() {}, renderContentImage() {},
+    fakeDirector: { mount() {}, setEnabled() {}, update() {} },
+    setTimeout(callback, delay) { const id = ++nextTimer; timers.set(id, { callback, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval(callback) { const id = ++nextTimer; intervals.set(id, callback); return id; },
+    clearInterval(id) { intervals.delete(id); }
+  });
+  const content = loadContent();
+  const base = buildScreenView(createInitialState(content), content);
+  const roll = { id: 1, sides: 20, roll: 12, modifier: 2, total: 14, target: 10, success: true };
+  const view = { ...base, stage: 'ROOM_RESULT', encounter: { title: 'Tirada', text: 'Primer resultado', roll } };
+  const send = next => listeners['screen:view'](next);
+  const finish = () => {
+    document.querySelector('#rollDial').onanimationend({ animationName: 'roll-scan' });
+  };
+
+  send({ ...view, encounter: { title: 'Antes', text: 'Diálogo anterior', roll: null } });
+  send(view);
+  assert.equal(cancelled, 1);
+  assert.equal(document.querySelector('#encounterText').textContent, '');
+  assert.equal(document.querySelector('#rollDetails').textContent, 'Calculando…');
+  assert.equal(document.querySelector('#rollDial').classList.contains('scanning'), true);
+  assert.deepEqual(spoken, ['Diálogo anterior']);
+
+  const updated = { ...view, encounter: { ...view.encounter, text: 'Resultado actualizado', roll: { ...roll, total: 15 } } };
+  send(updated);
+  assert.equal(document.querySelector('#encounterText').textContent, '');
+  assert.equal(timers.size, 1);
+  document.querySelector('#rollDial').onanimationend({ animationName: 'roll-pulse' });
+  assert.equal(document.querySelector('#encounterText').textContent, '');
+  finish();
+  assert.equal(timers.size, 0);
+  assert.equal(intervals.size, 0);
+  assert.equal(document.querySelector('#rollNumber').textContent, '12');
+  assert.match(document.querySelector('#rollDetails').textContent, /15.*¡Éxito!/);
+  assert.equal(document.querySelector('#encounterText').textContent, 'Resultado actualizado');
+  assert.deepEqual(spoken, ['Diálogo anterior', 'Resultado actualizado']);
+  send(updated);
+  assert.equal(timers.size, 0);
+  assert.equal(spoken.length, 2);
+
+  send({ ...view, encounter: { ...view.encounter, roll: { ...roll, id: 2 } } });
+  send({ ...view, encounter: { ...view.encounter, text: 'Nueva tirada', roll: { ...roll, id: 3 } } });
+  assert.equal(timers.size, 1);
+  assert.equal(intervals.size, 1);
+  finish();
+  assert.equal(document.querySelector('#encounterText').textContent, 'Nueva tirada');
+  assert.equal(spoken.at(-1), 'Nueva tirada');
+
+  send({ ...view, encounter: { ...view.encounter, roll: { ...roll, id: 4 } } });
+  send({ ...view, encounter: { title: 'Después', text: 'Sin tirada', roll: null } });
+  assert.equal(timers.size, 0);
+  assert.equal(intervals.size, 0);
+  assert.equal(document.querySelector('#encounterText').textContent, 'Sin tirada');
+  assert.equal(spoken.at(-1), 'Sin tirada');
+  send({ ...view, encounter: { ...view.encounter, roll: { ...roll, id: 4 } } });
+  send({ ...view, encounter: null });
+  assert.equal(timers.size, 0);
+  assert.equal(intervals.size, 0);
+});
+
+test('reduced motion reveals a roll result immediately', () => {
+  const nodes = new Map();
+  const document = {
+    body: element(),
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    },
+    createElement: element,
+    createElementNS: element,
+    addEventListener() {}
+  };
+  const listeners = {};
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const source = readFileSync(new URL('../public/screen/screen.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '')
+    .replace("import('./space/director.js')", 'Promise.resolve(fakeDirector)');
+  runInNewContext(source, {
+    document, window: { location: { search: '?no3d=1' }, matchMedia: () => ({ matches: true }) },
+    URLSearchParams, console: { warn() {}, error() {} },
+    connectSocket: () => socket, renderControls() {}, renderContentImage() {},
+    fakeDirector: { mount() {}, setEnabled() {}, update() {} },
+    setInterval, clearInterval, setTimeout, clearTimeout
+  });
+  const content = loadContent();
+  const view = buildScreenView(createInitialState(content), content);
+  listeners['screen:view']({
+    ...view, stage: 'ROOM_RESULT',
+    encounter: { title: 'Tirada', text: 'Resultado', roll: { id: 1, sides: 20, roll: 9, modifier: 0, total: 9, target: 10, success: false } }
+  });
+  assert.equal(document.querySelector('#encounterText').textContent, 'Resultado');
+  assert.equal(document.querySelector('#rollNumber').textContent, '9');
+  assert.equal(document.querySelector('#rollDial').classList.contains('scanning'), false);
+});
