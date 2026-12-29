@@ -48,6 +48,7 @@ test('one to six equal players select distinct characters and take turns', () =>
         }), null);
       }
       state = reduce(state, { type: 'SELECT_CHARACTER', characterId: choices[index].id }, content);
+      state = reduce(state, { type: 'SELECT_PLAYER_CATEGORY', puzzleLevel: 'adult' }, content);
     }
     assert.equal(state.stage, 'CHARACTER_SELECT');
     assert.equal(buildPadView(state, content).controls.find(control => control.id === 'confirm_characters').disabled, false);

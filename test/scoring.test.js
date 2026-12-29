@@ -111,7 +111,7 @@ test('riddle difficulty, successful defense and helping a friend award points on
     && rules.clues.find(clue => clue.id === entry.contentId)?.riddleId);
   const clue = rules.clues.find(entry => entry.id === keyEvent.contentId);
   const puzzle = rules.puzzles.find(entry => entry.id === clue.riddleId);
-  puzzle.difficulty = { 8: 3 };
+  puzzle.difficulty = { adult: 3 };
   validateContent(rules);
   const riddle = { ...state, stage: 'ROOM_RIDDLE', interaction: { kind: 'clue', keyEventId: keyEvent.id, puzzleId: puzzle.id } };
   const wrong = reduce(riddle, { type: 'RESOLVE_RIDDLE', answer: puzzle.data.choices.find(choice => choice !== puzzle.data.answer) }, rules);

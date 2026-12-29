@@ -65,6 +65,11 @@ export function capturePlayerState(state) {
   return Object.fromEntries(playerStateFields.map(key => [key, key === 'ship' && state.ship ? { ...state.ship } : state[key]]));
 }
 
+export function getActivePuzzleLevel(state) {
+  const player = state.characters.find(entry => entry.id === state.activePlayerId);
+  return player?.puzzleLevel === 'kid' ? 'kid' : 'adult';
+}
+
 export function initializePlayers(state, timeConfig = { start: 500, perTurn: 500 }) {
   if (!state.characters.length) return state;
   const gameState = capturePlayerState(state);
@@ -193,6 +198,7 @@ export function createInitialState(content, seed = randomUUID()) {
     schemaVersion: SAVE_SCHEMA_VERSION,
     stage: 'TITLE',
     characters: [],
+    pendingCategoryPlayerId: null,
     activePlayerId: null,
     selectedMissionId: null,
     seed,

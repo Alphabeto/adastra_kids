@@ -219,8 +219,19 @@ export function buildPadView(state, content) {
   } else if (state.stage === 'CHARACTER_SELECT') {
     const usedIds = new Set(state.characters.map(player => player.characterId));
     const allowed = content.characters.filter(character => !usedIds.has(character.id));
-    controls = [{ ...controlButton('confirm_characters', 'Empezar partida'), disabled: !state.characters.length }];
-    if (state.characters.length < 6 && allowed.length) controls.push({
+    controls = [{ ...controlButton('confirm_characters', 'Empezar partida'), disabled: !state.characters.length || Boolean(state.pendingCategoryPlayerId) }];
+    if (state.pendingCategoryPlayerId) {
+      const pendingPlayer = state.characters.find(player => player.id === state.pendingCategoryPlayerId);
+      const pendingCharacter = content.characters.find(character => character.id === pendingPlayer?.characterId);
+      controls.push({
+        type: 'choice',
+        id: 'player_category',
+        options: [
+          { id: 'kid', label: 'Niño', selected: pendingPlayer?.puzzleLevel === 'kid', description: 'Acertijos adaptados para niños' },
+          { id: 'adult', label: 'Adulto', selected: pendingPlayer?.puzzleLevel === 'adult', description: `Acertijos más difíciles para ${pendingCharacter?.name || 'este personaje'}` }
+        ]
+      });
+    } else if (state.characters.length < 6 && allowed.length) controls.push({
       type: 'choice',
       id: 'character',
       options: allowed.map(character => ({

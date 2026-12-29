@@ -1,7 +1,7 @@
 import { generateGalaxy, moveSelection, moveSystemSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, rollDefense, selectTravelEvent } from './encounters.js';
+import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, getPuzzleForLevel, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
 import { addHiddenPlace, generateSiteMap, getOrbitalHospitalLocations, getSitePlaceVisit, isSelectablePlace, isVisiblePlace, nextFocus } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
@@ -349,7 +349,7 @@ function beginSiteInteraction(state, content, next) {
     const clue = content.clues.find(entry => entry.id === keyEvent.contentId);
     if (!clue) throw new Error(`No se pudo encontrar la pista ${keyEvent.contentId}.`);
     const npc = content.npcs.find(entry => entry.id === clue.npcId);
-    const puzzle = content.puzzles.find(entry => entry.id === clue.riddleId && entry.type === 'riddle');
+    const puzzle = getPuzzleForLevel(content, state, clue.riddleId);
     return {
       ...base,
       stage: puzzle ? 'ROOM_RIDDLE' : 'ROOM_DIALOGUE',
@@ -689,9 +689,15 @@ function reduceAction(state, action, content) {
       if (state.stage !== 'TITLE') return state;
       return { ...state, stage: 'INTRO' };
 
-    case 'CONFIRM_CHARACTERS':
+    case 'CONFIRM_CHARACTERS': {
       if (state.stage !== 'CHARACTER_SELECT' || state.characters.length < 1 || state.characters.length > 6) return state;
-      return { ...state, stage: 'MISSION_SELECT' };
+      const confirmedCharacters = state.pendingCategoryPlayerId
+        ? state.characters.map(player => player.id === state.pendingCategoryPlayerId
+          ? { ...player, puzzleLevel: player.puzzleLevel || 'kid' }
+          : player)
+        : state.characters;
+      return { ...state, characters: confirmedCharacters, pendingCategoryPlayerId: null, stage: 'MISSION_SELECT' };
+    }
 
     case 'SELECT_CHARACTER': {
       if (state.stage !== 'CHARACTER_SELECT') return state;
@@ -699,8 +705,26 @@ function reduceAction(state, action, content) {
         || state.characters.some(player => player.characterId === action.characterId)) return state;
       const character = content.characters.find(entry => entry.id === action.characterId);
       if (!character) return state;
-      const characters = [...state.characters, { id: `player-${state.characters.length + 1}`, characterId: character.id }];
-      return { ...state, characters };
+      const characters = state.pendingCategoryPlayerId
+        ? state.characters.map(player => player.id === state.pendingCategoryPlayerId
+          ? { ...player, puzzleLevel: player.puzzleLevel || 'kid' }
+          : player)
+        : state.characters;
+      const player = { id: `player-${characters.length + 1}`, characterId: character.id, puzzleLevel: 'kid' };
+      return { ...state, characters: [...characters, player], pendingCategoryPlayerId: player.id };
+    }
+
+    case 'SELECT_PLAYER_CATEGORY': {
+      if (state.stage !== 'CHARACTER_SELECT') return state;
+      if (!['kid', 'adult'].includes(action.puzzleLevel)) return state;
+      if (!state.pendingCategoryPlayerId) return state;
+      return {
+        ...state,
+        characters: state.characters.map(player => player.id === state.pendingCategoryPlayerId
+          ? { ...player, puzzleLevel: action.puzzleLevel }
+          : player),
+        pendingCategoryPlayerId: null
+      };
     }
 
     case 'SELECT_MISSION':

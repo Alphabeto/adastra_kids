@@ -3,10 +3,16 @@
     "id": "masa",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "kid": 1
+    },
     "data": {
       "question": "¿Cuál de estas cosas es más pesada (más masa)?",
-      "choices": ["Un agujero negro", "Una estrella de neutrones", "Un quásar"],
+      "choices": [
+        "Un agujero negro",
+        "Una estrella de neutrones",
+        "Un quásar"
+      ],
       "answer": "Un agujero negro",
       "hint": "Es un objeto astronómico extremadamente denso."
     }
@@ -15,10 +21,16 @@
     "id": "vacío",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "adult": 1
+    },
     "data": {
       "question": "¿Qué es el vacío?",
-      "choices": ["La ausencia de materia", "Un tipo de estrella", "Un planeta"],
+      "choices": [
+        "La ausencia de materia",
+        "Un tipo de estrella",
+        "Un planeta"
+      ],
       "answer": "La ausencia de materia",
       "hint": "Es un espacio completamente desprovisto de materia."
     }
@@ -27,10 +39,16 @@
     "id": "gravedad",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "kid": 1
+    },
     "data": {
       "question": "¿Qué es la gravedad?",
-      "choices": ["Una fuerza que atrae los objetos hacia el centro de la Tierra", "Una forma de energía", "La curvatura del espacio-tiempo"],
+      "choices": [
+        "Una fuerza que atrae los objetos hacia el centro de la Tierra",
+        "Una forma de energía",
+        "La curvatura del espacio-tiempo"
+      ],
       "answer": "La curvatura del espacio-tiempo",
       "hint": "No es como el electromagnetismo"
     }
@@ -39,10 +57,16 @@
     "id": "luz",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "adult": 1
+    },
     "data": {
       "question": "¿Cuál de estas cosas viaja más rápido?",
-      "choices": ["La luz", "El sonido", "Un cohete"],
+      "choices": [
+        "La luz",
+        "El sonido",
+        "Un cohete"
+      ],
       "answer": "La luz",
       "hint": "Es la velocidad máxima en el universo."
     }
@@ -51,21 +75,34 @@
     "id": "microondas",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "kid": 1
+    },
     "data": {
       "question": "¿Qué son las microondas?",
-      "choices": ["Un tipo de radiación electromagnética", "Un tipo de sonido", "Un tipo de partícula subatómica"],
+      "choices": [
+        "Un tipo de radiación electromagnética",
+        "Un tipo de sonido",
+        "Un tipo de partícula subatómica"
+      ],
       "answer": "Un tipo de radiación electromagnética",
       "hint": "Es de la misma familia que la luz visible y los rayos X."
     }
   },
-  {"id":  "estrella_neutrones",
-  "type": "riddle",
+  {
+    "id": "estrella_neutrones",
+    "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "adult": 1
+    },
     "data": {
       "question": "¿Qué es una estrella de neutrones?",
-      "choices": ["Un tipo de estrella muy densa formada por neutrones", "Una estrella que emite rayos X", "Una estrella que ha explotado"],
+      "choices": [
+        "Un tipo de estrella muy densa formada por neutrones",
+        "Una estrella que emite rayos X",
+        "Una estrella que ha explotado"
+      ],
       "answer": "Un tipo de estrella muy densa formada por neutrones",
       "hint": "Es el remanente de una supernova."
     }
@@ -74,10 +111,16 @@
     "id": "agujero_negro",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "kid": 1
+    },
     "data": {
       "question": "¿Qué es un agujero negro?",
-      "choices": ["Un objeto astronómico con una gravedad tan fuerte que nada puede escapar de él", "Un tipo de estrella que ha explotado", "Un planeta muy denso"],
+      "choices": [
+        "Un objeto astronómico con una gravedad tan fuerte que nada puede escapar de él",
+        "Un tipo de estrella que ha explotado",
+        "Un planeta muy denso"
+      ],
       "answer": "Un objeto astronómico con una gravedad tan fuerte que nada puede escapar de él",
       "hint": "Ni siquiera la luz puede escapar de su atracción gravitatoria."
     }
@@ -86,10 +129,16 @@
     "id": "galaxia",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "adult": 1
+    },
     "data": {
       "question": "¿Cuál es la galaxia más próxima a la Vía Láctea?",
-      "choices": ["Aldebaran", "Andrómeda", "Betelgeuse"],
+      "choices": [
+        "Aldebaran",
+        "Andrómeda",
+        "Betelgeuse"
+      ],
       "answer": "Andrómeda",
       "hint": "Es la galaxia más cercana a la Vía Láctea."
     }
@@ -98,48 +147,2016 @@
     "id": "molécula",
     "type": "riddle",
     "image": "/img/item/time_cube.png",
-    "difficulty": { "8": 1 },
+    "difficulty": {
+      "kid": 1
+    },
     "data": {
       "question": "¿Qué es una molécula?",
-      "choices": ["La unidad más pequeña de un elemento", "La combinación de átomos", "Un tipo de célula"],
+      "choices": [
+        "La unidad más pequeña de un elemento",
+        "La combinación de átomos",
+        "Un tipo de célula"
+      ],
       "answer": "La combinación de átomos",
       "hint": "Está formada por dos o más átomos unidos químicamente."
     }
   },
-    {
-        "id": "planeta",
-        "type": "riddle",
-        "image": "/img/item/time_cube.png",
-        "difficulty": { "8": 1 },
-        "data": {
-        "question": "¿Cuál es el planeta más grande del sistema solar?",
-        "choices": ["Júpiter", "Saturno", "Neptuno"],
-        "answer": "Júpiter",
-        "hint": "Es un gigante gaseoso con una gran mancha roja."
-        }
+  {
+    "id": "planeta",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
     },
-    {
-        "id": "estrella",
-        "type": "riddle",
-        "image": "/img/item/time_cube.png",
-        "difficulty": { "8": 1 },
-        "data": {
-        "question": "¿Cuál es la estrella más cercana a la Tierra?",
-        "choices": ["Proxima Centauri", "Sirius", "Sol"],
-        "answer": "Sol",
-        "hint": "Es la fuente principal de luz y energía para nuestro planeta."
-        }
-    },
-    {
-        "id": "cometa",
-        "type": "riddle",
-        "image": "/img/item/time_cube.png",
-        "difficulty": { "8": 1 },
-        "data": {
-        "question": "¿Qué es un cometa?",
-        "choices": ["Un asteroide que orbita el Sol", "Un cuerpo celeste compuesto de hielo y polvo", "Una estrella fugaz"],
-        "answer": "Un cuerpo celeste compuesto de hielo y polvo",
-        "hint": "Cuando se acerca al Sol, desarrolla una cola brillante."
-        }
+    "data": {
+      "question": "¿Cuál es el planeta más grande del sistema solar?",
+      "choices": [
+        "Júpiter",
+        "Saturno",
+        "Neptuno"
+      ],
+      "answer": "Júpiter",
+      "hint": "Es un gigante gaseoso con una gran mancha roja."
     }
+  },
+  {
+    "id": "estrella",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Cuál es la estrella más cercana a la Tierra?",
+      "choices": [
+        "Proxima Centauri",
+        "Sirius",
+        "Sol"
+      ],
+      "answer": "Sol",
+      "hint": "Es la fuente principal de luz y energía para nuestro planeta."
+    }
+  },
+  {
+    "id": "cometa",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué es un cometa?",
+      "choices": [
+        "Un asteroide que orbita el Sol",
+        "Un cuerpo celeste compuesto de hielo y polvo",
+        "Una estrella fugaz"
+      ],
+      "answer": "Un cuerpo celeste compuesto de hielo y polvo",
+      "hint": "Cuando se acerca al Sol, desarrolla una cola brillante."
+    }
+  },
+  {
+    "id": "fase_lunar",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué fase lunar muestra la Luna casi completamente iluminada?",
+      "choices": [
+        "Cuarto creciente",
+        "Luna llena",
+        "Luna nueva"
+      ],
+      "answer": "Luna llena",
+      "hint": "La Luna llena aparece como un disco brillante."
+    }
+  },
+  {
+    "id": "oceano",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué océano es el más grande de la Tierra?",
+      "choices": [
+        "Atlántico",
+        "Índico",
+        "Pacífico"
+      ],
+      "answer": "Pacífico",
+      "hint": "El Pacífico ocupa una gran parte del planeta."
+    }
+  },
+  {
+    "id": "plantas_sol",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué necesitan las plantas para fabricar su alimento?",
+      "choices": [
+        "Luz solar",
+        "Viento",
+        "Arena"
+      ],
+      "answer": "Luz solar",
+      "hint": "La fotosíntesis aprovecha la luz."
+    }
+  },
+  {
+    "id": "polo_norte",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué hay aproximadamente en el Polo Norte?",
+      "choices": [
+        "Un desierto helado",
+        "Un océano helado",
+        "Una selva"
+      ],
+      "answer": "Un océano helado",
+      "hint": "El océano Ártico rodea al Polo Norte."
+    }
+  },
+  {
+    "id": "tierra_agua",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué cubre la mayor parte de la superficie terrestre?",
+      "choices": [
+        "Agua",
+        "Bosques",
+        "Nieve"
+      ],
+      "answer": "Agua",
+      "hint": "Los océanos cubren más de dos tercios."
+    }
+  },
+  {
+    "id": "lluvia_ciclo",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué forma las nubes?",
+      "choices": [
+        "Gotitas de agua",
+        "Meteoritos",
+        "Rayos"
+      ],
+      "answer": "Gotitas de agua",
+      "hint": "El vapor se enfría y se condensa."
+    }
+  },
+  {
+    "id": "sistema_solar_planeta",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué planeta está conocido como planeta rojo?",
+      "choices": [
+        "Marte",
+        "Venus",
+        "Mercurio"
+      ],
+      "answer": "Marte",
+      "hint": "Su superficie contiene óxidos de hierro."
+    }
+  },
+  {
+    "id": "animales_sangre",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué animales tienen sangre caliente?",
+      "choices": [
+        "Los mamíferos",
+        "Los insectos",
+        "Los peces de todo tipo"
+      ],
+      "answer": "Los mamíferos",
+      "hint": "Como los humanos, las aves también pueden ser de sangre caliente."
+    }
+  },
+  {
+    "id": "volcan",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué sale con fuerza de un volcán?",
+      "choices": [
+        "Lava",
+        "Arena marina",
+        "Hojas"
+      ],
+      "answer": "Lava",
+      "hint": "La lava es roca fundida."
+    }
+  },
+  {
+    "id": "cohete",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué impulsa normalmente a un cohete hacia arriba?",
+      "choices": [
+        "La gravedad",
+        "Los motores de propulsión",
+        "El viento"
+      ],
+      "answer": "Los motores de propulsión",
+      "hint": "Expulsan gases a gran velocidad."
+    }
+  },
+  {
+    "id": "planeta_anillos",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué planeta es famoso por sus anillos?",
+      "choices": [
+        "Saturno",
+        "Mercurio",
+        "Marte"
+      ],
+      "answer": "Saturno",
+      "hint": "Sus anillos están hechos de hielo y roca."
+    }
+  },
+  {
+    "id": "sol_estrella",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué tipo de astro es el Sol?",
+      "choices": [
+        "Un planeta",
+        "Una estrella",
+        "Una luna"
+      ],
+      "answer": "Una estrella",
+      "hint": "Es una estrella de tamaño medio."
+    }
+  },
+  {
+    "id": "ciencia_imantada",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué metal suele atraer un imán?",
+      "choices": [
+        "Hierro",
+        "Madera",
+        "Plástico"
+      ],
+      "answer": "Hierro",
+      "hint": "Muchos metales ferromagnéticos contienen hierro."
+    }
+  },
+  {
+    "id": "metales_conductor",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 1
+    },
+    "data": {
+      "question": "¿Qué conduce bien la electricidad?",
+      "choices": [
+        "El cobre",
+        "La madera",
+        "El caucho"
+      ],
+      "answer": "El cobre",
+      "hint": "Los metales tienen cargas que se mueven con facilidad."
+    }
+  },
+  {
+    "id": "dia_noche",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué movimiento produce el día y la noche?",
+      "choices": [
+        "Rotación de la Tierra",
+        "Traslación de la Luna",
+        "Órbitas de Marte"
+      ],
+      "answer": "Rotación de la Tierra",
+      "hint": "Nuestro planeta gira sobre su eje."
+    }
+  },
+  {
+    "id": "estaciones",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué movimiento ayuda a producir las estaciones?",
+      "choices": [
+        "Traslación de la Tierra",
+        "Rotación de la Luna",
+        "Caída de meteoritos"
+      ],
+      "answer": "Traslación de la Tierra",
+      "hint": "Junto a la inclinación del eje, produce las estaciones."
+    }
+  },
+  {
+    "id": "hielo_agua",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿En qué se convierte el hielo al calentarse?",
+      "choices": [
+        "Agua líquida",
+        "Oxígeno",
+        "Arena"
+      ],
+      "answer": "Agua líquida",
+      "hint": "El hielo funde al alcanzar su punto de fusión."
+    }
+  },
+  {
+    "id": "agua_hervir",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué aparece al hervir agua?",
+      "choices": [
+        "Burbujas de vapor",
+        "Cuerdas de luz",
+        "Hielo"
+      ],
+      "answer": "Burbujas de vapor",
+      "hint": "El agua líquida pasa a vapor."
+    }
+  },
+  {
+    "id": "semillas",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué parte permite que nazca una nueva planta?",
+      "choices": [
+        "La semilla",
+        "La sombra",
+        "La piedra"
+      ],
+      "answer": "La semilla",
+      "hint": "Contiene el embrión de una planta."
+    }
+  },
+  {
+    "id": "hoja",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Dónde ocurre gran parte de la fotosíntesis?",
+      "choices": [
+        "En las hojas",
+        "En las raíces",
+        "En las flores"
+      ],
+      "answer": "En las hojas",
+      "hint": "Las hojas contienen clorofila."
+    }
+  },
+  {
+    "id": "luna_orbita",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué hace la Luna alrededor de la Tierra?",
+      "choices": [
+        "Orbita",
+        "Crece hasta tocarla",
+        "Está quieta"
+      ],
+      "answer": "Orbita",
+      "hint": "Describe una trayectoria alrededor de nuestro planeta."
+    }
+  },
+  {
+    "id": "mar_ola",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué puede producir una ola grande en el mar?",
+      "choices": [
+        "El viento",
+        "Una nube",
+        "Un arcoíris"
+      ],
+      "answer": "El viento",
+      "hint": "El viento puede transferir energía al agua."
+    }
+  },
+  {
+    "id": "sonido",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Cómo viaja el sonido?",
+      "choices": [
+        "Como ondas",
+        "Como luz sin rayos",
+        "Como polvo"
+      ],
+      "answer": "Como ondas",
+      "hint": "Las vibraciones se propagan por un medio."
+    }
+  },
+  {
+    "id": "luz_sombra",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué produce un objeto opaco cuando bloquea la luz?",
+      "choices": [
+        "Una sombra",
+        "Un arcoíris",
+        "Una burbuja"
+      ],
+      "answer": "Una sombra",
+      "hint": "Impide que la luz pase por detrás."
+    }
+  },
+  {
+    "id": "cielo_azul",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Por qué vemos normalmente el cielo azul?",
+      "choices": [
+        "La atmósfera dispersa la luz azul",
+        "La Luna lo pinta",
+        "El Sol es azul"
+      ],
+      "answer": "La atmósfera dispersa la luz azul",
+      "hint": "La dispersión afecta más a las longitudes cortas."
+    }
+  },
+  {
+    "id": "arcoiris",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué separa la luz blanca en colores?",
+      "choices": [
+        "Un prisma o gotas de agua",
+        "Una roca negra",
+        "Una nube sin luz"
+      ],
+      "answer": "Un prisma o gotas de agua",
+      "hint": "La refracción separa las longitudes de onda."
+    }
+  },
+  {
+    "id": "fuego_oxigeno",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué gas ayuda a que arda el fuego?",
+      "choices": [
+        "Oxígeno",
+        "Helio",
+        "Argón"
+      ],
+      "answer": "Oxígeno",
+      "hint": "La combustión necesita oxígeno."
+    }
+  },
+  {
+    "id": "sustancia_hielo",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué sustancia forma la mayoría de los icebergs?",
+      "choices": [
+        "Agua",
+        "Arena",
+        "Hierro"
+      ],
+      "answer": "Agua",
+      "hint": "Los icebergs son grandes masas de agua helada."
+    }
+  },
+  {
+    "id": "partes_planta",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué parte absorbe agua del suelo?",
+      "choices": [
+        "Raíces",
+        "Flores",
+        "Semillas"
+      ],
+      "answer": "Raíces",
+      "hint": "Las raíces toman agua y minerales."
+    }
+  },
+  {
+    "id": "ecosistema",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Cómo se llama el conjunto de seres vivos y su entorno?",
+      "choices": [
+        "Ecosistema",
+        "Constelación",
+        "Circuito"
+      ],
+      "answer": "Ecosistema",
+      "hint": "Incluye organismos y factores ambientales."
+    }
+  },
+  {
+    "id": "polinizacion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué transporta el polen entre flores?",
+      "choices": [
+        "Insectos o el viento",
+        "La lava",
+        "Los meteoritos"
+      ],
+      "answer": "Insectos o el viento",
+      "hint": "Ayudan a que muchas plantas se reproduzcan."
+    }
+  },
+  {
+    "id": "reciclaje",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Por qué reciclamos materiales?",
+      "choices": [
+        "Para reutilizar recursos",
+        "Para hacer más basura",
+        "Para aumentar la contaminación"
+      ],
+      "answer": "Para reutilizar recursos",
+      "hint": "Reduce el uso de nuevas materias primas."
+    }
+  },
+  {
+    "id": "basura_orgánica",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué puede convertirse en compost?",
+      "choices": [
+        "Restos vegetales",
+        "Vidrio",
+        "Metales"
+      ],
+      "answer": "Restos vegetales",
+      "hint": "Se descomponen y forman materia rica en nutrientes."
+    }
+  },
+  {
+    "id": "erosión",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 2
+    },
+    "data": {
+      "question": "¿Qué puede desgastar una montaña lentamente?",
+      "choices": [
+        "Agua y viento",
+        "Microondas",
+        "Gravedad lunar sola"
+      ],
+      "answer": "Agua y viento",
+      "hint": "La erosión transforma el relieve."
+    }
+  },
+  {
+    "id": "terremoto",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué movimiento causa un terremoto?",
+      "choices": [
+        "Movimiento brusco de placas",
+        "Cambio de estaciones",
+        "Salida de un cometa"
+      ],
+      "answer": "Movimiento brusco de placas",
+      "hint": "La energía acumulada se libera en fallas."
+    }
+  },
+  {
+    "id": "estrella_fugaz",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué es una estrella fugaz?",
+      "choices": [
+        "Un meteoro entrando en la atmósfera",
+        "Una estrella que cae",
+        "Un planeta en llamas"
+      ],
+      "answer": "Un meteoro entrando en la atmósfera",
+      "hint": "Se hace visible por su calor y luz."
+    }
+  },
+  {
+    "id": "marte_mes",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Cuánto tarda Marte aproximadamente en dar una vuelta alrededor del Sol?",
+      "choices": [
+        "Un año marciano",
+        "Una semana",
+        "Un día"
+      ],
+      "answer": "Un año marciano",
+      "hint": "Es más largo que el año terrestre."
+    }
+  },
+  {
+    "id": "astronauta",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Cómo se llama la persona que viaja al espacio?",
+      "choices": [
+        "Astronauta",
+        "Oceanógrafo",
+        "Arqueólogo"
+      ],
+      "answer": "Astronauta",
+      "hint": "Entrena para trabajar en una nave o estación."
+    }
+  },
+  {
+    "id": "telescopio",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué instrumento permite observar objetos lejanos?",
+      "choices": [
+        "Telescopio",
+        "Microscopio",
+        "Termómetro"
+      ],
+      "answer": "Telescopio",
+      "hint": "Reúne y amplifica la luz de objetos distantes."
+    }
+  },
+  {
+    "id": "satélite_natural",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué es la Luna respecto a la Tierra?",
+      "choices": [
+        "Un satélite natural",
+        "Una estrella",
+        "Un cometa"
+      ],
+      "answer": "Un satélite natural",
+      "hint": "Orbita alrededor de la Tierra."
+    }
+  },
+  {
+    "id": "estado_agua",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué estado del agua tiene forma fija?",
+      "choices": [
+        "Sólido",
+        "Líquido",
+        "Gas"
+      ],
+      "answer": "Sólido",
+      "hint": "El hielo mantiene una estructura organizada."
+    }
+  },
+  {
+    "id": "escala_temperatura",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué mide un termómetro?",
+      "choices": [
+        "Temperatura",
+        "Luz",
+        "Peso"
+      ],
+      "answer": "Temperatura",
+      "hint": "Indica cuánto calor posee un objeto."
+    }
+  },
+  {
+    "id": "hombre_rocas",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué contiene un fósil?",
+      "choices": [
+        "Restos o huellas de seres antiguos",
+        "Una nube",
+        "Un cristal vivo"
+      ],
+      "answer": "Restos o huellas de seres antiguos",
+      "hint": "Se conserva en rocas con el paso del tiempo."
+    }
+  },
+  {
+    "id": "cadena_alimentaria",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué es una cadena alimentaria?",
+      "choices": [
+        "Relación de quién come a quién",
+        "Una cuerda con animales",
+        "Una lista de especies"
+      ],
+      "answer": "Relación de quién come a quién",
+      "hint": "Representa transferencias de energía."
+    }
+  },
+  {
+    "id": "productor",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Quién produce alimento mediante fotosíntesis?",
+      "choices": [
+        "Una planta",
+        "Un lobo",
+        "Un hongo"
+      ],
+      "answer": "Una planta",
+      "hint": "Usa luz, agua y dióxido de carbono."
+    }
+  },
+  {
+    "id": "depredador",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Cómo se llama un animal que caza a otro?",
+      "choices": [
+        "Depredador",
+        "Herbívoro",
+        "Productor"
+      ],
+      "answer": "Depredador",
+      "hint": "Obtiene alimento cazando presas."
+    }
+  },
+  {
+    "id": "cambio_quimico",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué cambia la composición de una sustancia?",
+      "choices": [
+        "Una reacción química",
+        "Romper un papel",
+        "Doblar metal"
+      ],
+      "answer": "Una reacción química",
+      "hint": "Reorganiza átomos y forma nuevas sustancias."
+    }
+  },
+  {
+    "id": "densidad",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué objeto puede flotar si su densidad es menor que la del agua?",
+      "choices": [
+        "Corcho",
+        "Piedra",
+        "Lápiz de plomo"
+      ],
+      "answer": "Corcho",
+      "hint": "La densidad influye en la flotación."
+    }
+  },
+  {
+    "id": "origen_lluvia",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿De dónde viene la lluvia?",
+      "choices": [
+        "De nubes que forman gotas grandes",
+        "Del núcleo del planeta",
+        "Del Sol directo"
+      ],
+      "answer": "De nubes que forman gotas grandes",
+      "hint": "Las gotas crecen y caen por gravedad."
+    }
+  },
+  {
+    "id": "luna_mareas",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué influye mucho en las mareas de la Tierra?",
+      "choices": [
+        "La Luna",
+        "Marte",
+        "Las nubes"
+      ],
+      "answer": "La Luna",
+      "hint": "Su atracción crea protuberancias gravitatorias."
+    }
+  },
+  {
+    "id": "sol_vida",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Por qué necesitamos la luz del Sol?",
+      "choices": [
+        "Ayuda a plantas y calentamiento",
+        "Hace que todo sea oscuro",
+        "Impide que crezca agua"
+      ],
+      "answer": "Ayuda a plantas y calentamiento",
+      "hint": "Sostiene gran parte de la vida y el clima."
+    }
+  },
+  {
+    "id": "nube_rojo",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué nube puede anunciar tormenta?",
+      "choices": [
+        "Nube oscura y cargada",
+        "Cirro blanco fino",
+        "Nube roja solo por pintura"
+      ],
+      "answer": "Nube oscura y cargada",
+      "hint": "Las tormentas contienen mucha agua y carga eléctrica."
+    }
+  },
+  {
+    "id": "brújula",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Qué señala normalmente una brújula?",
+      "choices": [
+        "El norte magnético",
+        "El centro de la Luna",
+        "El oeste oceánico"
+      ],
+      "answer": "El norte magnético",
+      "hint": "Su aguja gira con el campo magnético terrestre."
+    }
+  },
+  {
+    "id": "adaptacion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "kid": 3
+    },
+    "data": {
+      "question": "¿Cómo se llama una característica que ayuda a sobrevivir?",
+      "choices": [
+        "Adaptación",
+        "Contaminación",
+        "Erosión"
+      ],
+      "answer": "Adaptación",
+      "hint": "Puede mejorar la supervivencia en un entorno."
+    }
+  },
+  {
+    "id": "orbita_tierra",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Por qué la Tierra permanece en órbita alrededor del Sol?",
+      "choices": [
+        "Por equilibrio entre inercia y gravedad",
+        "Porque el Sol empuja su superficie",
+        "Porque no gira"
+      ],
+      "answer": "Por equilibrio entre inercia y gravedad",
+      "hint": "La gravedad curva su trayectoria mientras sigue moviéndose."
+    }
+  },
+  {
+    "id": "temperatura_efecto_invernadero",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué gas retiene más eficazmente calor terrestre por molécula?",
+      "choices": [
+        "CO2",
+        "Metano",
+        "Vapor de agua"
+      ],
+      "answer": "Metano",
+      "hint": "Aunque menos abundante, el metano tiene un potencial de calentamiento elevado."
+    }
+  },
+  {
+    "id": "presión_atmosférica",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Por qué disminuye la presión atmosférica con la altura?",
+      "choices": [
+        "Hay menos masa de aire encima",
+        "Aumenta la gravedad",
+        "Se vuelve más caliente"
+      ],
+      "answer": "Hay menos masa de aire encima",
+      "hint": "La densidad del aire disminuye al ascender."
+    }
+  },
+  {
+    "id": "velocidad_luz",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué fenómeno pone límite a la velocidad de las señales según relatividad?",
+      "choices": [
+        "Invarianza de la velocidad de la luz",
+        "La carga eléctrica",
+        "La gravedad lunar"
+      ],
+      "answer": "Invarianza de la velocidad de la luz",
+      "hint": "Ningún objeto masivo alcanza c en el espacio-tiempo."
+    }
+  },
+  {
+    "id": "fusión_solar",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué fusión predomina en el núcleo del Sol?",
+      "choices": [
+        "Hidrógeno en helio",
+        "Helio en carbono",
+        "Oxígeno en hierro"
+      ],
+      "answer": "Hidrógeno en helio",
+      "hint": "La cadena protón-protón convierte hidrógeno en helio."
+    }
+  },
+  {
+    "id": "hubble",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué indica que galaxias lejanas se alejan según Hubble?",
+      "choices": [
+        "Redshift cosmológico",
+        "Efecto Doppler gravitatorio",
+        "Absorción terrestre"
+      ],
+      "answer": "Redshift cosmológico",
+      "hint": "La expansión del universo estira la longitud de onda."
+    }
+  },
+  {
+    "id": "agujero_negro_horizonte",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué separa el interior de un agujero negro?",
+      "choices": [
+        "Horizonte de sucesos",
+        "Fotósfera",
+        "Cinturón de Van Allen"
+      ],
+      "answer": "Horizonte de sucesos",
+      "hint": "Dentro de él, la trayectoria a la salida no es causalmente posible."
+    }
+  },
+  {
+    "id": "materia_oscura",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué evidencia indirecta existe de materia oscura?",
+      "choices": [
+        "Curvas de rotación galáctica",
+        "Cambio de fases lunar",
+        "Variación solar diaria"
+      ],
+      "answer": "Curvas de rotación galáctica",
+      "hint": "Las velocidades exteriores exceden las predichas por materia visible."
+    }
+  },
+  {
+    "id": "onda_gravitacional",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué produce ondas gravitacionales detectables?",
+      "choices": [
+        "Fusión de objetos masivos",
+        "Cambios de temperatura",
+        "Brillo de estrellas normales"
+      ],
+      "answer": "Fusión de objetos masivos",
+      "hint": "Sistemas binarios compactos pueden emitir ondas fuertes."
+    }
+  },
+  {
+    "id": "exoplaneta_transito",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué indica una disminución periódica de brillo en una estrella?",
+      "choices": [
+        "Posible tránsito de un exoplaneta",
+        "Cambio químico inmediato",
+        "Rotación lunar"
+      ],
+      "answer": "Posible tránsito de un exoplaneta",
+      "hint": "El planeta pasa frente a la estrella y reduce su flujo."
+    }
+  },
+  {
+    "id": "zona_habitable",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué define principalmente la zona habitable?",
+      "choices": [
+        "Rango orbital con agua líquida posible",
+        "Presencia de oxígeno seguro",
+        "Ausencia total de radiación"
+      ],
+      "answer": "Rango orbital con agua líquida posible",
+      "hint": "Depende de luminosidad y propiedades atmosféricas."
+    }
+  },
+  {
+    "id": "supernova",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué forma puede dejar una supernova de gran masa?",
+      "choices": [
+        "Estrella de neutrones o agujero negro",
+        "Solo un planeta",
+        "Solo polvo sin remanente"
+      ],
+      "answer": "Estrella de neutrones o agujero negro",
+      "hint": "El remanente depende de la masa y dinámica del colapso."
+    }
+  },
+  {
+    "id": "pulsar",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Por qué un pulsar parece emitir pulsos?",
+      "choices": [
+        "Su haz gira con la estrella",
+        "Tiembla el telescopio",
+        "Se mueve entre nubes"
+      ],
+      "answer": "Su haz gira con la estrella",
+      "hint": "Observamos el haz al cruzar nuestra línea de visión."
+    }
+  },
+  {
+    "id": "espectro_helio",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 1
+    },
+    "data": {
+      "question": "¿Qué permite la espectroscopia conocer?",
+      "choices": [
+        "Composición química",
+        "Solo la distancia",
+        "La masa exacta"
+      ],
+      "answer": "Composición química",
+      "hint": "Las líneas espectrales son firmas de elementos."
+    }
+  },
+  {
+    "id": "efecto_doppler",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué mide el corrimiento Doppler de una estrella?",
+      "choices": [
+        "Velocidad radial",
+        "Temperatura absoluta",
+        "Edad geológica"
+      ],
+      "answer": "Velocidad radial",
+      "hint": "La luz se desplaza al aproximarse o alejarse."
+    }
+  },
+  {
+    "id": "luminosidad",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué relación aumenta luminosidad de una estrella si sube su temperatura?",
+      "choices": [
+        "Área radiativa y T^4",
+        "Solo su masa",
+        "Solo su distancia"
+      ],
+      "answer": "Área radiativa y T^4",
+      "hint": "La ley de Stefan-Boltzmann relaciona flujo y temperatura."
+    }
+  },
+  {
+    "id": "eclipses",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Por qué no hay eclipse solar cada mes?",
+      "choices": [
+        "La órbita lunar está inclinada",
+        "La Luna no tiene sombra",
+        "El Sol gira alrededor de la Tierra"
+      ],
+      "answer": "La órbita lunar está inclinada",
+      "hint": "Los planos orbitales se cruzan en nodos."
+    }
+  },
+  {
+    "id": "precesion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué describe la precesión axial terrestre?",
+      "choices": [
+        "Cambio lento de orientación del eje",
+        "Cambio anual de órbita",
+        "Movimiento de placas"
+      ],
+      "answer": "Cambio lento de orientación del eje",
+      "hint": "Dura aproximadamente 26 000 años."
+    }
+  },
+  {
+    "id": "fuerza_corporal",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué fuerza aparente desvía el viento sobre la Tierra giratoria?",
+      "choices": [
+        "Coriolis",
+        "Elástica",
+        "Nuclear fuerte"
+      ],
+      "answer": "Coriolis",
+      "hint": "Actúa sobre movimientos en un marco de referencia rotante."
+    }
+  },
+  {
+    "id": "entropía",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué magnitud mide el desorden microscópico de un sistema?",
+      "choices": [
+        "Entropía",
+        "Impedancia",
+        "Luminosidad"
+      ],
+      "answer": "Entropía",
+      "hint": "Está relacionada con el número de microestados."
+    }
+  },
+  {
+    "id": "segunda_termodinamica",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué afirma la segunda ley de la termodinámica?",
+      "choices": [
+        "La entropía total no disminuye espontáneamente",
+        "La energía no puede transformarse",
+        "El calor siempre fluye frío a calor"
+      ],
+      "answer": "La entropía total no disminuye espontáneamente",
+      "hint": "Los procesos reales tienen producción de entropía."
+    }
+  },
+  {
+    "id": "conservacion_energia",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué expresa el principio de conservación de la energía?",
+      "choices": [
+        "La energía total se transforma sin desaparecer",
+        "La energía siempre aumenta",
+        "La masa desaparece al girar"
+      ],
+      "answer": "La energía total se transforma sin desaparecer",
+      "hint": "Puede cambiar de forma o transferirse."
+    }
+  },
+  {
+    "id": "momento_angular",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué se conserva en ausencia de torque externo?",
+      "choices": [
+        "Momento angular",
+        "Carga eléctrica",
+        "Número de protones"
+      ],
+      "answer": "Momento angular",
+      "hint": "Es fundamental en órbitas y giros."
+    }
+  },
+  {
+    "id": "electromagnetismo",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué relación descubrió Maxwell?",
+      "choices": [
+        "Electricidad y magnetismo forman campos ligados",
+        "El calor crea materia",
+        "La luz es una onda sonora"
+      ],
+      "answer": "Electricidad y magnetismo forman campos ligados",
+      "hint": "Las ecuaciones predicen ondas electromagnéticas."
+    }
+  },
+  {
+    "id": "doble_rendija",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué revela el experimento de doble rendija?",
+      "choices": [
+        "Naturaleza ondulatoria y medida cuántica",
+        "Orbits planetarias",
+        "Fotosíntesis"
+      ],
+      "answer": "Naturaleza ondulatoria y medida cuántica",
+      "hint": "La interferencia aparece con probabilidades cuánticas."
+    }
+  },
+  {
+    "id": "incertidumbre",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué limita el principio de incertidumbre?",
+      "choices": [
+        "Conocimiento simultáneo de magnitudes conjugadas",
+        "La velocidad de una nave",
+        "La precisión del reloj solar"
+      ],
+      "answer": "Conocimiento simultáneo de magnitudes conjugadas",
+      "hint": "Posición y momento no pueden tener precisión arbitraria simultánea."
+    }
+  },
+  {
+    "id": "superconductividad",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué caracteriza a un superconductor?",
+      "choices": [
+        "Resistencia eléctrica prácticamente nula",
+        "Solo absorbe luz",
+        "Siempre repele gravedad"
+      ],
+      "answer": "Resistencia eléctrica prácticamente nula",
+      "hint": "Debajo de cierta temperatura, permite corriente persistente."
+    }
+  },
+  {
+    "id": "efecto_fotoelectrico",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué demuestra el efecto fotoeléctrico?",
+      "choices": [
+        "La luz intercambia energía en cuantos",
+        "La luz carece de energía",
+        "Los electrones son ondas de agua"
+      ],
+      "answer": "La luz intercambia energía en cuantos",
+      "hint": "La energía depende de la frecuencia, no solo de la intensidad."
+    }
+  },
+  {
+    "id": "mecanica_cuantica",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué describe una función de onda?",
+      "choices": [
+        "Probabilidades cuánticas",
+        "La trayectoria clásica exacta",
+        "La masa visible"
+      ],
+      "answer": "Probabilidades cuánticas",
+      "hint": "Su módulo al cuadrado da densidades de probabilidad."
+    }
+  },
+  {
+    "id": "particula_elemental",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué partícula lleva la interacción fuerte entre quarks?",
+      "choices": [
+        "Gluón",
+        "Fotón",
+        "Neutrino"
+      ],
+      "answer": "Gluón",
+      "hint": "Los gluones median la fuerza fuerte."
+    }
+  },
+  {
+    "id": "boson_higgs",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué papel se atribuye al bosón de Higgs?",
+      "choices": [
+        "Da masa a partículas fundamentales",
+        "Produce la gravedad",
+        "Compensa carga eléctrica"
+      ],
+      "answer": "Da masa a partículas fundamentales",
+      "hint": "Acoplándose al campo de Higgs adquieren masa efectiva."
+    }
+  },
+  {
+    "id": "tabla_periodica",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué determina el período de un elemento?",
+      "choices": [
+        "Su configuración electrónica",
+        "Su número de isótopos",
+        "Su estado geológico"
+      ],
+      "answer": "Su configuración electrónica",
+      "hint": "La tabla refleja patrones de capas y electrones."
+    }
+  },
+  {
+    "id": "enlace_cov",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué caracteriza un enlace covalente?",
+      "choices": [
+        "Compartir pares de electrones",
+        "Transferir totalmente protones",
+        "Fusionar núcleos"
+      ],
+      "answer": "Compartir pares de electrones",
+      "hint": "Dos átomos pueden compartir electrones para estabilizarse."
+    }
+  },
+  {
+    "id": "ph",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 2
+    },
+    "data": {
+      "question": "¿Qué indica un pH menor que 7?",
+      "choices": [
+        "Solución ácida",
+        "Solución básica",
+        "Solución neutra"
+      ],
+      "answer": "Solución ácida",
+      "hint": "En agua contiene mayor concentración relativa de H3O+."
+    }
+  },
+  {
+    "id": "balance_quimico",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué debe conservar una reacción química balanceada?",
+      "choices": [
+        "Átomos de cada elemento",
+        "El volumen siempre",
+        "La temperatura"
+      ],
+      "answer": "Átomos de cada elemento",
+      "hint": "La masa y carga deben mantenerse."
+    }
+  },
+  {
+    "id": "oxidacion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué ocurre en una oxidación electroquímica?",
+      "choices": [
+        "Pérdida de electrones",
+        "Ganancia de neutrones",
+        "Formación de agua siempre"
+      ],
+      "answer": "Pérdida de electrones",
+      "hint": "La reducción simultánea gana esos electrones."
+    }
+  },
+  {
+    "id": "catálisis",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Cómo afecta un catalizador a una reacción?",
+      "choices": [
+        "Baja la energía de activación",
+        "Cambia el balance final",
+        "Se consume siempre"
+      ],
+      "answer": "Baja la energía de activación",
+      "hint": "Aumenta la velocidad sin alterar mucho su balance energético."
+    }
+  },
+  {
+    "id": "equilibrio_lechatelier",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué predice el principio de Le Châtelier?",
+      "choices": [
+        "El sistema responde a una perturbación",
+        "Toda reacción termina",
+        "La presión no importa"
+      ],
+      "answer": "El sistema responde a una perturbación",
+      "hint": "Se desplaza para contrarrestar parcialmente el cambio."
+    }
+  },
+  {
+    "id": "polimero",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué constituye un polímero?",
+      "choices": [
+        "Cadena de unidades repetidas",
+        "Un gas noble",
+        "Un cristal ionico"
+      ],
+      "answer": "Cadena de unidades repetidas",
+      "hint": "Los monómeros se enlazan en cadenas largas."
+    }
+  },
+  {
+    "id": "carbono",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Por qué el carbono forma moléculas diversas?",
+      "choices": [
+        "Forma cuatro enlaces covalentes",
+        "Solo forma gases",
+        "Carece de valencia"
+      ],
+      "answer": "Forma cuatro enlaces covalentes",
+      "hint": "Permite cadenas, ramificaciones y anillos."
+    }
+  },
+  {
+    "id": "adn",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué almacena la información genética?",
+      "choices": [
+        "ADN",
+        "Glucosa",
+        "Agua"
+      ],
+      "answer": "ADN",
+      "hint": "La secuencia de bases codifica instrucciones."
+    }
+  },
+  {
+    "id": "arn",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué función tiene el ARN mensajero?",
+      "choices": [
+        "Lleva instrucciones a los ribosomas",
+        "Forma directamente cada membrana",
+        "Transporta oxígeno siempre"
+      ],
+      "answer": "Lleva instrucciones a los ribosomas",
+      "hint": "Sirve de molde temporal para sintetizar proteínas."
+    }
+  },
+  {
+    "id": "fosforilacion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué molécula obtiene la célula al fosforilar ADP?",
+      "choices": [
+        "ATP",
+        "Glucosa pura",
+        "ADN"
+      ],
+      "answer": "ATP",
+      "hint": "El ATP almacena energía transferible en enlaces fosfato."
+    }
+  },
+  {
+    "id": "mitocondria",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué proceso ocurre principalmente en mitocondrias?",
+      "choices": [
+        "Respiración celular aeróbica",
+        "Fotosíntesis",
+        "Mitosis nuclear"
+      ],
+      "answer": "Respiración celular aeróbica",
+      "hint": "Oxida nutrientes y genera ATP."
+    }
+  },
+  {
+    "id": "cloroplasto",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué pigmento captura luz en cloroplastos?",
+      "choices": [
+        "Clorofila",
+        "Melanina",
+        "Hemoglobina"
+      ],
+      "answer": "Clorofila",
+      "hint": "Absorbe principalmente luz roja y azul."
+    }
+  },
+  {
+    "id": "selección_natural",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué aumenta por selección natural?",
+      "choices": [
+        "Rasgos favorables a reproducción",
+        "Mutaciones dirigidas",
+        "Tamaño sin excepción"
+      ],
+      "answer": "Rasgos favorables a reproducción",
+      "hint": "Las variantes heredables afectan supervivencia y reproducción."
+    }
+  },
+  {
+    "id": "mutacion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué es una mutación genética?",
+      "choices": [
+        "Cambio en la secuencia del ADN",
+        "Adaptación instantánea del individuo",
+        "Reproducción celular"
+      ],
+      "answer": "Cambio en la secuencia del ADN",
+      "hint": "Puede ser neutral, dañina o beneficiosa."
+    }
+  },
+  {
+    "id": "biodiversidad",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué mide la biodiversidad?",
+      "choices": [
+        "Variedad de genes, especies y ecosistemas",
+        "Solo número de plantas",
+        "Solo temperatura"
+      ],
+      "answer": "Variedad de genes, especies y ecosistemas",
+      "hint": "Incluye diversidad genética y ecológica."
+    }
+  },
+  {
+    "id": "placas_tectonicas",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué mecanismo mueve las placas tectónicas?",
+      "choices": [
+        "Convección y fuerzas tectónicas",
+        "Los océanos girando",
+        "La Luna empujando continentes"
+      ],
+      "answer": "Convección y fuerzas tectónicas",
+      "hint": "La capa superior responde a dinámicas del manto."
+    }
+  },
+  {
+    "id": "tectonica_subduccion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué ocurre en una zona de subducción?",
+      "choices": [
+        "Una placa oceánica desciende",
+        "Dos galaxias chocan",
+        "La lava queda inmóvil"
+      ],
+      "answer": "Una placa oceánica desciende",
+      "hint": "Puede generar volcanes y terremotos profundos."
+    }
+  },
+  {
+    "id": "carbono_ciclo",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Cómo entra carbono a la biosfera terrestre?",
+      "choices": [
+        "Fotosíntesis fija CO2",
+        "Respiración crea carbono nuevo",
+        "Erosión destruye átomos"
+      ],
+      "answer": "Fotosíntesis fija CO2",
+      "hint": "Los productores incorporan carbono a moléculas orgánicas."
+    }
+  },
+  {
+    "id": "cambio_climatico",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué aporta el efecto invernadero acelerado?",
+      "choices": [
+        "Calentamiento global adicional",
+        "Onda gravitacional",
+        "Desaparición de oxígeno"
+      ],
+      "answer": "Calentamiento global adicional",
+      "hint": "Aumenta el forzamiento radiativo de la atmósfera."
+    }
+  },
+  {
+    "id": "oceano_acidificacion",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Qué causa mayor acidificación oceánica?",
+      "choices": [
+        "Absorción antropogénica de CO2",
+        "Incremento de nieve",
+        "Aumento de oxígeno disuelto"
+      ],
+      "answer": "Absorción antropogénica de CO2",
+      "hint": "Forma ácido carbónico al disolverse en el agua."
+    }
+  },
+  {
+    "id": "redes_troficas",
+    "type": "riddle",
+    "image": "/img/item/time_cube.png",
+    "difficulty": {
+      "adult": 3
+    },
+    "data": {
+      "question": "¿Por qué disminuye energía entre niveles tróficos?",
+      "choices": [
+        "Metabolismo y calor disipan parte",
+        "La materia desaparece",
+        "No existen productores"
+      ],
+      "answer": "Metabolismo y calor disipan parte",
+      "hint": "Solo una fracción pasa al siguiente nivel."
+    }
+  }
 ]

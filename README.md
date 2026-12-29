@@ -39,7 +39,9 @@ Permite el puerto `3000` en el firewall privado de Windows para conexiones TCP. 
 
 Los ficheros de `data/` son el catálogo editable. `server/game/content.js` los carga y valida al inicio; no se usa una base de datos. `artifacts.json` define las cinco piezas compartidas y sus puntos; `clues.json` define pistas fijas, el NPC que las da y, opcionalmente, el acertijo asociado. `npcs.json` contiene diálogos de amigos y enemigos; `events.json` pondera eventos de recursos y apariciones de NPC; `puzzles.json` contiene acertijos con respuestas múltiples. `config.json` controla las ubicaciones explorables por planeta, la salud, los dados, la dificultad de defensa y los efectos. Los textos que ve el jugador deben escribirse en español de España, con tuteo y vosotros.
 
-Cada acertijo tiene `id`, `type`, `difficulty` y `data`; los acertijos de tipo `riddle` incluyen `question`, `choices`, `answer` y `hint`. Mantén las preguntas y opciones sencillas para la edad objetivo.
+Cada acertijo tiene `id`, `type`, `difficulty` y `data`; los acertijos de tipo `riddle` incluyen `question`, `choices`, `answer` y `hint`. El nivel se indica con una clave de `difficulty`: `kid` para niños y `adult` para adultos. El valor numérico 1, 2 o 3 es el multiplicador de puntos; hay una distribución equilibrada de los tres valores en ambos niveles. Mantén las preguntas y opciones sencillas para la edad objetivo.
+
+Al elegir cada personaje en el mando, aparece una opción inmediata para asignarle `Niño` o `Adulto`. Los encuentros aleatorios y las pistas con acertijo usan únicamente los acertijos compatibles con la categoría del jugador activo.
 
 La validación comprueba los campos esenciales, IDs únicos y referencias entre catálogos, incluidas las relaciones entre sistemas, cuerpos y ubicaciones.
 

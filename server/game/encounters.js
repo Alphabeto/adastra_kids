@@ -2,6 +2,25 @@ import { randomInt } from 'node:crypto';
 import { createRng, int, shuffle } from '../../shared/rng.js';
 import { getOwnedUpgrade } from './upgrades.js';
 
+export function getActivePuzzleLevel(state) {
+  const player = state.characters.find(entry => entry.id === state.activePlayerId);
+  return player?.puzzleLevel === 'kid' ? 'kid' : 'adult';
+}
+
+export function getPuzzleForLevel(content, state, preferredId = null) {
+  const level = getActivePuzzleLevel(state);
+  const preferred = content.puzzles.find(puzzle =>
+    puzzle.id === preferredId
+    && puzzle.type === 'riddle'
+    && puzzle.difficulty?.[level]);
+  if (preferred) return preferred;
+  const compatible = content.puzzles.filter(puzzle =>
+    puzzle.type === 'riddle' && puzzle.difficulty?.[level]);
+  if (!compatible.length) return null;
+  const seed = preferredId ? [...preferredId].reduce((sum, character) => sum + character.charCodeAt(0), 0) : 0;
+  return compatible[seed % compatible.length];
+}
+
 export function travelEventChance(distance, config) {
   if (distance < config.minDistance) return 0;
   return Math.min(1, config.eventChance * distance / config.minDistance);
@@ -190,7 +209,9 @@ export function createVisitOccupants(state, content, locationId, places) {
   const puzzlePlaces = shuffle(createRng(`${state.seed}:${state.activePlayerId}:${locationId}:puzzle-places:${state.encounterCounter || 0}`),
     places.filter(place => !place.hidden && place.types.includes('puzzle')));
   const puzzleRandom = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:puzzles:${state.encounterCounter || 0}`);
-  const riddles = content.puzzles.filter(puzzle => puzzle.type === 'riddle');
+  const level = getActivePuzzleLevel(state);
+  const riddles = content.puzzles.filter(puzzle =>
+    puzzle.type === 'riddle' && puzzle.difficulty?.[level]);
   let availableRiddles = [];
   for (let index = 0; index < content.config.puzzles.perLocationVisit && puzzlePlaces.length; index += 1) {
     if (!availableRiddles.length) {
