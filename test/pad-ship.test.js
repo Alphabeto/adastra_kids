@@ -48,7 +48,8 @@ test('pad ship page follows server resources and returns to the controls', () =>
     document, window: { io() {} }, navigator: {},
     connectSocket: () => socket, renderControls() {},
     localStorage: { getItem: () => 'token', setItem() {} },
-    requestAnimationFrame: callback => callback(), setTimeout, clearTimeout, console
+    requestAnimationFrame: callback => callback(), setTimeout, clearTimeout, console,
+    setInterval() {}
   });
   const resources = {
     timeUnits: 500, maxTimeUnits: 1000, health: 100, maxHealth: 100,

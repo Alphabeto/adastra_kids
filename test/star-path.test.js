@@ -13,7 +13,10 @@ import { loadSave, writeSave } from '../server/game/save.js';
 import { getGalaxyOverview, getOverviewCameraPosition, getStarPathPoints } from '../public/screen/space/star-path.js';
 import { renderControls } from '../public/shared/controls.js';
 
-const content = loadContent();
+const content = structuredClone(loadContent());
+content.config.ship.fuel = 10;
+content.config.travel.fuelCosts = { starTravel: 1, planetTravel: 1, locationTravel: 1 };
+content.config.travel.eventChance = 0;
 
 function startMap() {
   let state = createInitialState(content, 'star-path-test');

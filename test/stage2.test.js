@@ -12,7 +12,8 @@ import { reduce } from '../server/game/reducer.js';
 import { buildPadView } from '../server/game/views.js';
 import { loadSave, writeSave, SAVE_SCHEMA_VERSION } from '../server/game/save.js';
 
-const content = loadContent();
+const content = structuredClone(loadContent());
+content.config.ship.hull = 100;
 
 test('effects are immutable and produce serializable state', () => {
   const state = createInitialState(content);

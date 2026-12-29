@@ -80,6 +80,40 @@ export function getInformantClue(state, content, preferredId) {
   return clue && (state.clueLevels?.[clue.artifactId] ?? -1) < 3 ? clue : null;
 }
 
+export function isBonusCluePending(state, clue) {
+  return Boolean(clue)
+    && !(state.collectedArtifacts || []).includes(clue.artifactId)
+    && !(state.revealedClues || []).includes(clue.id)
+    && (state.clueLevels?.[clue.artifactId] ?? -1) < 3;
+}
+
+function drawTreasure(random, clues) {
+  const clue = clues.length && random() < 1 / 3 ? clues[int(random, 0, clues.length - 1)] : null;
+  const [type, min, max] = [['score', 10, 25], ['fuel', 1, 2], ['credits', 20, 40]][int(random, 0, 2)];
+  return {
+    type: 'treasure',
+    clueId: clue?.id ?? null,
+    roll: int(random, 1, 100),
+    reward: { type, amount: int(random, min, max) }
+  };
+}
+
+function createEventDrawer(random, events, excludedIds = []) {
+  let candidates = events.filter(event => !excludedIds.includes(event.id));
+  return () => {
+    if (!candidates.length) candidates = [...events];
+    const weight = candidates.reduce((sum, event) => sum + event.weight, 0);
+    let choice = int(random, 1, weight);
+    const event = candidates.find(entry => {
+      choice -= entry.weight;
+      return choice <= 0;
+    });
+    if (!event) throw new RangeError('No se pudo elegir un encuentro aleatorio.');
+    candidates = candidates.filter(entry => entry.id !== event.id);
+    return { type: 'random', eventId: event.id };
+  };
+}
+
 export function assignKeyEvents(seed, galaxy, content) {
   const clues = [...content.clues].sort((first, second) => first.order - second.order);
   const random = createRng(`${seed}:key-events`);
@@ -139,26 +173,10 @@ export function selectVisitEvents(state, content, locationId, encounterCount = c
     .filter(entry => entry.locationId === locationId && !state.resolvedKeyEvents.includes(entry.id))
     .map(entry => ({ type: 'key', keyEventId: entry.id }));
   const random = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:visit:${state.encounterCounter || 0}`);
-  let candidates = [...content.events];
-  function drawEvent() {
-    if (!candidates.length) candidates = [...content.events];
-    const weight = candidates.reduce((sum, event) => sum + event.weight, 0);
-    let choice = int(random, 1, weight);
-    const event = candidates.find(entry => {
-      choice -= entry.weight;
-      return choice <= 0;
-    });
-    if (!event) throw new RangeError('No se pudo elegir un encuentro aleatorio.');
-    candidates = candidates.filter(entry => entry.id !== event.id);
-    return { type: 'random', eventId: event.id };
-  }
+  const drawEvent = createEventDrawer(random, content.events);
   const encounters = Array.from({ length: encounterCount }, drawEvent);
   const clueRandom = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:clue:${state.encounterCounter || 0}`);
-  const clues = content.clues.filter(clue => (
-    !(state.collectedArtifacts || []).includes(clue.artifactId)
-    && !(state.revealedClues || []).includes(clue.id)
-    && (state.clueLevels?.[clue.artifactId] ?? -1) < 3
-  ));
+  const clues = content.clues.filter(clue => isBonusCluePending(state, clue));
   const scanner = getOwnedUpgrade(state.ship, content, 'scanner');
   const bonusClue = clues.length && clueRandom() < 1 / 3 + (scanner?.effects.clueChanceBonus ?? 0)
     ? { type: 'bonusClue', clueId: clues[int(clueRandom, 0, clues.length - 1)].id,
@@ -201,7 +219,9 @@ export function createVisitOccupants(state, content, locationId, places) {
   }
   const encounterCounts = new Map();
   for (const entry of visit.encounters) {
-    const candidates = encounterPlaces.filter(place => (encounterCounts.get(place.id) || 0) < maxPerPlace);
+    const available = encounterPlaces.filter(place => (encounterCounts.get(place.id) || 0) < maxPerPlace);
+    const empty = available.filter(place => !occupants[place.id]);
+    const candidates = empty.length ? empty : available;
     const place = candidates[int(random, 0, candidates.length - 1)];
     add(place, { kind: 'encounter', content: entry });
     encounterCounts.set(place.id, (encounterCounts.get(place.id) || 0) + 1);
@@ -233,6 +253,22 @@ export function createVisitOccupants(state, content, locationId, places) {
   }
   for (const place of places.filter(entry => !entry.hidden && entry.types.includes('hospital'))) {
     add(place, { kind: 'hospital', content: null });
+  }
+  const drawExtra = createEventDrawer(
+    createRng(`${state.seed}:${state.activePlayerId}:${locationId}:extra:${state.encounterCounter || 0}`),
+    content.events,
+    visit.encounters.map(entry => entry.eventId)
+  );
+  const treasureRandom = createRng(`${state.seed}:${state.activePlayerId}:${locationId}:treasure:${state.encounterCounter || 0}`);
+  const pendingClues = content.clues.filter(clue => isBonusCluePending(state, clue));
+  for (const place of places) {
+    // Las revisitas pueden quedar vacías para que los premios no se recolecten sin fin.
+    if (state.visitedSitePlaces?.includes(place.id)) continue;
+    // Una pista extra puede caducar antes de la visita, así que no basta para llenar el lugar.
+    if (occupants[place.id]?.some(entry => entry.content?.type !== 'bonusClue')) continue;
+    add(place, place.hidden
+      ? { kind: 'treasure', content: drawTreasure(treasureRandom, pendingClues) }
+      : { kind: 'extra', content: drawExtra() });
   }
   return { occupants, encounterCounter: visit.encounterCounter };
 }

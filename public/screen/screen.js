@@ -43,7 +43,7 @@ document.querySelector('#openingText').textContent = openingNarration;
 const FEMALE_VOICE = /\b(monica|marisol|lucia|helena|laura|elvira|ximena|paulina|sabina|dalia|paloma|victoria|camila|sofia|elena|esperanza|carmen|francisca|aria|flo|sandy|shelley|grandma|abuela)(neural)?\b|\b(female|femenino|mujer)\b|google espanol de estados unidos/i;
 const MALE_VOICE = /\b(alvaro|jorge|pablo|raul|enrique|diego|juan|carlos|sergio|alonso|eddy|reed|rocko|grandpa|abuelo)(neural)?\b|\b(male|masculino|hombre)\b|^google espanol$/i;
 
-const plainName = voice => voice.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const plainName = voice => (voice.name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const voiceLang = voice => voice.lang.replace(/_/g, '-').toLowerCase();
 
 function loadVoices() {
@@ -130,7 +130,7 @@ function speakOpening() {
   const voice = narrationVoice();
   if (voice) {
     utterance.voice = voice;
-    utterance.lang = voice.lang;
+    utterance.lang = voice.lang.replace(/_/g, '-');
   }
   if (narrationMode === 'male') utterance.pitch = 0.8;
   if (narrationMode === 'female') utterance.pitch = 1.1;
@@ -175,7 +175,7 @@ function speakDialogue(text) {
   const voice = narrationVoice();
   if (voice) {
     utterance.voice = voice;
-    utterance.lang = voice.lang;
+    utterance.lang = voice.lang.replace(/_/g, '-');
   }
   if (narrationMode === 'male') utterance.pitch = 0.8;
   if (narrationMode === 'female') utterance.pitch = 1.1;
@@ -287,7 +287,7 @@ function updateLocationScreen(view) {
         const badge = document.createElement('span');
         badge.className = 'site-occupant';
         badge.textContent = place.badge;
-        const labels = { '👤': 'Personaje', '⚠': 'Peligro', '❓': 'Encuentro desconocido', '✦': 'Pieza' };
+        const labels = { '👤': 'Personaje', '⚠': 'Peligro', '❓': 'Encuentro desconocido', '✦': 'Pieza', '🎁': 'Tesoro' };
         badge.setAttribute('aria-label', labels[place.badge] || 'Ocupante');
         marker.append(badge);
       }

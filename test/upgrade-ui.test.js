@@ -98,15 +98,13 @@ test('screen renders and clears the active player upgrade icons', () => {
     fakeDirector: { mount() {}, setEnabled() {}, update() {} },
     setInterval, clearInterval, setTimeout, clearTimeout
   });
-  const content = structuredClone(loadContent());
-  content.upgrades.shields[0].icon = '🛡️';
-  content.upgrades.scanner[1].icon = '🔍';
+  const content = loadContent();
   const state = createInitialState(content);
   state.ship.shieldsLevel = 1;
   state.ship.scannerLevel = 2;
   listeners['screen:view'](buildScreenView(state, content));
   const icons = document.querySelector('#shipUpgrades').children;
-  assert.deepEqual(Array.from(icons, icon => icon.textContent), ['🛡️ 1', '🔍 2']);
+  assert.deepEqual(Array.from(icons, icon => icon.textContent), ['Escudo protector 1', 'Escáner avanzado 2']);
   assert.equal(icons[0].attributes['aria-label'], 'Escudo protector · nivel 1');
   assert.equal(icons[0].attributes.role, 'img');
   state.ship.shieldsLevel = 0;

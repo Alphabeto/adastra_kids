@@ -11,7 +11,7 @@ test('directional focus scores forward places and wraps past scenery', () => {
     { id: 'origin', x: 0.5, y: 0.5 },
     { id: 'diagonal', x: 0.6, y: 0.8 },
     { id: 'straight', x: 0.75, y: 0.5 },
-    { id: 'scenery', x: 0.55, y: 0.5, types: ['scenery'] },
+    { id: 'scenery', x: 0.55, y: 0.5, selectable: false },
     { id: 'behind', x: 0.1, y: 0.55 },
     { id: 'near-behind', x: 0.3, y: 0.5 },
     { id: 'threshold', x: 0.52, y: 0.5, selectable: false }

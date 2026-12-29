@@ -49,6 +49,15 @@ function land(state, planet, locationId, rules = content) {
   }, { type: 'SELECT_MAP_TARGET' }, rules);
 }
 
+function rightAnswer(state) {
+  return content.puzzles.find(puzzle => puzzle.id === state.interaction.puzzleId).data.answer;
+}
+
+function wrongAnswer(state) {
+  const { choices, answer } = content.puzzles.find(puzzle => puzzle.id === state.interaction.puzzleId).data;
+  return choices.find(choice => choice !== answer);
+}
+
 function findOccupant(site, predicate) {
   return Object.entries(site.occupants).find(([, entries]) => entries.some(predicate))?.[0];
 }
@@ -303,12 +312,18 @@ test('visits assign all selected content to compatible places, including shared 
       ));
       for (const entry of entries) {
         const place = map.places.find(candidate => candidate.id === entry.placeId);
-        assert.ok(place.types.includes(entry.kind), `${type}: ${entry.kind}`);
+        if (entry.kind === 'treasure') assert.ok(place.hidden);
+        else if (entry.kind !== 'extra') assert.ok(place.types.includes(entry.kind), `${type}: ${entry.kind}`);
       }
-      const selected = selectVisitEvents(state, content, 42);
+      assert.ok(map.places.every(place => visit.occupants[place.id]?.length), `${type}: lugar vacío`);
+      const encounterPlaces = map.places.filter(place => !place.hidden && place.types.includes('encounter'));
+      const { perLocationVisit, maxPerPlace } = content.config.encounters;
+      const selected = selectVisitEvents(state, content, 42,
+        Math.min(perLocationVisit, encounterPlaces.length * maxPerPlace));
       assert.deepEqual(entries.filter(entry => entry.kind === 'encounter').map(entry => entry.content.eventId).sort(),
         selected.encounters.map(entry => entry.eventId).sort());
-      assert.equal(new Set(selected.encounters.map(entry => entry.eventId)).size, 2);
+      assert.equal(new Set(selected.encounters.map(entry => entry.eventId)).size,
+        Math.min(selected.encounters.length, content.events.length));
       assert.equal(entries.filter(entry => entry.content?.keyEventId).length, 1);
       assert.equal(entries.find(entry => entry.content?.keyEventId).kind, 'puzzle');
       assert.equal(entries.filter(entry => entry.content?.type === 'bonusClue').length, selected.bonusClue ? 1 : 0);
@@ -344,7 +359,8 @@ test('configurable random encounters respect place capacity without limiting oth
     assert.ok(Object.values(visit.occupants).every(occupants => (
       occupants.filter(entry => entry.kind === 'encounter').length <= maxPerPlace
     )));
-    assert.ok(!visit.occupants.hidden);
+    assert.deepEqual(visit.occupants.hidden.map(entry => entry.kind), ['treasure']);
+    assert.ok(places.every(place => visit.occupants[place.id]?.length));
     assert.ok(entries.some(entry => entry.content?.keyEventId === 'artifact:test'));
     assert.ok(entries.some(entry => entry.kind === 'service'));
     assert.deepEqual(visit, createVisitOccupants(state, rules, 42, places));
@@ -384,10 +400,11 @@ test('random riddles are distributed among compatible visible places independent
   const noCompatiblePlace = createVisitOccupants({ ...state, keyEventAssignments: [] }, content, 42, [places[0], places[2]]
     .map(place => ({ ...place, types: place.types.filter(type => type !== 'puzzle') })));
   assert.ok(Object.values(noCompatiblePlace.occupants).flat().every(entry => entry.content?.type !== 'randomPuzzle'));
-  const many = { ...content, config: { ...content.config, puzzles: { perLocationVisit: content.puzzles.length + 2 } } };
+  const compatible = content.puzzles.filter(puzzle => puzzle.difficulty.adult).length;
+  const many = { ...content, config: { ...content.config, puzzles: { perLocationVisit: compatible + 2 } } };
   const singlePlace = createVisitOccupants(state, many, 42, [places[0], places[2], places[3]]);
   const drawn = singlePlace.occupants.first.filter(entry => entry.content?.type === 'randomPuzzle');
-  assert.equal(new Set(drawn.slice(0, content.puzzles.length).map(entry => entry.content.puzzleId)).size, content.puzzles.length);
+  assert.equal(new Set(drawn.slice(0, compatible).map(entry => entry.content.puzzleId)).size, compatible);
 });
 
 test('random riddles award points and credits or capped health without resolving clues', () => {
@@ -640,7 +657,7 @@ test('fixed clue stays on the same place after leaving and until its riddle is s
   assert.equal(state.stage, 'ROOM_RIDDLE');
   assert.equal(state.site.discoveries[placeId], 'clue');
   assert.equal(buildScreenView(state, content).site.focus, placeId);
-  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Un pez' }, content);
+  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: wrongAnswer(state) }, content);
   assert.equal(state.stage, 'ROOM_RESULT');
   assert.ok(!state.resolvedKeyEvents.includes(key.id));
   assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), undefined);
@@ -650,7 +667,7 @@ test('fixed clue stays on the same place after leaving and until its riddle is s
   assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), placeId);
   assert.equal(state.site.placeStatus[placeId], 'seen');
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
-  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Una mesa' }, content);
+  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: rightAnswer(state) }, content);
   assert.equal(state.stage, 'ROOM_RESULT');
   assert.ok(state.resolvedKeyEvents.includes(key.id));
   assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), undefined);
@@ -798,11 +815,12 @@ test('a clue resolved by another player cannot be scored again from an interrupt
   state = land(state, planet, key.locationId);
   assert.equal(findOccupant(state.site, entry => entry.content?.keyEventId === key.id), placeId);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
-  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Una mesa' }, content);
+  const answer = rightAnswer(state);
+  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer }, content);
   assert.ok(state.resolvedKeyEvents.includes(key.id));
   state = reduce(state, { type: 'PASS_TURN' }, content);
   const score = state.artifactScore;
-  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: 'Una mesa' }, content);
+  state = reduce(state, { type: 'RESOLVE_RIDDLE', answer: rightAnswer(state) }, content);
   assert.equal(state.stage, 'ROOM_RESULT');
   assert.equal(state.artifactScore, score);
   assert.match(state.lastResult, /ya se ha descubierto/);
@@ -858,7 +876,7 @@ test('moving between empty places costs travel time, but revisiting the current 
   assert.equal(state.timeUnits, start - placeTravel - explore);
   state = reduce(state, { type: 'CONTINUE' }, content);
   assert.equal(buildScreenView(state, content).site.cost, 0);
-  assert.match(buildPadView(state, content).prompt, /0 TU/);
+  assert.match(buildPadView(state, content).prompt, /0 unidades de tiempo/);
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId: first.id }, content);
   assert.equal(state.timeUnits, start - placeTravel - explore);
   state = reduce(state, { type: 'CONTINUE' }, content);
@@ -978,7 +996,7 @@ test('occupied place travel is added to the first exploration cost, including on
   const explore = content.config.timeUnits.costs.explore;
   const initialTime = state.timeUnits;
   const fuel = state.fuel;
-  assert.match(buildPadView(state, content).prompt, new RegExp(`${cost + explore} TU`));
+  assert.match(buildPadView(state, content).prompt, new RegExp(`${cost + explore} unidades de tiempo`));
   state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
   assert.equal(state.timeUnits, initialTime - cost - explore);
   assert.equal(state.fuel, fuel);
@@ -1015,7 +1033,7 @@ test('reselecting the current hospital or repair place is free, even with anothe
     };
     const start = state.timeUnits;
     assert.equal(buildScreenView(state, content).site.cost, 0);
-    assert.match(buildPadView(state, content).prompt, /0 TU/);
+    assert.match(buildPadView(state, content).prompt, /0 unidades de tiempo/);
     state = reduce(state, { type: 'SELECT_SITE_PLACE', placeId }, content);
     assert.equal(state.timeUnits, start);
     state = reduce(state, { type: 'CONTINUE' }, content);
@@ -1034,6 +1052,33 @@ test('reselecting the current hospital or repair place is free, even with anothe
     assert.equal(reduce(moved, { type: 'SELECT_SITE_PLACE', placeId }, content).timeUnits,
       start - content.config.timeUnits.costs.placeTravel);
   }
+});
+
+test('hidden places always give a treasure: a pending clue or a resource reward', () => {
+  let state = startGame('hidden-treasure');
+  const planet = state.galaxy.planets[0];
+  state = land(state, planet, planet.locations[0].id);
+  const placeId = state.site.places.find(place => place.hidden).id;
+  state = { ...state, fuel: 1, revealedHiddenPlaces: [placeId] };
+  const visit = (treasure, overrides = {}) => reduce({
+    ...state,
+    ...overrides,
+    site: { ...state.site, occupants: { [placeId]: [{ kind: 'treasure', content: { type: 'treasure', roll: 1, ...treasure } }] } }
+  }, { type: 'SELECT_SITE_PLACE', placeId }, content);
+
+  const fuel = { clueId: null, reward: { type: 'fuel', amount: 2 } };
+  assert.equal(visit(fuel).fuel, 3);
+  assert.equal(visit(fuel, { fuel: state.ship.fuelMax }).ship.credits, state.ship.credits + 25);
+  assert.equal(visit({ clueId: null, reward: { type: 'score', amount: 15 } }, { scoredSiteLocations: [state.currentLocationId] })
+    .artifactScore, state.artifactScore + 15);
+
+  const clue = content.clues[0];
+  const hint = { clueId: clue.id, reward: { type: 'credits', amount: 30 } };
+  assert.ok(visit(hint).clueLevels[clue.artifactId] >= 0);
+  assert.equal(visit(hint, { collectedArtifacts: [clue.artifactId] }).ship.credits, state.ship.credits + 30);
+
+  const revisit = createVisitOccupants({ ...state, visitedSitePlaces: [placeId] }, content, state.currentLocationId, state.site.places);
+  assert.ok(!revisit.occupants[placeId]?.some(entry => entry.kind === 'treasure'));
 });
 
 test('service is activated at its place and per-player sites survive turn changes', () => {

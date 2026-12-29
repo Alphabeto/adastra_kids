@@ -13,7 +13,8 @@ import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const content = loadContent();
+const content = structuredClone(loadContent());
+content.config.services.refuel.amount = 1;
 
 function landed(type = 'Orbit', withHospital = false) {
   let state = createInitialState(content, 'service-test');
@@ -394,7 +395,7 @@ test('hospitals offer configured fixed-price treatments on the pad and show resu
   assert.equal(image(initial), '/img/locations/hospital.png');
   const options = buildPadView(initial, content).controls.find(entry => entry.id === 'health_service').options;
   assert.deepEqual(options.map(({ id, detail }) => [id, detail]), treatments.map(service => [
-    service.id, `${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} · ${service.timeUnits} TU`
+    service.id, `${service.credits} ${service.credits === 1 ? 'crédito' : 'créditos'} · ${service.timeUnits} unidades de tiempo`
   ]));
   assert.equal(buildScreenView(initial, content).site, null);
   for (const service of treatments) {

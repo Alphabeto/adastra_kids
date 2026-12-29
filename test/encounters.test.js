@@ -660,6 +660,7 @@ test('bonus clues progressively reveal only their level and persist across playe
     state = withOccupants({
       ...state,
       stage: 'ROOM_SCENE',
+      ship: { ...state.ship, credits: 100 },
       timeUnits: 1000
     }, [{ type: 'bonusClue', clueId: clue.id, roll: 1 }]);
     state = control(state, 'continue');

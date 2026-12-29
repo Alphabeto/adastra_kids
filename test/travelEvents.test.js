@@ -11,7 +11,9 @@ import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { resolvePadAction } from '../server/game/actions.js';
 import { loadSave, writeSave } from '../server/game/save.js';
 
-const original = loadContent();
+const original = structuredClone(loadContent());
+Object.assign(original.config.ship, { hull: 100, fuel: 10 });
+original.config.travel.fuelCosts = { starTravel: 1, planetTravel: 1, locationTravel: 1 };
 
 function fixture(outcome = { text: 'Seguís el viaje.', effects: [] }) {
   return {

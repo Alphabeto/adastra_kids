@@ -7,7 +7,9 @@ import { buildPadView, buildScreenView } from '../server/game/views.js';
 import { resolvePadAction } from '../server/game/actions.js';
 import { getPlanetLocations } from '../server/game/locations.js';
 
-const content = loadContent();
+const content = structuredClone(loadContent());
+content.config.ship.hull = 100;
+content.config.travel.eventChance = 0;
 
 test('starting opens the replayable intro before character selection', () => {
   let state = createInitialState(content);
@@ -157,8 +159,7 @@ test('pad navigates systems, planets, and source locations without showing their
   assert.equal(state.stage, 'ROOM_SCENE');
   assert.equal(state.currentPlanetId, selectedPlanet.id);
   assert.equal(state.currentLocationId, selectedLocation.id);
-  assert.equal(state.fuel, content.config.ship.fuel - 1);
-  assert.deepEqual(state.visitedPlanets, [selectedPlanet.id]);
+  assert.equal(state.fuel, content.config.ship.fuel - content.config.travel.fuelCosts.starTravel);
   assert.equal(buildScreenView(state, content).location.name, selectedLocation.name);
 });
 

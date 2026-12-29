@@ -478,6 +478,7 @@ function getOccupantBadge(state, content, place) {
   const { occupant } = getSitePlaceVisit(state, content, place.id);
   if (!occupant) return null;
   if (occupant.content?.type === 'randomPuzzle') return '❓';
+  if (occupant.content?.type === 'treasure') return '🎁';
   if (occupant.content?.type === 'key') {
     const key = state.keyEventAssignments.find(entry => entry.id === occupant.content.keyEventId);
     if (key?.type === 'artifact') return '✦';

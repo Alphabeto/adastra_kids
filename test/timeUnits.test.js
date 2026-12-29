@@ -9,6 +9,7 @@ import { getStarFuelCost, getStarTravelCost, getTravelCost } from '../server/gam
 
 const content = structuredClone(loadContent());
 content.config.travel.eventChance = 0;
+content.config.travel.fuelCosts = { starTravel: 1, planetTravel: 1, locationTravel: 1 };
 const costs = content.config.timeUnits.costs;
 
 function startMap(seed = 'tu-seed') {

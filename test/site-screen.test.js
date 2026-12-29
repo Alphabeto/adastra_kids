@@ -183,7 +183,7 @@ test('opening narration plays once per game with a late-loaded Spanish voice and
   runInNewContext(source, {
     document,
     window: { location: { search: '?no3d=1' }, speechSynthesis: speech, SpeechSynthesisUtterance: Utterance },
-    URLSearchParams, console: { error() {}, warn() {} },
+    URLSearchParams, console: { log() {}, error() {}, warn() {} },
     connectSocket: () => socket, renderControls() {}, renderContentImage() {},
     fakeDirector: { mount() {}, setEnabled() {}, update() {} },
     setInterval, clearInterval, setTimeout, clearTimeout
@@ -297,7 +297,7 @@ test('dialogues speak once per displayed text, prefer Spanish male voices, and s
   runInNewContext(source, {
     document,
     window: { location: { search: '?no3d=1' }, speechSynthesis: speech, SpeechSynthesisUtterance: Utterance },
-    URLSearchParams, console: { error() {}, warn() {} },
+    URLSearchParams, console: { log() {}, error() {}, warn() {} },
     connectSocket: () => socket, renderControls() {}, renderContentImage() {},
     fakeDirector: { mount() {}, setEnabled() {}, update() {} },
     setInterval, clearInterval, setTimeout, clearTimeout

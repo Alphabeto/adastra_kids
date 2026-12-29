@@ -1,7 +1,7 @@
 import { generateGalaxy, moveSelection, moveSystemSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, getPuzzleForLevel, rollDefense, selectTravelEvent } from './encounters.js';
+import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, getPuzzleForLevel, isBonusCluePending, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
 import { addHiddenPlace, generateSiteMap, getOrbitalHospitalLocations, getSitePlaceVisit, isSelectablePlace, isVisiblePlace, nextFocus } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
@@ -269,8 +269,29 @@ function bonusClueResult(state, interaction, content) {
   };
 }
 
+function getTreasureClue(state, content, treasure) {
+  const clue = content.clues.find(entry => entry.id === treasure.clueId);
+  return isBonusCluePending(state, clue) ? clue : null;
+}
+
+function treasureResult(state, treasure, content) {
+  const clue = getTreasureClue(state, content, treasure);
+  if (clue) {
+    const result = bonusClueResult(state, { clueId: clue.id, roll: treasure.roll }, content);
+    return { ...result, stage: 'ROOM_RESULT', lastResult: `¡Habéis hallado un registro secreto! ${result.lastResult}` };
+  }
+  let { type, amount } = treasure.reward;
+  if (type === 'fuel' && state.fuel >= state.ship.fuelMax) [type, amount] = ['credits', 25];
+  const result = withEffectResult(state, [{ do: type, delta: amount }], content);
+  const rewardText = type === 'score' ? pointsText(amount, 'descubrir un tesoro oculto')
+    : type === 'fuel' ? `Ganáis ${result.fuel - state.fuel} de combustible.`
+      : `Ganáis ${amount} créditos.`;
+  return { ...result, stage: 'ROOM_RESULT', lastResult: `¡Habéis hallado un tesoro oculto! ${rewardText}` };
+}
+
 function beginSiteInteraction(state, content, next) {
   const base = { ...state, interaction: null, lastRoll: null, resultVisual: null, resultSecondaryVisual: null };
+  if (next.type === 'treasure') return treasureResult(base, next, content);
   if (next.type === 'randomPuzzle') {
     const puzzle = content.puzzles.find(entry => entry.id === next.puzzleId && entry.type === 'riddle');
     if (!puzzle) throw new Error(`No se pudo encontrar el acertijo ${next.puzzleId}.`);
@@ -459,7 +480,8 @@ function selectSitePlace(state, content, placeId) {
     && site.places.filter(isSelectablePlace).every(place => visitedSitePlaces.includes(place.id));
   const discovery = occupant?.content?.type === 'key'
     ? state.keyEventAssignments.find(entry => entry.id === occupant.content.keyEventId)?.type
-    : occupant?.content?.type === 'bonusClue' ? 'clue' : null;
+    : occupant?.content?.type === 'bonusClue'
+      || (occupant?.content?.type === 'treasure' && getTreasureClue(state, content, occupant.content)) ? 'clue' : null;
   const ready = {
     ...awardScore(spendTimeUnits(state, cost), complete ? content.config.scoring.completePlaces : 0),
     visitedSitePlaces,
