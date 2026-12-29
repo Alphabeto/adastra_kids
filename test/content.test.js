@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadContent, validateContent } from '../server/game/content.js';
 import { existsSync } from 'node:fs';
+import { applyEffects } from '../server/game/effects.js';
 
 function copyContent(content) {
   return JSON.parse(JSON.stringify(content));
@@ -27,6 +28,91 @@ test('rejects duplicate identifiers', () => {
   const content = copyContent(loadContent());
   content.classes.push({ ...content.classes[0] });
   assert.throws(() => validateContent(content), /id duplicado/);
+});
+
+test('loads and validates the side quest catalogue', () => {
+  const content = loadContent();
+  assert.equal(content.sideQuests.version, 1);
+  assert.equal(content.sideQuests.items.length, 8);
+  assert.equal(content.sideQuests.quests.length, 10);
+  for (const quest of content.sideQuests.quests) {
+    assert.ok(Array.isArray(quest.rewardEffects));
+    assert.ok(Array.isArray(quest.penaltyEffects));
+  }
+  const normalizedEffectQuest = content.sideQuests.quests.find(quest =>
+    quest.steps.some(step => step.onSuccess.effects.some(effect => effect.do)));
+  assert.ok(normalizedEffectQuest);
+  assert.ok(normalizedEffectQuest.steps.some(step =>
+    step.onSuccess.effects.some(effect => effect.do && Object.hasOwn(effect, 'itemId'))));
+  assert.deepEqual(content.config.sideQuests.tiers, {
+    easy: [20, 29],
+    medium: [30, 39],
+    hard: [40, 50]
+  });
+  assert.equal(validateContent(content), content);
+});
+
+test('side quest configuration is validated', () => {
+  for (const change of [
+    content => { content.config.sideQuests.enabled = 'yes'; },
+    content => { content.config.sideQuests.count = -1; },
+    content => { content.config.sideQuests.maxActivePerPlayer = 0; },
+    content => { content.config.sideQuests.retryCooldownTurns = 1.5; },
+    content => { content.config.sideQuests.tiers.easy = [29, 20]; }
+  ]) {
+    const invalid = copyContent(loadContent());
+    change(invalid);
+    assert.throws(() => validateContent(invalid));
+  }
+});
+
+test('side quest validation rejects invalid data', () => {
+  const original = loadContent();
+  const changes = [
+    [content => { content.sideQuests.items.push({ ...content.sideQuests.items[0] }); }, /id duplicado/],
+    [content => { content.sideQuests.quests.push({ ...content.sideQuests.quests[0] }); }, /id duplicado/],
+    [content => { content.sideQuests.quests[0].reward.score = 19; }, /reward\.score/],
+    [content => { content.sideQuests.quests[0].steps[0].at = 'desconocido'; }, /at debe ser/],
+    [content => { content.sideQuests.quests[0].steps[0].requires.items = ['objeto_inexistente']; }, /objeto desconocido/],
+    [content => { content.sideQuests.quests[0].steps[0].onSuccess.effects = [{ type: 'unknown', item: 'caja_medicinas' }]; }, /effect.*type|type no es válido/],
+    [content => { content.sideQuests.quests[0].penalty.score = -1; }, /penalty\.score/],
+    [content => {
+      const quest = content.sideQuests.quests.find(entry => entry.steps.some(step => step.interaction.type === 'choice'));
+      const choice = quest.steps.find(step => step.interaction.type === 'choice');
+      choice.interaction.options.forEach(option => { option.correct = false; });
+    }, /exactamente una opción correcta/],
+    [content => {
+      const quest = content.sideQuests.quests.find(entry => entry.steps.some(step => step.interaction.type === 'choice'));
+      const choice = quest.steps.find(step => step.interaction.type === 'choice');
+      choice.interaction.options[1].id = choice.interaction.options[0].id;
+    }, /id está duplicado/],
+    [content => {
+      const quest = content.sideQuests.quests.find(entry => entry.steps.some(step => step.interaction.type === 'defense'));
+      const defense = quest.steps.find(step => step.interaction.type === 'defense');
+      defense.interaction.options[0].skill = 'treasure';
+    }, /skill no es válida/]
+  ];
+  for (const [change, error] of changes) {
+    const invalid = copyContent(original);
+    change(invalid);
+    assert.throws(() => validateContent(invalid), error);
+  }
+});
+
+test('side quest item effects use a separate inventory', () => {
+  const state = {
+    ...copyContent(loadContent()),
+    inventory: [],
+    sideQuestItems: [],
+    ship: { hull: 100, hullMax: 100, fuelMax: 10, credits: 0 },
+    cargoSlots: 1
+  };
+  const gained = applyEffects(state, [{ do: 'giveQuestItem', itemId: 'caja_medicinas' }]);
+  assert.deepEqual(gained.state.sideQuestItems, ['caja_medicinas']);
+  assert.deepEqual(gained.state.inventory, []);
+  const removed = applyEffects(gained.state, [{ do: 'takeQuestItem', itemId: 'caja_medicinas' }]);
+  assert.deepEqual(removed.state.sideQuestItems, []);
+  assert.deepEqual(removed.state.inventory, []);
 });
 
 test('loads a complete place catalogue with available SVG icons', () => {

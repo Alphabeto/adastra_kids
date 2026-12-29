@@ -1,4 +1,5 @@
 import { createRng, int, shuffle } from '../../shared/rng.js';
+import { getActiveSideQuestStep } from './side-quests.js';
 
 const EDGE_MARGIN = 0.06;
 const JITTER = 0.15;
@@ -42,6 +43,16 @@ export function addHiddenPlace(map, seed, locationId, role) {
 }
 
 export function getSitePlaceVisit(state, content, placeId) {
+  const active = getActiveSideQuestStep(state, content);
+  const questStep = active && active.destination.locationId === state.site.locationId
+    && active.placeId === placeId
+    && state.site.pendingQuestEncounterPlaceId !== placeId
+    && !(state.site.failedQuestSteps || []).includes(`${active.quest.id}:${active.step.id}`);
+  const offer = (state.sideQuestAssignments || []).find(assignment =>
+    assignment.status === 'available'
+    && assignment.giver.locationId === state.site.locationId
+    && assignment.giver.placeId === placeId
+    && !(state.site.dismissedQuestOffers || []).includes(assignment.questId));
   const entries = (state.site.occupants[placeId] || []).filter(occupant => {
     if (occupant.content?.type === 'key') {
       return !state.resolvedKeyEvents.includes(occupant.content.keyEventId);
@@ -54,9 +65,12 @@ export function getSitePlaceVisit(state, content, placeId) {
     return true;
   });
   const index = entries.findIndex(occupant => !['service', 'hospital'].includes(occupant.kind));
-  const occupant = index < 0 ? entries.find(entry => ['service', 'hospital'].includes(entry.kind)) : entries[index];
+  const occupant = questStep ? { kind: 'sideQuestStep', content: { type: 'sideQuestStep', questId: active.quest.id } }
+    : offer ? { kind: 'sideQuestOffer', content: { type: 'sideQuestOffer', questId: offer.questId } }
+    : index < 0 ? entries.find(entry => ['service', 'hospital'].includes(entry.kind)) : entries[index];
   const samePlace = state.site.currentPlaceId === placeId;
   const freeRevisit = samePlace && (state.site.placeStatus[placeId] === 'done'
+    || state.site.pendingQuestEncounterPlaceId === placeId
     || entries.some(entry => ['service', 'hospital'].includes(entry.kind)));
   const travel = freeRevisit ? 0 : content.config.timeUnits.costs.placeTravel;
   const exploration = !state.site.explorationPaid && !['service', 'hospital'].includes(occupant?.kind)

@@ -1,7 +1,7 @@
 import { generateGalaxy, moveSelection, moveSystemSelection } from './galaxy.js';
 import { getPlanetLocations } from './locations.js';
 import { applyEffects } from './effects.js';
-import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, getPuzzleForLevel, isBonusCluePending, rollDefense, selectTravelEvent } from './encounters.js';
+import { assignKeyEvents, createVisitOccupants, getClueDestination, getInformantClue, getPuzzleForLevel, isBonusCluePending, makeDefenseRoll, rollDefense, selectTravelEvent } from './encounters.js';
 import { getVisitedLocations } from './exploration.js';
 import { addHiddenPlace, generateSiteMap, getOrbitalHospitalLocations, getSitePlaceVisit, isSelectablePlace, isVisiblePlace, nextFocus } from './site-map.js';
 import { activatePlayer, createInitialState, initializePlayers, passPlayerTurn, saveActivePlayer, sendPlayerHomeForRecovery } from './state.js';
@@ -9,6 +9,7 @@ import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCo
 import { createRng, int } from '../../shared/rng.js';
 import { getHealthServices, getShipServices, isServiceLocation } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade } from './upgrades.js';
+import { assignSideQuests, getActiveSideQuestStep, presentSideQuestStep, resolveSideQuestInteraction } from './side-quests.js';
 
 function completeLanding(state, content, planet, locationId) {
   const continuingPlanet = planet.id === state.currentPlanetId;
@@ -457,11 +458,36 @@ function finishSiteInteraction(state) {
   };
 }
 
+function showSideQuestOffer(state, quest) {
+  return {
+    ...state,
+    stage: 'ROOM_DIALOGUE',
+    interaction: {
+      kind: 'sideQuestOffer',
+      questId: quest.id,
+      title: quest.title,
+      text: `${quest.narration.offer} Plazo: ${quest.maxTurns} turnos. Recompensa: ${quest.reward.score} puntos y ${quest.reward.credits} créditos. Penalización: ${quest.penalty.score} puntos, ${quest.penalty.credits} créditos y ${quest.penalty.health} de salud.`
+    }
+  };
+}
+
 function selectSitePlace(state, content, placeId) {
   if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
     || state.site?.locationId !== state.currentLocationId
     || !state.site?.places.some(place => place.id === placeId && isSelectablePlace(place) && isVisiblePlace(state, place, content))) return state;
   const { entries, index, occupant, cost } = getSitePlaceVisit(state, content, placeId);
+  if (occupant?.kind === 'sideQuestStep') {
+    const active = getActiveSideQuestStep(state, content);
+    const missingItems = active.step.requires.items.filter(item => !(state.sideQuestItems || []).includes(item));
+    const missingCredits = state.ship.credits < active.step.requires.credits;
+    if (missingItems.length || missingCredits) {
+      const names = missingItems.map(id => content.sideQuests.items.find(item => item.id === id)?.name || id);
+      return {
+        ...state, stage: 'ROOM_RESULT',
+        lastResult: `Necesitas ${[...names, ...(missingCredits ? [`${active.step.requires.credits} créditos`] : [])].join(' y ')} para continuar.`
+      };
+    }
+  }
   const occupants = { ...state.site.occupants };
   if (entries.length) occupants[placeId] = entries;
   else delete occupants[placeId];
@@ -493,6 +519,7 @@ function selectSitePlace(state, content, placeId) {
       ...site,
       discoveries: discovery ? { ...site.discoveries, [placeId]: discovery } : site.discoveries,
       currentPlaceId: placeId,
+      pendingQuestEncounterPlaceId: null,
       explorationPaid: site.explorationPaid || !['service', 'hospital'].includes(occupant?.kind),
       servicePlaceId: ['service', 'hospital'].includes(occupant?.kind) && entries.some(entry => entry.kind === 'service') ? placeId : null,
       healthPlaceId: ['service', 'hospital'].includes(occupant?.kind) && entries.some(entry => entry.kind === 'hospital') ? placeId : null
@@ -502,6 +529,14 @@ function selectSitePlace(state, content, placeId) {
     resultSecondaryVisual: null,
     lastRoll: null
   };
+  if (occupant?.kind === 'sideQuestOffer') {
+    const quest = content.sideQuests.quests.find(entry => entry.id === occupant.content.questId);
+    if (!quest) throw new Error('No se pudo encontrar la misión secundaria.');
+    return showSideQuestOffer(ready, quest);
+  }
+  if (occupant?.kind === 'sideQuestStep') {
+    return { ...ready, ...presentSideQuestStep(ready, getActiveSideQuestStep(ready, content)) };
+  }
   if (occupant?.kind === 'service') {
     if (!isServiceLocation(ready, content)) {
       return { ...ready, stage: 'ROOM_RESULT', lastResult: 'Los servicios no están disponibles en esta ubicación.' };
@@ -519,6 +554,37 @@ function selectSitePlace(state, content, placeId) {
     ...ready,
     site: { ...ready.site, activeOccupant: { placeId, index } }
   }, content, occupant.content);
+}
+
+function resolveSideQuestStep(state, content, value, types) {
+  const active = getActiveSideQuestStep(state, content);
+  if (!active || !types.includes(active.step.interaction.type)) return state;
+  const resolution = resolveSideQuestInteraction(state, content, active, value);
+  if (!resolution) return state;
+  const outcome = resolution.success ? active.step.onSuccess : active.step.onFailure;
+  const completedSteps = resolution.success
+    ? [...active.assignment.completedSteps, active.step.id] : active.assignment.completedSteps;
+  const completed = resolution.success && completedSteps.length === active.quest.steps.length;
+  const effects = [...outcome.effects, ...(completed ? active.quest.rewardEffects : [])];
+  const result = withEffectResult(state, effects, content);
+  return {
+    ...result,
+    stage: 'ROOM_RESULT',
+    interaction: null,
+    lastResult: [outcome.text, completed ? active.quest.narration.success : ''].filter(Boolean).join(' '),
+    ...(resolution.lastRoll ? { lastRoll: resolution.lastRoll, rollCounter: resolution.lastRoll.id } : {}),
+    activeSideQuest: completed ? null : state.activeSideQuest,
+    sideQuestItems: completed ? [] : result.sideQuestItems,
+    sideQuestAssignments: state.sideQuestAssignments.map(entry => entry === active.assignment
+      ? { ...entry, completedSteps, ...(completed ? { status: 'completed', activeOwnerId: null, turnsRemaining: null } : {}) }
+      : entry),
+    site: {
+      ...state.site,
+      pendingQuestEncounterPlaceId: active.placeId,
+      failedQuestSteps: resolution.success ? state.site.failedQuestSteps
+        : [...(state.site.failedQuestSteps || []), `${active.quest.id}:${active.step.id}`]
+    }
+  };
 }
 
 function resolveRiddle(state, answer, content) {
@@ -589,33 +655,16 @@ function resolveDefense(state, skill, content) {
   if (state.stage !== 'ROOM_DEFENSE' || state.interaction?.kind !== 'foe') return state;
   const rules = content.config.encounters;
   if (!rules.defenseSkills.includes(skill)) return state;
-  const activePlayer = state.characters.find(player => player.id === state.activePlayerId);
-  const character = content.characters.find(entry => entry.id === activePlayer?.characterId);
-  const classInfo = content.classes.find(entry => entry.id === character?.class);
-  const modifier = character?.bonusSkill === skill || classInfo?.bonusSkill === skill
-    ? rules.bonusModifier
-    : 0;
-  const roll = rollDefense(rules.diceSides);
-  const total = roll + modifier;
-  const success = total >= rules.defenseTarget;
+  const lastRoll = makeDefenseRoll(state, content, skill);
+  const { success } = lastRoll;
   const result = withEffectResult(state, success ? rules.successEffects : rules.failureEffects, content);
-  const nextCounter = (state.rollCounter || 0) + 1;
   return {
     ...awardScore(result, success ? content.config.scoring.defense : 0),
     stage: 'ROOM_RESULT',
     resultVisual: state.interaction.visual,
     interaction: null,
-    rollCounter: nextCounter,
-    lastRoll: {
-      id: nextCounter,
-      roll,
-      modifier,
-      total,
-      target: rules.defenseTarget,
-      success,
-      sides: rules.diceSides,
-      skill
-    },
+    rollCounter: lastRoll.id,
+    lastRoll,
     lastResult: [
       success ? '¡Buena defensa! Habéis esquivado el ataque.' : '¡El ataque os ha alcanzado!',
       healthChangeText(result.fx),
@@ -673,7 +722,53 @@ function revealScannerPlaces(state, content) {
   return revealed.size === size ? state : { ...state, revealedHiddenPlaces: [...revealed] };
 }
 
+function advanceSideQuestTurn(state, content) {
+  const retryCooldowns = Object.fromEntries(Object.entries(state.retryCooldowns || {})
+    .map(([id, turns]) => [id, Math.max(0, turns - 1)])
+    .filter(([, turns]) => turns > 0));
+  let next = { ...state, retryCooldowns };
+  const active = state.activeSideQuest;
+  if (!active || state.collectedArtifacts.length === content.artifacts.length) return next;
+  const assignment = state.sideQuestAssignments.find(entry => entry.questId === active.questId);
+  if (!assignment || assignment.status !== 'active' || assignment.activeOwnerId !== state.activePlayerId) return next;
+  if (active.acceptedThisTurn) {
+    return { ...next, activeSideQuest: { ...active, acceptedThisTurn: false } };
+  }
+  const turnsRemaining = assignment.turnsRemaining - 1;
+  if (turnsRemaining > 0) {
+    return {
+      ...next,
+      sideQuestAssignments: state.sideQuestAssignments.map(entry => entry === assignment ? { ...entry, turnsRemaining } : entry)
+    };
+  }
+  const quest = content.sideQuests.quests.find(entry => entry.id === assignment.questId);
+  if (!quest) throw new Error('No se pudo encontrar la misión secundaria.');
+  next = withEffectResult(next, quest.penaltyEffects, content);
+  next = {
+    ...next,
+    lastResult: quest.narration.failure,
+    sideQuestNotice: { title: quest.title, text: quest.narration.failure, roll: null },
+    activeSideQuest: null,
+    sideQuestItems: [],
+    retryCooldowns: { ...retryCooldowns, [quest.id]: content.config.sideQuests.retryCooldownTurns },
+    sideQuestAssignments: state.sideQuestAssignments.map(entry => entry === assignment
+      ? { ...entry, status: 'available', activeOwnerId: null, participants: [], completedSteps: [], turnsRemaining: null }
+      : entry)
+  };
+  if (state.health > 0 && next.health === 0) {
+    next = sendPlayerHomeForRecovery({
+      ...next,
+      lastResult: `${next.lastResult} Regresas al sistema de origen para recuperarte durante dos turnos.`
+    });
+  }
+  return next;
+}
+
 export function reduce(state, action, content) {
+  if (state.sideQuestNotice) {
+    if (action.type === 'CONTINUE') return { ...state, sideQuestNotice: null };
+    if (action.type !== 'RESET') return state;
+  }
   if (state.recoveryTurns > 0 && !['PASS_TURN', 'RESET'].includes(action.type)
     && !(state.stage === 'TRAVEL_RESULT' && action.type === 'CONTINUE')) return state;
   if (['TRAVEL_CHOICE', 'TRAVEL_RESULT'].includes(state.stage)
@@ -692,7 +787,8 @@ export function reduce(state, action, content) {
     nextState = sendShipAdrift(nextState, content);
   }
   if (state.activePlayerId && state.galaxy && (state.health ?? 0) > 0
-    && nextState.activePlayerId === state.activePlayerId && nextState.health === 0) {
+    && nextState.activePlayerId === state.activePlayerId && nextState.health === 0
+    && !(nextState.recoveryTurns > 0)) {
     nextState = sendPlayerHomeForRecovery({
       ...nextState,
       lastResult: `${nextState.lastResult || 'Te has quedado sin salud.'} Regresas al sistema de origen para recuperarte durante dos turnos.`
@@ -804,7 +900,11 @@ function reduceAction(state, action, content) {
           keyEventAssignments: assignKeyEvents(state.seed, galaxy, content),
           resolvedKeyEvents: [],
           revealedClues: [],
-          clueLevels: {}
+          clueLevels: {},
+          sideQuestAssignments: assignSideQuests(state.seed, galaxy, content),
+          sideQuestItems: [],
+          activeSideQuest: null,
+          retryCooldowns: {}
         };
         return activatePlayer(
           initializePlayers({
@@ -818,6 +918,7 @@ function reduceAction(state, action, content) {
         return state;
       }
       if (state.stage === 'ROOM_DIALOGUE') {
+        if (state.interaction?.kind === 'sideQuestStep') return resolveSideQuestStep(state, content, undefined, ['dialogue']);
         if (state.interaction?.kind === 'clue') {
           const keyEvent = state.keyEventAssignments.find(entry => entry.id === state.interaction.keyEventId);
           if (state.resolvedKeyEvents.includes(keyEvent.id)) {
@@ -842,10 +943,54 @@ function reduceAction(state, action, content) {
       if (state.stage === 'ENDING') return createInitialState(content);
       return state;
 
-    case 'PASS_TURN':
-      return passPlayerTurn(state.stage === 'TRAVEL_ADRIFT'
-        ? { ...state, stage: 'GALAXY_MAP', travel: null, lastResult: '', lastRoll: null, resultVisual: null }
-        : state, content.config.timeUnits);
+    case 'PASS_TURN': {
+      const leaving = advanceSideQuestTurn(state, content);
+      return passPlayerTurn(leaving.stage === 'TRAVEL_ADRIFT'
+        ? { ...leaving, stage: 'GALAXY_MAP', travel: null, lastResult: '', lastRoll: null, resultVisual: null }
+        : leaving, content.config.timeUnits);
+    }
+
+    case 'ACCEPT_SIDE_QUEST':
+    case 'REJECT_SIDE_QUEST': {
+      if (state.stage !== 'ROOM_DIALOGUE' || state.interaction?.kind !== 'sideQuestOffer') return state;
+      const questId = state.interaction.questId;
+      const assignment = (state.sideQuestAssignments || []).find(entry => entry.questId === questId);
+      if (!state.activePlayerId || !state.characters.some(player => player.id === state.activePlayerId)
+        || !assignment
+        || assignment.giver.locationId !== state.currentLocationId
+        || assignment.giver.placeId !== state.site?.currentPlaceId) return state;
+      if (assignment.status !== 'available') {
+        return { ...state, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Esta misión ya no está disponible.' };
+      }
+      const quest = content.sideQuests.quests.find(entry => entry.id === questId);
+      if (!quest) throw new Error('No se pudo encontrar la misión secundaria.');
+      const dismissedQuestOffers = [...new Set([...(state.site.dismissedQuestOffers || []), questId])];
+      const site = { ...state.site, dismissedQuestOffers, pendingQuestEncounterPlaceId: state.site.currentPlaceId };
+      if (action.type === 'REJECT_SIDE_QUEST') {
+        return { ...state, site, stage: 'ROOM_RESULT', interaction: null, lastResult: 'Has rechazado la misión.' };
+      }
+      if (state.activeSideQuest || (state.retryCooldowns?.[questId] ?? 0) > 0) {
+        return {
+          ...state, site, stage: 'ROOM_RESULT', interaction: null,
+          lastResult: state.activeSideQuest
+            ? 'Ya tienes una misión secundaria activa.'
+            : 'Todavía tienes que esperar para volver a aceptar esta misión.'
+        };
+      }
+      const granted = applyEffects(state, quest.grants.map(itemId => ({ do: 'giveQuestItem', itemId }))).state;
+      return {
+        ...granted,
+        site,
+        stage: 'ROOM_RESULT',
+        interaction: null,
+        lastResult: `Has aceptado la misión: ${quest.title}.`,
+        activeSideQuest: { questId, acceptedThisTurn: true },
+        sideQuestAssignments: state.sideQuestAssignments.map(entry => entry.questId === questId
+          ? { ...entry, status: 'active', activeOwnerId: state.activePlayerId,
+            participants: [state.activePlayerId], completedSteps: [], turnsRemaining: quest.maxTurns }
+          : entry)
+      };
+    }
 
     case 'FOCUS_SITE_PLACE':
       if (state.stage !== 'ROOM_SCENE' || state.serviceMenuOpen || state.healthMenuOpen || state.upgradeMenuOpen || state.inventoryOpen
@@ -1171,10 +1316,18 @@ function reduceAction(state, action, content) {
       };
 
     case 'RESOLVE_RIDDLE':
-      return typeof action.answer === 'string' ? resolveRiddle(state, action.answer, content) : state;
+      return typeof action.answer === 'string'
+        ? state.interaction?.kind === 'sideQuestStep'
+          ? resolveSideQuestStep(state, content, action.answer, ['puzzle', 'choice'])
+          : resolveRiddle(state, action.answer, content)
+        : state;
 
     case 'RESOLVE_DEFENSE':
-      return typeof action.skill === 'string' ? resolveDefense(state, action.skill, content) : state;
+      return typeof action.skill === 'string'
+        ? state.interaction?.kind === 'sideQuestStep'
+          ? resolveSideQuestStep(state, content, action.skill, ['defense'])
+          : resolveDefense(state, action.skill, content)
+        : state;
 
     case 'RESOLVE_TRAVEL':
       return typeof action.choiceId === 'string' ? resolveTravelChoice(state, action.choiceId, content) : state;
@@ -1185,6 +1338,30 @@ function reduceAction(state, action, content) {
     case 'EFFECTS': {
       if (!Array.isArray(action.effects)) return state;
       return withEffectResult(state, action.effects, content);
+    }
+
+    case 'DEBUG_FORCE_SIDE_QUEST_OFFER': {
+      if (!state.galaxy || !state.activePlayerId
+        || state.collectedArtifacts.length === content.artifacts.length
+        || !['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_SCENE', 'ROOM_RESULT',
+          'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)) return state;
+      const assignment = state.sideQuestAssignments.find(entry =>
+        entry.questId === action.questId && entry.status === 'available');
+      const quest = content.sideQuests.quests.find(entry => entry.id === assignment?.questId);
+      const planet = state.galaxy.planets.find(entry => entry.id === assignment?.giver.planetId);
+      if (!assignment || !quest || !planet) return state;
+      const landed = completeLanding(state, content, planet, assignment.giver.locationId);
+      const site = { ...landed.site, focusPlaceId: assignment.giver.placeId, currentPlaceId: assignment.giver.placeId };
+      return showSideQuestOffer({
+        ...landed, site,
+        artifactScore: state.artifactScore,
+        teamVisitedLocations: state.teamVisitedLocations,
+        personalVisitedLocations: state.personalVisitedLocations,
+        visitedStars: state.visitedStars,
+        visitedPlanets: state.visitedPlanets,
+        scoredPlanets: state.scoredPlanets,
+        scoredSystems: state.scoredSystems
+      }, quest);
     }
 
     case 'DEBUG_ADD_ITEM': {

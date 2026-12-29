@@ -44,6 +44,7 @@
     </header>
     <section id="stageArea" class="stage">
       <div id="travelWarning" class="travel-warning" role="alert" hidden></div>
+      <div id="questProgressBanner" class="quest-progress-banner" aria-live="polite" hidden></div>
       <section id="locationScreen" class="location-screen" aria-labelledby="locationName" hidden>
         <img id="locationImage" class="location-image" alt="">
         <section id="siteMap" class="site-map" aria-label="Mapa de lugares" hidden>
@@ -93,7 +94,7 @@
         <img class="encounter-image opening-image" src="/img/character/cassiopea.jpg" alt="Cassiopea">
         <p id="openingText" class="encounter-text"></p>
       </section>
-      <aside id="clueJournal" class="clue-journal" aria-label="Pistas de piezas" hidden>
+      <aside id="clueJournal" class="clue-journal" aria-label="Pistas de misiones" hidden>
         <h2>PISTAS DE LA MISIÓN</h2>
         <ul id="clueJournalList"></ul>
       </aside>
@@ -121,6 +122,8 @@
           <pre id="debugState"></pre>
           <h2>Lugares y ocupantes</h2>
           <pre id="debugSite"></pre>
+          <h2>Misiones secundarias</h2>
+          <pre id="debugSideQuests"></pre>
         </section>
         <section>
           <h2>Vista del mando</h2>
@@ -147,6 +150,9 @@
             </select>
             <button id="debugAddItem" type="button">Añadir objeto</button>
             <button id="debugRemoveItem" type="button">Quitar objeto</button>
+            <label for="debugSideQuestId">Misión secundaria</label>
+            <select id="debugSideQuestId"></select>
+            <button id="debugForceSideQuest" type="button">Forzar oferta</button>
           </div>
         </section>
       </div>

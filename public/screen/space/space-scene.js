@@ -78,6 +78,7 @@ export class SpaceScene {
     this.visitedStars = [];
     this.exploration = EMPTY_EXPLORATION;
     this.artifactMarkers = EMPTY_ARTIFACT_MARKERS;
+    this.questMarkers = [];
     this.homeSystemRing = null;
     this.travelKey = null;
     this.swooshStartedAt = 0;
@@ -157,6 +158,7 @@ export class SpaceScene {
     this.visitedIds = params.visitedIds || [];
     this.exploration = params.exploration || EMPTY_EXPLORATION;
     this.artifactMarkers = params.artifactMarkers || EMPTY_ARTIFACT_MARKERS;
+    this.questMarkers = params.questMarkers || [];
     this.playerMarkers = params.playerMarkers || [];
     const travelKey = params.travel
       ? `${params.travel.planetId}:${params.travel.locationId}`
@@ -741,7 +743,8 @@ export class SpaceScene {
         this.playerMarkers || [],
         this.exploration,
         this.container.clientWidth,
-        this.container.clientHeight
+        this.container.clientHeight,
+        this.questMarkers
       );
     }
     this.frameCount += 1;

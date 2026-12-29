@@ -1,0 +1,1227 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "caja_medicinas",
+      "name": "Caja de medicinas"
+    },
+    {
+      "id": "carta_estelar",
+      "name": "Carta sellada"
+    },
+    {
+      "id": "respuesta",
+      "name": "Carta de respuesta"
+    },
+    {
+      "id": "semillas",
+      "name": "Semillas luminosas"
+    },
+    {
+      "id": "pieza_robot",
+      "name": "Batería de robot"
+    },
+    {
+      "id": "fragmento_norte",
+      "name": "Fragmento norte del mapa"
+    },
+    {
+      "id": "fragmento_sur",
+      "name": "Fragmento sur del mapa"
+    },
+    {
+      "id": "cristal_lunar",
+      "name": "Cristal lunar"
+    }
+  ],
+  "quests": [
+    {
+      "id": "medicina_urgente",
+      "title": "La medicina urgente",
+      "tier": "easy",
+      "narration": {
+        "offer": "La doctora Vega necesita que alguien lleve unas medicinas. ¿Te encargas tú?",
+        "success": "Las medicinas han llegado a tiempo. ¡Buen trabajo!",
+        "failure": "Las medicinas se han estropeado por el camino. La doctora tendrá que preparar otra caja."
+      },
+      "giver": {
+        "locationTypes": [
+          "city",
+          "Orbit"
+        ]
+      },
+      "targets": {
+        "destino": {
+          "locationTypes": [
+            "forest",
+            "sea"
+          ],
+          "system": "different"
+        }
+      },
+      "grants": [
+        "caja_medicinas"
+      ],
+      "maxTurns": 3,
+      "reward": {
+        "score": 25,
+        "credits": 10
+      },
+      "penalty": {
+        "score": 10,
+        "credits": 0,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "entregar",
+          "hint": "Lleva las medicinas a {destino}.",
+          "at": "destino",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Guardabosques Nilo",
+            "text": "¡Por fin! Aquí os estábamos esperando."
+          },
+          "requires": {
+            "items": [
+              "caja_medicinas"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Entregas la caja y Nilo respira aliviado.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "caja_medicinas"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "carta_entre_estrellas",
+      "title": "Carta entre estrellas",
+      "tier": "easy",
+      "narration": {
+        "offer": "Un abuelo quiere enviar una carta a su nieta y recibir su respuesta. ¿Se la llevas?",
+        "success": "El abuelo lee la respuesta con una enorme sonrisa.",
+        "failure": "La carta se ha quedado sin entregar. El abuelo vuelve a buscar mensajero."
+      },
+      "giver": {
+        "locationTypes": [
+          "city",
+          "Orbit"
+        ]
+      },
+      "targets": {
+        "nieta": {
+          "locationTypes": [
+            "city",
+            "forest",
+            "sea",
+            "Orbit"
+          ],
+          "system": "same"
+        }
+      },
+      "grants": [
+        "carta_estelar"
+      ],
+      "maxTurns": 4,
+      "reward": {
+        "score": 20,
+        "credits": 15
+      },
+      "penalty": {
+        "score": 8,
+        "credits": 0,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "llevar",
+          "hint": "Lleva la carta a {nieta}.",
+          "at": "nieta",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Lía",
+            "text": "¡Es de mi abuelo! Espera, que le contesto."
+          },
+          "requires": {
+            "items": [
+              "carta_estelar"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Lía te da su respuesta.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "carta_estelar"
+              },
+              {
+                "type": "giveQuestItem",
+                "item": "respuesta"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "volver",
+          "hint": "Vuelve con la respuesta a {giver}.",
+          "at": "giver",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Abuelo Teo",
+            "text": "¿Me traes noticias de Lía?"
+          },
+          "requires": {
+            "items": [
+              "respuesta"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Le entregas la carta.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "respuesta"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "faro_apagado",
+      "title": "El faro apagado",
+      "tier": "easy",
+      "narration": {
+        "offer": "El faro que guía a las naves se ha apagado. ¿Ayudas a encenderlo?",
+        "success": "El faro vuelve a brillar y las naves os saludan.",
+        "failure": "El faro sigue apagado. Hará falta otro voluntario."
+      },
+      "giver": {
+        "locationTypes": [
+          "Orbit",
+          "sea"
+        ]
+      },
+      "targets": {
+        "taller": {
+          "locationTypes": [
+            "city"
+          ],
+          "system": "any"
+        }
+      },
+      "grants": [],
+      "maxTurns": 3,
+      "reward": {
+        "score": 22,
+        "credits": 10
+      },
+      "penalty": {
+        "score": 8,
+        "credits": 5,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "plano",
+          "hint": "Busca al mecánico en {taller}.",
+          "at": "taller",
+          "interaction": {
+            "type": "puzzle",
+            "speaker": "Mecánico Bolt",
+            "difficulty": {
+              "kid": {
+                "question": "¿Qué número sigue? 2, 4, 6, 8...",
+                "choices": [
+                  "12",
+                  "10",
+                  "9"
+                ],
+                "answer": "10",
+                "hint": "Se suma siempre lo mismo."
+              },
+              "adult": {
+                "question": "¿Qué número sigue? 1, 1, 2, 3, 5, 8...",
+                "choices": [
+                  "16",
+                  "13",
+                  "11"
+                ],
+                "answer": "13",
+                "hint": "Fíjate en los dos anteriores."
+              }
+            }
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Bolt te explica cómo encender el faro.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "encender",
+          "hint": "Vuelve al faro, en {giver}.",
+          "at": "giver",
+          "interaction": {
+            "type": "choice",
+            "speaker": "Farera Ona",
+            "text": "¿Qué hacemos primero para arreglarlo con seguridad?",
+            "options": [
+              {
+                "id": "op1",
+                "label": "Tocar los cables",
+                "correct": false
+              },
+              {
+                "id": "op2",
+                "label": "Echar agua",
+                "correct": false
+              },
+              {
+                "id": "op3",
+                "label": "Cortar la corriente",
+                "correct": true
+              }
+            ]
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "La luz se enciende.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "jardin_dormido",
+      "title": "El jardín dormido",
+      "tier": "medium",
+      "narration": {
+        "offer": "El jardín de la ciudad se ha marchitado. Se necesitan semillas luminosas.",
+        "success": "El jardín vuelve a brillar de noche.",
+        "failure": "La temporada de siembra ha pasado. El jardinero volverá a intentarlo."
+      },
+      "giver": {
+        "locationTypes": [
+          "city"
+        ]
+      },
+      "targets": {
+        "bosque": {
+          "locationTypes": [
+            "forest"
+          ],
+          "system": "different"
+        }
+      },
+      "grants": [],
+      "maxTurns": 4,
+      "reward": {
+        "score": 32,
+        "credits": 15
+      },
+      "penalty": {
+        "score": 12,
+        "credits": 10,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "recoger",
+          "hint": "Pide las semillas en {bosque}.",
+          "at": "bosque",
+          "interaction": {
+            "type": "puzzle",
+            "speaker": "Guardiana Iris",
+            "difficulty": {
+              "kid": {
+                "question": "Tengo agujas pero no sé coser. ¿Qué soy?",
+                "choices": [
+                  "Un zapato",
+                  "Un reloj",
+                  "Un botón"
+                ],
+                "answer": "Un reloj",
+                "hint": "Sirvo para saber la hora."
+              },
+              "adult": {
+                "question": "Cuanto más me quitas, más grande soy. ¿Qué soy?",
+                "choices": [
+                  "Una montaña",
+                  "Un agujero",
+                  "Una deuda"
+                ],
+                "answer": "Un agujero",
+                "hint": "Piensa en cavar."
+              }
+            }
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Iris te regala las semillas.",
+            "effects": [
+              {
+                "type": "giveQuestItem",
+                "item": "semillas"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "plantar",
+          "hint": "Lleva las semillas a {giver}.",
+          "at": "giver",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Jardinero Pipo",
+            "text": "¡Qué bien huelen! Vamos a plantarlas."
+          },
+          "requires": {
+            "items": [
+              "semillas"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Plantáis las semillas juntos.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "semillas"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "robot_perdido",
+      "title": "El robot sin memoria",
+      "tier": "medium",
+      "narration": {
+        "offer": "Un robot pequeño no recuerda dónde vive. ¿Le ayudas a volver a casa?",
+        "success": "El robot recupera la memoria y abraza a su familia.",
+        "failure": "Al robot se le agota la energía y regresa al punto de partida."
+      },
+      "giver": {
+        "locationTypes": [
+          "Orbit",
+          "city"
+        ]
+      },
+      "targets": {
+        "mercado": {
+          "locationTypes": [
+            "city"
+          ],
+          "system": "any"
+        },
+        "casa": {
+          "locationTypes": [
+            "forest",
+            "sea",
+            "Orbit"
+          ],
+          "system": "different"
+        }
+      },
+      "grants": [],
+      "maxTurns": 4,
+      "reward": {
+        "score": 35,
+        "credits": 10
+      },
+      "penalty": {
+        "score": 12,
+        "credits": 0,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "bateria",
+          "hint": "Compra una batería en {mercado} por 15 créditos.",
+          "at": "mercado",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Vendedora Mina",
+            "text": "Tengo justo la batería que necesita. Son 15 créditos."
+          },
+          "requires": {
+            "items": [],
+            "credits": 15
+          },
+          "onSuccess": {
+            "text": "El robot se enciende y recuerda algo.",
+            "effects": [
+              {
+                "type": "credits",
+                "delta": -15
+              },
+              {
+                "type": "giveQuestItem",
+                "item": "pieza_robot"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "casa",
+          "hint": "El robot recuerda su casa: está en {casa}.",
+          "at": "casa",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Familia Cobre",
+            "text": "¡Chispa! ¿Dónde te habías metido?"
+          },
+          "requires": {
+            "items": [
+              "pieza_robot"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Instaláis la batería y todos celebran el reencuentro.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "pieza_robot"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "ladron_de_miel",
+      "title": "¿Quién se llevó la miel?",
+      "tier": "medium",
+      "narration": {
+        "offer": "Ha desaparecido toda la miel del poblado. ¿Resuelves el misterio?",
+        "success": "¡Misterio resuelto! La miel vuelve al poblado.",
+        "failure": "El rastro se ha borrado. El misterio sigue sin resolver."
+      },
+      "giver": {
+        "locationTypes": [
+          "forest"
+        ]
+      },
+      "targets": {
+        "testigo": {
+          "locationTypes": [
+            "city",
+            "sea"
+          ],
+          "system": "any"
+        },
+        "guarida": {
+          "locationTypes": [
+            "forest",
+            "sea"
+          ],
+          "system": "any"
+        }
+      },
+      "grants": [],
+      "maxTurns": 4,
+      "reward": {
+        "score": 38,
+        "credits": 15
+      },
+      "penalty": {
+        "score": 15,
+        "credits": 0,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "testigo",
+          "hint": "Habla con quien vio algo en {testigo}.",
+          "at": "testigo",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Pescador Rulo",
+            "text": "Vi huellas pegajosas y oí un zumbido muy grave."
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Apuntas las pistas: huellas pegajosas y zumbido grave.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "acusar",
+          "hint": "Sigue el rastro hasta {guarida}.",
+          "at": "guarida",
+          "interaction": {
+            "type": "choice",
+            "speaker": "Exploradora Sira",
+            "text": "Según las pistas, ¿quién se llevó la miel?",
+            "options": [
+              {
+                "id": "op1",
+                "label": "La tortuga silenciosa",
+                "correct": false
+              },
+              {
+                "id": "op2",
+                "label": "El pez de cristal",
+                "correct": false
+              },
+              {
+                "id": "op3",
+                "label": "El abejorro gigante",
+                "correct": true
+              }
+            ]
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "El abejorro pide perdón y devuelve la miel.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "No encaja con las pistas. Piénsalo y vuelve a intentarlo.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "escolta_comerciante",
+      "title": "Escolta peligrosa",
+      "tier": "medium",
+      "narration": {
+        "offer": "Una comerciante teme a los piratas. ¿La acompañas hasta su destino?",
+        "success": "La comerciante llega sana y salva y os paga lo prometido.",
+        "failure": "La comerciante se ha cansado de esperar y busca otra escolta."
+      },
+      "giver": {
+        "locationTypes": [
+          "Orbit"
+        ]
+      },
+      "targets": {
+        "ruta": {
+          "locationTypes": [
+            "Orbit",
+            "city"
+          ],
+          "system": "different"
+        },
+        "puerto": {
+          "locationTypes": [
+            "city",
+            "sea"
+          ],
+          "system": "any"
+        }
+      },
+      "grants": [],
+      "maxTurns": 4,
+      "reward": {
+        "score": 34,
+        "credits": 25
+      },
+      "penalty": {
+        "score": 12,
+        "credits": 10,
+        "health": 10
+      },
+      "steps": [
+        {
+          "id": "piratas",
+          "hint": "Acompaña a la comerciante hasta {ruta}.",
+          "at": "ruta",
+          "interaction": {
+            "type": "defense",
+            "speaker": "Pirata Garfio",
+            "text": "¡Alto! Esa carga es nuestra.",
+            "options": [
+              {
+                "skill": "agilidad",
+                "label": "Esquivar y escapar"
+              },
+              {
+                "skill": "ingenio",
+                "label": "Activar un señuelo"
+              },
+              {
+                "skill": "labia",
+                "label": "Convencerle de que se marche"
+              }
+            ]
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Los piratas se retiran.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Los piratas os cierran el paso.",
+            "effects": [
+              {
+                "type": "health",
+                "delta": -10
+              }
+            ]
+          }
+        },
+        {
+          "id": "llegada",
+          "hint": "Termina el viaje en {puerto}.",
+          "at": "puerto",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Comerciante Noa",
+            "text": "Ya se ve el puerto. ¡Lo hemos conseguido!"
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Noa descarga sus mercancías.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mapa_roto",
+      "title": "El mapa partido",
+      "tier": "hard",
+      "narration": {
+        "offer": "Una cartógrafa busca los dos trozos de un mapa antiguo. ¿Los reúnes?",
+        "success": "El mapa está completo. La cartógrafa no se lo puede creer.",
+        "failure": "Los fragmentos vuelven a sus guardianes. Habrá que empezar de nuevo."
+      },
+      "giver": {
+        "locationTypes": [
+          "city",
+          "Orbit"
+        ]
+      },
+      "targets": {
+        "norte": {
+          "locationTypes": [
+            "forest"
+          ],
+          "system": "different"
+        },
+        "sur": {
+          "locationTypes": [
+            "sea",
+            "city"
+          ],
+          "system": "different"
+        }
+      },
+      "grants": [],
+      "maxTurns": 6,
+      "reward": {
+        "score": 45,
+        "credits": 25
+      },
+      "penalty": {
+        "score": 15,
+        "credits": 15,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "norte",
+          "hint": "Busca el primer fragmento en {norte}.",
+          "at": "norte",
+          "interaction": {
+            "type": "puzzle",
+            "speaker": "Anciano Bruma",
+            "difficulty": {
+              "kid": {
+                "question": "Tengo ríos sin agua y ciudades sin casas. ¿Qué soy?",
+                "choices": [
+                  "Un mapa",
+                  "Una nube",
+                  "Un sueño"
+                ],
+                "answer": "Un mapa",
+                "hint": "Los exploradores me usan."
+              },
+              "adult": {
+                "question": "Hablo sin boca y respondo sin que me pregunten dos veces. ¿Qué soy?",
+                "choices": [
+                  "El viento",
+                  "La sombra",
+                  "El eco"
+                ],
+                "answer": "El eco",
+                "hint": "Aparezco en las cuevas."
+              }
+            }
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Bruma te entrega el fragmento norte.",
+            "effects": [
+              {
+                "type": "giveQuestItem",
+                "item": "fragmento_norte"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "sur",
+          "hint": "Busca el segundo fragmento en {sur}.",
+          "at": "sur",
+          "interaction": {
+            "type": "defense",
+            "speaker": "Cangrejo Coraza",
+            "text": "Este trozo de papel es mi tesoro.",
+            "options": [
+              {
+                "skill": "agilidad",
+                "label": "Cogerlo al vuelo"
+              },
+              {
+                "skill": "ingenio",
+                "label": "Cambiarlo por algo brillante"
+              },
+              {
+                "skill": "labia",
+                "label": "Pedírselo con buenas palabras"
+              }
+            ]
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Consigues el fragmento sur.",
+            "effects": [
+              {
+                "type": "giveQuestItem",
+                "item": "fragmento_sur"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "El cangrejo no suelta el papel.",
+            "effects": [
+              {
+                "type": "health",
+                "delta": -10
+              }
+            ]
+          }
+        },
+        {
+          "id": "unir",
+          "hint": "Lleva los dos fragmentos a {giver}.",
+          "at": "giver",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Cartógrafa Alba",
+            "text": "¡Déjame ver si encajan!"
+          },
+          "requires": {
+            "items": [
+              "fragmento_norte",
+              "fragmento_sur"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Las dos mitades encajan.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "fragmento_norte"
+              },
+              {
+                "type": "takeQuestItem",
+                "item": "fragmento_sur"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "senal_misteriosa",
+      "title": "La señal misteriosa",
+      "tier": "hard",
+      "narration": {
+        "offer": "Alguien envía una señal de socorro que nadie entiende. ¿La investigas?",
+        "success": "Habéis rescatado a la tripulación perdida. ¡Sois héroes!",
+        "failure": "La señal se ha apagado, pero puede que vuelva a escucharse."
+      },
+      "giver": {
+        "locationTypes": [
+          "Orbit"
+        ]
+      },
+      "targets": {
+        "antena": {
+          "locationTypes": [
+            "city"
+          ],
+          "system": "different"
+        },
+        "nave": {
+          "locationTypes": [
+            "Orbit",
+            "sea"
+          ],
+          "system": "different"
+        }
+      },
+      "grants": [],
+      "maxTurns": 5,
+      "reward": {
+        "score": 48,
+        "credits": 20
+      },
+      "penalty": {
+        "score": 20,
+        "credits": 10,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "descifrar",
+          "hint": "Descifra la señal en {antena}.",
+          "at": "antena",
+          "interaction": {
+            "type": "puzzle",
+            "speaker": "Ingeniera Zeta",
+            "difficulty": {
+              "kid": {
+                "question": "Dos arañas robot mandan la señal. Cada una tiene 8 patas. ¿Cuántas patas hay?",
+                "choices": [
+                  "18",
+                  "10",
+                  "16"
+                ],
+                "answer": "16",
+                "hint": "Suma 8 dos veces."
+              },
+              "adult": {
+                "question": "Un pitido suena cada 6 segundos y otro cada 8. Si suenan juntos ahora, ¿cuándo vuelven a coincidir?",
+                "choices": [
+                  "A los 14 segundos",
+                  "A los 48 segundos",
+                  "A los 24 segundos"
+                ],
+                "answer": "A los 24 segundos",
+                "hint": "Busca el mínimo común múltiplo."
+              }
+            }
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Zeta localiza el origen de la señal.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "rescate",
+          "hint": "La señal viene de {nave}.",
+          "at": "nave",
+          "interaction": {
+            "type": "choice",
+            "speaker": "Capitana Ruth",
+            "text": "Nos queda poco aire. ¿Qué hacemos primero?",
+            "options": [
+              {
+                "id": "op1",
+                "label": "Abrir la escotilla",
+                "correct": false
+              },
+              {
+                "id": "op2",
+                "label": "Encender una hoguera",
+                "correct": false
+              },
+              {
+                "id": "op3",
+                "label": "Repartir las mascarillas de oxígeno",
+                "correct": true
+              }
+            ]
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "La tripulación respira y sube a vuestra nave.",
+            "effects": []
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "cristal_del_observatorio",
+      "title": "El cristal del observatorio",
+      "tier": "hard",
+      "narration": {
+        "offer": "El gran telescopio ha perdido su cristal. ¿Consigues otro?",
+        "success": "El telescopio vuelve a mirar las estrellas.",
+        "failure": "Las nubes de polvo tapan el cielo. El astrónomo esperará a otra ocasión."
+      },
+      "giver": {
+        "locationTypes": [
+          "city",
+          "Orbit"
+        ]
+      },
+      "targets": {
+        "mina": {
+          "locationTypes": [
+            "forest",
+            "sea"
+          ],
+          "system": "different"
+        },
+        "pulidor": {
+          "locationTypes": [
+            "city"
+          ],
+          "system": "different"
+        }
+      },
+      "grants": [],
+      "maxTurns": 6,
+      "reward": {
+        "score": 42,
+        "credits": 30
+      },
+      "penalty": {
+        "score": 15,
+        "credits": 10,
+        "health": 0
+      },
+      "steps": [
+        {
+          "id": "extraer",
+          "hint": "Busca un cristal en {mina}.",
+          "at": "mina",
+          "interaction": {
+            "type": "defense",
+            "speaker": "Topo Excavador",
+            "text": "¿Quién anda en mi cueva?",
+            "options": [
+              {
+                "skill": "agilidad",
+                "label": "Rodearlo con sigilo"
+              },
+              {
+                "skill": "ingenio",
+                "label": "Iluminar otra salida"
+              },
+              {
+                "skill": "labia",
+                "label": "Explicarle para qué es"
+              }
+            ]
+          },
+          "requires": {
+            "items": [],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Consigues el cristal.",
+            "effects": [
+              {
+                "type": "giveQuestItem",
+                "item": "cristal_lunar"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Se produce un pequeño derrumbe.",
+            "effects": [
+              {
+                "type": "health",
+                "delta": -10
+              }
+            ]
+          }
+        },
+        {
+          "id": "pulir",
+          "hint": "Pule el cristal en {pulidor} por 10 créditos.",
+          "at": "pulidor",
+          "interaction": {
+            "type": "dialogue",
+            "speaker": "Artesana Lupe",
+            "text": "Puedo dejarlo perfecto por 10 créditos."
+          },
+          "requires": {
+            "items": [
+              "cristal_lunar"
+            ],
+            "credits": 10
+          },
+          "onSuccess": {
+            "text": "El cristal queda reluciente.",
+            "effects": [
+              {
+                "type": "credits",
+                "delta": -10
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        },
+        {
+          "id": "colocar",
+          "hint": "Lleva el cristal a {giver}.",
+          "at": "giver",
+          "interaction": {
+            "type": "puzzle",
+            "speaker": "Astrónomo Ciro",
+            "difficulty": {
+              "kid": {
+                "question": "¿Qué estrella nos da luz durante el día?",
+                "choices": [
+                  "El Sol",
+                  "La Luna",
+                  "Marte"
+                ],
+                "answer": "El Sol",
+                "hint": "Calienta mucho."
+              },
+              "adult": {
+                "question": "¿Cuánto tarda aproximadamente la luz del Sol en llegar a la Tierra?",
+                "choices": [
+                  "8 segundos",
+                  "8 horas",
+                  "8 minutos"
+                ],
+                "answer": "8 minutos",
+                "hint": "Se mide en minutos."
+              }
+            }
+          },
+          "requires": {
+            "items": [
+              "cristal_lunar"
+            ],
+            "credits": 0
+          },
+          "onSuccess": {
+            "text": "Ciro coloca el cristal.",
+            "effects": [
+              {
+                "type": "takeQuestItem",
+                "item": "cristal_lunar"
+              }
+            ]
+          },
+          "onFailure": {
+            "text": "Todavía no. Puedes volver a intentarlo en otra visita.",
+            "effects": []
+          }
+        }
+      ]
+    }
+  ]
+}

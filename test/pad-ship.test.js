@@ -88,6 +88,26 @@ test('pad ship page follows server resources and returns to the controls', () =>
   assert.equal(document.querySelector('#shipPage').hidden, true);
   assert.equal(document.querySelector('#controls').hidden, false);
   assert.equal(document.querySelector('#playerResources').hidden, false);
+
+  const quest = {
+    title: 'El relevo', hint: 'Busca en el puerto.', completed: 1, total: 3, turnsRemaining: 2,
+    clues: [{ hint: 'Visita la ciudad.', text: 'Recibiste una carta.' }], items: ['Carta'],
+    reward: { score: 25, credits: 10 }, penalty: { score: 5, credits: 2, health: 1 }
+  };
+  listeners['pad:view']({ prompt: '', controls: [], character: { name: 'Leia', image: '/leia.jpg' }, resources, sideQuest: quest });
+  assert.equal(document.querySelector('#questSummary').hidden, false);
+  document.querySelector('#questSummary').click();
+  assert.equal(document.querySelector('#questPage').hidden, false);
+  assert.equal(document.querySelector('#questTitle').textContent, 'El relevo');
+  assert.match(document.querySelector('#questProgress').textContent, /1\/3.*Turnos restantes: 2/);
+  assert.match(document.querySelector('#questClues').children[0].textContent, /Recibiste una carta/);
+  assert.equal(document.querySelector('#questItems').textContent, 'Carta');
+  assert.match(document.querySelector('#questReward').textContent, /25 puntos/);
+  assert.match(document.querySelector('#questPenalty').textContent, /5 puntos/);
+  update({});
+  assert.equal(document.querySelector('#questPage').hidden, true);
+  assert.equal(document.querySelector('#questSummary').hidden, true);
+  assert.equal(document.querySelector('#controls').hidden, false);
 });
 
 test('pad displays credits and points together with accessible SVG icons', () => {

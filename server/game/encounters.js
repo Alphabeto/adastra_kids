@@ -277,3 +277,16 @@ export function rollDefense(sides) {
   if (!Number.isInteger(sides) || sides < 1) throw new RangeError('El dado debe tener al menos una cara.');
   return randomInt(1, sides + 1);
 }
+
+export function makeDefenseRoll(state, content, skill) {
+  const rules = content.config.encounters;
+  const player = state.characters.find(entry => entry.id === state.activePlayerId);
+  const character = content.characters.find(entry => entry.id === player?.characterId);
+  const classInfo = content.classes.find(entry => entry.id === character?.class);
+  const modifier = character?.bonusSkill === skill || classInfo?.bonusSkill === skill
+    ? rules.bonusModifier : 0;
+  const roll = rollDefense(rules.diceSides);
+  const total = roll + modifier;
+  return { id: (state.rollCounter || 0) + 1, roll, modifier, total,
+    target: rules.defenseTarget, success: total >= rules.defenseTarget, sides: rules.diceSides, skill };
+}

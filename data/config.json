@@ -53,6 +53,17 @@
   },
   "informants": { "cluePrice": 10, "paidClueChance": 0.33, "minClueLevel": 1 },
   "scanner": { "occupantBadgeMinLevel": 1, "hiddenRevealMinLevel": 2 },
+  "sideQuests": {
+    "enabled": true,
+    "count": 5,
+    "maxActivePerPlayer": 1,
+    "retryCooldownTurns": 2,
+    "tiers": {
+      "easy": [20, 29],
+      "medium": [30, 39],
+      "hard": [40, 50]
+    }
+  },
   "timeUnits": {
     "start": 500,
     "perTurn": 500,

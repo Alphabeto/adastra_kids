@@ -76,12 +76,178 @@ function validatePayoff(payoff, label, idsByCollection) {
   if (payoff.type === 'item') assert(idsByCollection.items.has(payoff.itemId), `${label}.itemId no es válido.`);
 }
 
+function validateSideQuests(content) {
+  const sideQuests = content.sideQuests;
+  assertFields(sideQuests, ['version', 'items', 'quests'], 'side_quests.json');
+  assert(Number.isInteger(sideQuests.version) && sideQuests.version > 0, 'side_quests.json.version debe ser positivo.');
+  assert(Array.isArray(sideQuests.items), 'side_quests.json.items debe ser una lista.');
+  assert(Array.isArray(sideQuests.quests), 'side_quests.json.quests debe ser una lista.');
+
+  const itemIds = assertUniqueIds(sideQuests.items, 'side_quests.json.items');
+  for (const [index, item] of sideQuests.items.entries()) {
+    const label = `side_quests.json.items[${index}]`;
+    assertFields(item, ['id', 'name'], label);
+    assertString(item.name, `${label}.name`);
+  }
+
+  const questIds = assertUniqueIds(sideQuests.quests, 'side_quests.json.quests');
+  const knownLocationTypes = new Set(content.adastra_locations.map(location => location.type));
+  const defenseSkills = new Set(content.config.encounters.defenseSkills);
+  const tierRanges = content.config.sideQuests.tiers;
+  const interactionTypes = new Set(['dialogue', 'puzzle', 'choice', 'defense']);
+  const effectTypes = new Set(['giveQuestItem', 'takeQuestItem', 'credits', 'health']);
+
+  for (const [questIndex, quest] of sideQuests.quests.entries()) {
+    const questLabel = `side_quests.json.quests[${questIndex}]`;
+    assertFields(quest, [
+      'id', 'title', 'tier', 'narration', 'giver', 'targets',
+      'grants', 'maxTurns', 'reward', 'penalty', 'steps'
+    ], questLabel);
+    assertString(quest.title, `${questLabel}.title`);
+    assert(Object.hasOwn(tierRanges, quest.tier), `${questLabel}.tier no es válido.`);
+    const range = tierRanges[quest.tier];
+    assert(Array.isArray(range) && range.length === 2
+      && range.every(Number.isSafeInteger)
+      && range[0] <= range[1], `${questLabel}.tier no tiene un rango válido.`);
+    assertFields(quest.narration, ['offer', 'success', 'failure'], `${questLabel}.narration`);
+    for (const field of ['offer', 'success', 'failure']) {
+      assertString(quest.narration[field], `${questLabel}.narration.${field}`);
+    }
+    assertFields(quest.giver, ['locationTypes'], `${questLabel}.giver`);
+    assert(Array.isArray(quest.giver.locationTypes) && quest.giver.locationTypes.length > 0
+      && quest.giver.locationTypes.every(type => knownLocationTypes.has(type)),
+    `${questLabel}.giver.locationTypes contiene un tipo desconocido.`);
+    assert(Array.isArray(quest.grants), `${questLabel}.grants debe ser una lista.`);
+    assert(quest.grants.every(itemId => itemIds.has(itemId)), `${questLabel}.grants contiene un objeto desconocido.`);
+    assertPositiveInteger(quest.maxTurns, `${questLabel}.maxTurns`);
+
+    assertFields(quest.reward, ['score', 'credits'], `${questLabel}.reward`);
+    assert(Number.isSafeInteger(quest.reward.score) && quest.reward.score >= range[0] && quest.reward.score <= range[1],
+      `${questLabel}.reward.score debe estar dentro del rango tier ${quest.tier}.`);
+    assert(Number.isSafeInteger(quest.reward.credits) && quest.reward.credits >= 0,
+      `${questLabel}.reward.credits debe ser un entero no negativo.`);
+
+    assertFields(quest.penalty, ['score', 'credits', 'health'], `${questLabel}.penalty`);
+    for (const field of ['score', 'credits', 'health']) {
+      assert(Number.isSafeInteger(quest.penalty[field]) && quest.penalty[field] >= 0,
+        `${questLabel}.penalty.${field} debe ser un entero no negativo.`);
+    }
+
+    assert(quest.targets && typeof quest.targets === 'object' && !Array.isArray(quest.targets),
+      `${questLabel}.targets debe ser un objeto.`);
+    for (const [targetId, target] of Object.entries(quest.targets)) {
+      const targetLabel = `${questLabel}.targets.${targetId}`;
+      assertFields(target, ['locationTypes', 'system'], targetLabel);
+      assert(Array.isArray(target.locationTypes) && target.locationTypes.length > 0
+        && target.locationTypes.every(type => knownLocationTypes.has(type)),
+      `${targetLabel}.locationTypes contiene un tipo desconocido.`);
+      assert(['same', 'different', 'any'].includes(target.system),
+        `${targetLabel}.system no es válido.`);
+    }
+
+    assert(Array.isArray(quest.steps) && quest.steps.length > 0, `${questLabel}.steps debe ser una lista no vacía.`);
+    const stepIds = new Set();
+    for (const [stepIndex, step] of quest.steps.entries()) {
+      const stepLabel = `${questLabel}.steps[${stepIndex}]`;
+      assertFields(step, ['id', 'hint', 'at', 'interaction', 'requires', 'onSuccess', 'onFailure'], stepLabel);
+      assertString(step.id, `${stepLabel}.id`);
+      assert(!stepIds.has(step.id), `${stepLabel}.id está duplicado en la misión.`);
+      stepIds.add(step.id);
+      assertString(step.hint, `${stepLabel}.hint`);
+      assert(step.at === 'giver' || Object.hasOwn(quest.targets, step.at),
+        `${stepLabel}.at debe ser "giver" o un objetivo declarado.`);
+      assertFields(step.requires, ['items', 'credits'], `${stepLabel}.requires`);
+      assert(Array.isArray(step.requires.items)
+        && step.requires.items.every(itemId => itemIds.has(itemId)),
+      `${stepLabel}.requires.items contiene un objeto desconocido.`);
+      assert(Number.isSafeInteger(step.requires.credits) && step.requires.credits >= 0,
+        `${stepLabel}.requires.credits debe ser no negativo.`);
+
+      const interaction = step.interaction;
+      assertFields(interaction, ['type', 'speaker'], `${stepLabel}.interaction`);
+      assert(interactionTypes.has(interaction.type),
+        `${stepLabel}.interaction.type no es válido.`);
+      assertString(interaction.speaker, `${stepLabel}.interaction.speaker`);
+      if (Object.hasOwn(interaction, 'text')) {
+        assertString(interaction.text, `${stepLabel}.interaction.text`);
+      } else {
+        assert(interaction.type === 'puzzle', `${stepLabel}.interaction debe contener texto.`);
+      }
+
+      if (interaction.type === 'puzzle') {
+        assertFields(interaction, ['difficulty'], `${stepLabel}.interaction`);
+        for (const level of ['kid', 'adult']) {
+          assertFields(interaction.difficulty, [level], `${stepLabel}.interaction.difficulty`);
+          const puzzle = interaction.difficulty[level];
+          assertFields(puzzle, ['question', 'choices', 'answer', 'hint'], `${stepLabel}.interaction.difficulty.${level}`);
+          assertString(puzzle.question, `${stepLabel}.interaction.difficulty.${level}.question`);
+          assert(Array.isArray(puzzle.choices) && puzzle.choices.length >= 2
+            && puzzle.choices.every(choice => typeof choice === 'string'),
+          `${stepLabel}.interaction.difficulty.${level}.choices debe contener texto.`);
+          assert(puzzle.choices.includes(puzzle.answer),
+            `${stepLabel}.interaction.difficulty.${level}.answer debe ser una opción.`);
+          assertString(puzzle.hint, `${stepLabel}.interaction.difficulty.${level}.hint`);
+        }
+      } else if (interaction.type === 'choice') {
+        assert(Array.isArray(interaction.options) && interaction.options.length >= 2,
+          `${stepLabel}.interaction.options debe contener al menos dos opciones.`);
+        let correctCount = 0;
+        const optionIds = new Set();
+        for (const [optionIndex, option] of interaction.options.entries()) {
+          const optionLabel = `${stepLabel}.interaction.options[${optionIndex}]`;
+          assertFields(option, ['id', 'label', 'correct'], optionLabel);
+          assertString(option.id, `${optionLabel}.id`);
+          assert(!optionIds.has(option.id), `${optionLabel}.id está duplicado.`);
+          optionIds.add(option.id);
+          assertString(option.label, `${optionLabel}.label`);
+          assert(typeof option.correct === 'boolean', `${optionLabel}.correct debe ser booleano.`);
+          if (option.correct) correctCount += 1;
+        }
+        assert(correctCount === 1,
+          `${stepLabel}.interaction debe tener exactamente una opción correcta.`);
+      } else if (interaction.type === 'defense') {
+        assert(Array.isArray(interaction.options) && interaction.options.length > 0,
+          `${stepLabel}.interaction.options debe ser una lista no vacía.`);
+        for (const [optionIndex, option] of interaction.options.entries()) {
+          const optionLabel = `${stepLabel}.interaction.options[${optionIndex}]`;
+          assertFields(option, ['skill', 'label'], optionLabel);
+          assert(defenseSkills.has(option.skill),
+            `${optionLabel}.skill no es válida.`);
+          assertString(option.label, `${optionLabel}.label`);
+        }
+      }
+
+      for (const outcomeName of ['onSuccess', 'onFailure']) {
+        const outcome = step[outcomeName];
+        const outcomeLabel = `${stepLabel}.${outcomeName}`;
+        assertFields(outcome, ['text', 'effects'], outcomeLabel);
+        assertString(outcome.text, `${outcomeLabel}.text`);
+        assert(Array.isArray(outcome.effects), `${outcomeLabel}.effects debe ser una lista.`);
+        for (const [effectIndex, effect] of outcome.effects.entries()) {
+          const effectLabel = `${outcomeLabel}.effects[${effectIndex}]`;
+          const effectName = effect.type ?? effect.do;
+          assert(effectTypes.has(effectName), `${effectLabel}.type no es válido.`);
+          if (['giveQuestItem', 'takeQuestItem'].includes(effectName)) {
+            const itemId = effect.item ?? effect.itemId;
+            assert(typeof itemId === 'string', `${effectLabel}.item debe ser texto.`);
+            assert(itemIds.has(itemId), `${effectLabel}.item no existe.`);
+          } else {
+            assertFields(effect, ['delta'], effectLabel);
+            assert(Number.isFinite(effect.delta), `${effectLabel}.delta debe ser numérico.`);
+          }
+        }
+      }
+    }
+  }
+  return sideQuests;
+}
+
 export function validateContent(content) {
   const collectionFields = [
     'characters', 'classes', 'missions', 'rooms', 'items',
      'npcs', 'events', 'travelEvents', 'puzzles', 'artifacts', 'clues'
   ];
-  assertFields(content, [...collectionFields, 'config', 'upgrades', 'places', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
+  assertFields(content, [...collectionFields, 'sideQuests', 'config', 'upgrades', 'places', 'adastra_systems', 'adastra_bodies', 'adastra_locations'], 'content');
   for (const field of collectionFields) {
     assert(Array.isArray(content[field]), `${field}.json debe contener una lista.`);
   }
@@ -178,7 +344,7 @@ export function validateContent(content) {
   }
 
   const { config } = content;
-  assertFields(config, ['narration', 'ship', 'services', 'healthServices', 'player', 'scoring', 'travel', 'encounters', 'skillBonus', 'dice'], 'config.json');
+  assertFields(config, ['narration', 'ship', 'services', 'healthServices', 'player', 'scoring', 'travel', 'encounters', 'sideQuests', 'skillBonus', 'dice'], 'config.json');
   assert(['male', 'female', 'off'].includes(config.narration),
     'config.json.narration debe ser "male", "female" u "off".');
   const shipNumbers = ['hull', 'hullMax', 'fuel', 'fuelMax', 'engineLevel', 'credits', 'cargoSlots'];
@@ -293,6 +459,21 @@ export function validateContent(content) {
     assert(Number.isInteger(config.scanner[field]) && config.scanner[field] >= 1
       && config.scanner[field] <= content.upgrades.scanner.length,
     `config.json.scanner.${field} debe ser un nivel de escáner existente.`);
+  }
+  assertFields(config.sideQuests, ['enabled', 'count', 'maxActivePerPlayer', 'retryCooldownTurns', 'tiers'], 'config.json.sideQuests');
+  assert(typeof config.sideQuests.enabled === 'boolean', 'config.json.sideQuests.enabled debe ser booleano.');
+  for (const field of ['count', 'maxActivePerPlayer', 'retryCooldownTurns']) {
+    assert(Number.isSafeInteger(config.sideQuests[field]) && config.sideQuests[field] >= 0,
+      `config.json.sideQuests.${field} debe ser un entero no negativo.`);
+  }
+  assert(config.sideQuests.count > 0 && config.sideQuests.maxActivePerPlayer > 0,
+    'config.json.sideQuests.count y maxActivePerPlayer deben ser positivos.');
+  assertFields(config.sideQuests.tiers, ['easy', 'medium', 'hard'], 'config.json.sideQuests.tiers');
+  for (const tier of ['easy', 'medium', 'hard']) {
+    const range = config.sideQuests.tiers[tier];
+    assert(Array.isArray(range) && range.length === 2
+      && range.every(Number.isSafeInteger) && range[0] >= 0 && range[0] <= range[1],
+    `config.json.sideQuests.tiers.${tier} debe ser un rango válido.`);
   }
   assertFields(config.timeUnits, ['start', 'perTurn', 'max', 'minActionCost', 'costs'], 'config.json.timeUnits');
   for (const key of ['start', 'perTurn', 'max', 'minActionCost']) {
@@ -546,6 +727,7 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
     }
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {
+      if (label === 'content' && key === 'sideQuests') continue;
       if (['effects', 'onSolved', 'onAssist'].includes(key) && Array.isArray(child)) {
         validateEffectList(child, `${label}.${key}`);
       }
@@ -556,7 +738,32 @@ assert(Array.isArray(room.options), `${label}.options debe ser una lista.`);
     }
   }
   validateVocabulary(content, 'content');
+  validateSideQuests(content);
   return content;
+}
+
+function normalizeSideQuests(sideQuests) {
+  for (const quest of sideQuests.quests) {
+    quest.rewardEffects = [
+      { do: 'score', delta: quest.reward.score },
+      { do: 'credits', delta: quest.reward.credits }
+    ];
+    quest.penaltyEffects = [
+      { do: 'score', delta: -quest.penalty.score },
+      { do: 'credits', delta: -quest.penalty.credits },
+      { do: 'health', delta: -quest.penalty.health }
+    ];
+    for (const step of quest.steps) {
+      for (const outcomeName of ['onSuccess', 'onFailure']) {
+        step[outcomeName].effects = step[outcomeName].effects.map(effect => {
+          if (effect.type === 'giveQuestItem') return { do: 'giveQuestItem', itemId: effect.item };
+          if (effect.type === 'takeQuestItem') return { do: 'takeQuestItem', itemId: effect.item };
+          return { do: effect.type, delta: effect.delta };
+        });
+      }
+    }
+  }
+  return sideQuests;
 }
 
 export function loadContent(directory = dataDirectory) {
@@ -571,7 +778,14 @@ export function loadContent(directory = dataDirectory) {
     }
     content[name] = parsed;
   }
+  try {
+    const sideQuestsPath = path.join(directory, 'side_quests.json');
+    content.sideQuests = JSON.parse(readFileSync(sideQuestsPath, 'utf8'));
+  } catch (error) {
+    throw new Error(`No se pudo cargar ${path.basename(directory)}\\side_quests.json: ${error.message}`, { cause: error });
+  }
   validateContent(content);
+  normalizeSideQuests(content.sideQuests);
   return deepFreeze(content);
 }
 

@@ -18,6 +18,8 @@ const buttonActions = {
   open_upgrades: { type: 'OPEN_UPGRADES' },
   close_upgrades: { type: 'CLOSE_UPGRADES' },
   help_friend: { type: 'HELP_FRIEND' },
+  accept_side_quest: { type: 'ACCEPT_SIDE_QUEST' },
+  reject_side_quest: { type: 'REJECT_SIDE_QUEST' },
   ask_pieces: { type: 'ASK_INFORMANT', topic: 'pieces' },
   ask_place: { type: 'ASK_INFORMANT', topic: 'place' },
   skill_ingenio: { type: 'ROOM_ACTION', skill: 'ingenio' },

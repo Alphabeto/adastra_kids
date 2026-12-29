@@ -11,6 +11,7 @@ import { buildPadView, buildScreenView } from './game/views.js';
 import { resolvePadAction } from './game/actions.js';
 import { generateGalaxy } from './game/galaxy.js';
 import { assignKeyEvents } from './game/encounters.js';
+import { assignSideQuests } from './game/side-quests.js';
 import { loadSave, writeSave } from './game/save.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -104,6 +105,12 @@ io.on('connection', socket => {
     publishViews();
   });
 
+  socket.on('screen:debug:sideQuest:offer', questId => {
+    if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof questId !== 'string') return;
+    gameState = reduce(gameState, { type: 'DEBUG_FORCE_SIDE_QUEST_OFFER', questId }, content);
+    publishViews();
+  });
+
   socket.on('screen:debug:regenerate', seed => {
     if (!socket.rooms.has('screen') || !socket.debugEnabled || typeof seed !== 'string' || !seed.trim()) return;
     const length = gameState.length || 'normal';
@@ -115,6 +122,11 @@ io.on('connection', socket => {
       seed: seed.trim(),
       galaxy,
       keyEventAssignments: assignKeyEvents(seed.trim(), galaxy, content),
+      sideQuestAssignments: assignSideQuests(seed.trim(), galaxy, content),
+      sideQuestNotice: null,
+      activeSideQuest: null,
+      sideQuestItems: [],
+      retryCooldowns: {},
       collectedArtifacts: [],
       resolvedKeyEvents: [],
       revealedClues: [],

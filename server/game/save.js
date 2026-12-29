@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { capturePlayerState, SAVE_SCHEMA_VERSION, sendPlayerHomeForRecovery } from './state.js';
 import { assignKeyEvents } from './encounters.js';
+import { assignSideQuests, ensureSideQuests } from './side-quests.js';
 
 export { SAVE_SCHEMA_VERSION };
 export const OLD_SAVE_MESSAGE = 'La partida guardada es de una versión anterior. Empezamos una nueva.';
@@ -258,17 +259,51 @@ export function loadSave(filePath, createInitialState, content) {
   if (!existsSync(filePath)) return createInitialState(content);
   try {
     const save = JSON.parse(readFileSync(filePath, 'utf8'));
-    if (save?.schemaVersion === SAVE_SCHEMA_VERSION) return migrateArtifactIds(restoreStarVisits(save), content);
+    if (save?.schemaVersion === SAVE_SCHEMA_VERSION) {
+      return ensureSideQuests(migrateArtifactIds(restoreStarVisits(save), content), content);
+    }
+    if (save?.schemaVersion === 15) {
+      const upgraded = {
+        ...save,
+        schemaVersion: SAVE_SCHEMA_VERSION,
+        sideQuestAssignments: save.galaxy
+          ? assignSideQuests(save.seed, save.galaxy, content)
+          : []
+      };
+      return ensureSideQuests(migrateArtifactIds(restoreStarVisits(upgraded), content), content);
+    }
     if (save?.schemaVersion === 14) {
-      return migrateArtifactIds(restoreStarVisits(migrateSetup(save)), content);
+      const upgraded = migrateArtifactIds(restoreStarVisits(migrateSetup(save)), content);
+      const withAssignments = {
+        ...upgraded,
+        sideQuestAssignments: upgraded.galaxy
+          ? assignSideQuests(upgraded.seed, upgraded.galaxy, content)
+          : []
+      };
+      const ensured = ensureSideQuests({ ...withAssignments, schemaVersion: SAVE_SCHEMA_VERSION }, content);
+      return ensured;
     }
     if (save?.schemaVersion === 13) {
-      return migrateArtifactIds(restoreStarVisits(migrateSetup(migratePlayers(save))), content);
+      const upgraded = migrateArtifactIds(restoreStarVisits(migrateSetup(migratePlayers(save))), content);
+      const withAssignments = {
+        ...upgraded,
+        sideQuestAssignments: upgraded.galaxy
+          ? assignSideQuests(upgraded.seed, upgraded.galaxy, content)
+          : []
+      };
+      return ensureSideQuests({ ...withAssignments, schemaVersion: SAVE_SCHEMA_VERSION }, content);
     }
     const migrated = migrateSave(migrateShip(save, content), content);
     if (migrated) {
       const withHealth = save.schemaVersion >= 8 ? migrated : migrateHealth(migrated, content);
-      return migrateArtifactIds(migrateScoringHistory(restoreStarVisits(migrateSetup(migratePlayers({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 })))), content);
+      const upgraded = migrateArtifactIds(migrateScoringHistory(restoreStarVisits(migrateSetup(migratePlayers({ ...withHealth, jumpCounter: withHealth.jumpCounter ?? 0 })))), content);
+      const withAssignments = {
+        ...upgraded,
+        sideQuestAssignments: upgraded.galaxy
+          ? assignSideQuests(upgraded.seed, upgraded.galaxy, content)
+          : []
+      };
+      return ensureSideQuests({ ...withAssignments, schemaVersion: SAVE_SCHEMA_VERSION }, content);
     }
     return { ...createInitialState(content), saveMessage: OLD_SAVE_MESSAGE };
   } catch {

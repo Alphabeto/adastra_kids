@@ -100,3 +100,54 @@ test('route overview displays only visited star labels and restores focused labe
     globalThis.document = previousDocument;
   }
 });
+
+test('quest markers appear on unselected systems, planets and locations and disappear when removed', () => {
+  const previousDocument = globalThis.document;
+  const elements = [];
+  globalThis.document = {
+    createElement() {
+      const classes = new Set();
+      return {
+        dataset: {}, style: {},
+        classList: {
+          toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+          contains(name) { return classes.has(name); }
+        },
+        remove() {}
+      };
+    }
+  };
+  try {
+    const galaxy = { systems: [{
+      id: 1, name: 'Origen', planets: [{ id: 2, name: 'Planeta', locations: [{ id: 3, name: 'Lugar' }] }]
+    }] };
+    const labels = createLabels({ append(element) { elements.push(element); } }, galaxy);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.z = 5;
+    camera.updateMatrixWorld();
+    const stars = new Map([[1, new THREE.Object3D()]]);
+    const planets = new Map([[2, new THREE.Object3D()]]);
+    const locations = new Map([[3, new THREE.Object3D()]]);
+    const artifacts = { found: { systemIds: [], planetIds: [], locationIds: [] }, hinted: { planetIds: [], locationIds: [] } };
+    const exploration = { systemIds: [], planetIds: [], locationIds: [] };
+    const questMarkers = [
+      { type: 'available', title: 'Oferta', systemId: 1, planetId: 2, locationId: 3 },
+      { type: 'target', title: 'Objetivo', systemId: 1, planetId: 2, locationId: 3 }
+    ];
+    const update = markers => labels.update(camera, stars, planets, locations, [], artifacts, [], exploration, 800, 600, markers);
+    for (const level of ['system', 'planet', 'location']) {
+      labels.setSelection(level, null, null, null);
+      update(questMarkers);
+      const visible = elements.filter(element => element.className === 'quest-map-markers' && !element.hidden);
+      assert.equal(visible.length, 1);
+      assert.equal(visible[0].textContent, '!◆');
+      assert.match(visible[0].title, /Disponible: Oferta/);
+      assert.match(visible[0].title, /Objetivo: Objetivo/);
+    }
+    update([]);
+    assert.ok(elements.filter(element => element.className === 'quest-map-markers').every(element => element.hidden));
+    labels.dispose();
+  } finally {
+    globalThis.document = previousDocument;
+  }
+});

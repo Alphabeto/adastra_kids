@@ -283,6 +283,14 @@ function updateLocationScreen(view) {
       icon.src = place.icon;
       icon.alt = '';
       marker.append(icon);
+      if (place.questMarkers?.length) {
+        const questBadge = document.createElement('span');
+        questBadge.className = 'site-quest';
+        questBadge.textContent = `${place.questMarkers.some(quest => quest.type === 'available') ? '!' : ''}${place.questMarkers.some(quest => quest.type === 'target') ? '◆' : ''}`;
+        questBadge.setAttribute('aria-label', place.questMarkers.map(quest =>
+          `${quest.type === 'available' ? 'Misión disponible' : 'Objetivo de misión'}: ${quest.title}`).join(' · '));
+        marker.append(questBadge);
+      }
       if (place.badge) {
         const badge = document.createElement('span');
         badge.className = 'site-occupant';
@@ -441,6 +449,9 @@ document.querySelector('#debugAddItem').addEventListener('click', () => {
 document.querySelector('#debugRemoveItem').addEventListener('click', () => {
   socket.emit('screen:debug:item:remove', document.querySelector('#debugItemId').value);
 });
+document.querySelector('#debugForceSideQuest').addEventListener('click', () => {
+  socket.emit('screen:debug:sideQuest:offer', document.querySelector('#debugSideQuestId').value);
+});
 qualitySelect.addEventListener('change', () => director?.setRenderQuality(qualitySelect.value));
 
 function setDebugEnabled(enabled) {
@@ -513,6 +524,11 @@ socket.on('screen:view', view => {
   previousStage = view.stage;
   const previousView = currentView;
   currentView = view;
+  const questBanner = document.querySelector('#questProgressBanner');
+  questBanner.hidden = !view.sideQuest;
+  questBanner.textContent = view.sideQuest
+    ? `${view.sideQuest.title} · ${view.sideQuest.completed}/${view.sideQuest.total} · ${view.sideQuest.turnsRemaining} turnos. ${view.sideQuest.hint}`
+    : '';
   const warning = document.querySelector('#travelWarning');
   const nextWarningKey = view.travelWarning ? `${view.activePlayer?.name}:${view.travelWarning.id}` : null;
   if (nextWarningKey !== warningKey) {
@@ -528,14 +544,24 @@ socket.on('screen:view', view => {
   updateLocationScreen(view);
   const journal = document.querySelector('#clueJournal');
   const clues = view.clueJournal || [];
-  journal.hidden = !['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(view.stage) || !clues.length;
-  document.querySelector('#clueJournalList').replaceChildren(...clues.map(clue => {
+  journal.hidden = !['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP'].includes(view.stage)
+    || (!clues.length && !view.sideQuest);
+  const entries = clues.map(clue => {
     const item = document.createElement('li');
     const name = document.createElement('strong');
     name.textContent = `${clue.artifact}: `;
     item.append(name, document.createTextNode(clue.destination));
     return item;
-  }));
+  });
+  if (view.sideQuest) {
+    const quest = view.sideQuest;
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = `${quest.title}: `;
+    item.append(name, document.createTextNode(`${quest.hint} Pasos: ${quest.completed}/${quest.total}. Turnos: ${quest.turnsRemaining}. Recompensa: ${quest.reward.score} puntos y ${quest.reward.credits} créditos. Penalización: ${quest.penalty.score} puntos, ${quest.penalty.credits} créditos y ${quest.penalty.health} de salud.`));
+    entries.push(item);
+  }
+  document.querySelector('#clueJournalList').replaceChildren(...entries);
   document.querySelector('#health').textContent = `${view.status.health}/${view.status.maxHealth}`;
   const healthMeter = document.querySelector('#healthMeter');
   const healthMax = view.status.maxHealth > 0 ? view.status.maxHealth : 100;
@@ -641,6 +667,23 @@ socket.on('screen:view', view => {
 socket.on('debug:view', ({ state, padView }) => {
   document.querySelector('#debugState').textContent = JSON.stringify(state, null, 2);
   document.querySelector('#debugPadView').textContent = JSON.stringify(padView, null, 2);
+  document.querySelector('#debugSideQuests').textContent = JSON.stringify({
+    assignments: state.sideQuestAssignments || [],
+    active: state.activeSideQuest || null,
+    items: state.sideQuestItems || [],
+    cooldowns: state.retryCooldowns || {}
+  }, null, 2);
+  const questSelect = document.querySelector('#debugSideQuestId');
+  const previousQuestId = questSelect.value;
+  const availableQuests = (state.sideQuestAssignments || []).filter(entry => entry.status === 'available');
+  questSelect.replaceChildren(...availableQuests.map(entry => {
+    const option = document.createElement('option');
+    option.value = entry.questId;
+    option.textContent = entry.questId;
+    return option;
+  }));
+  if (availableQuests.some(entry => entry.questId === previousQuestId)) questSelect.value = previousQuestId;
+  document.querySelector('#debugForceSideQuest').disabled = availableQuests.length === 0;
   document.querySelector('#debugSite').textContent = JSON.stringify(state.site && {
     focusPlaceId: state.site.focusPlaceId,
     currentPlaceId: state.site.currentPlaceId,

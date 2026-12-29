@@ -6,11 +6,13 @@ const playerResources = document.querySelector('#playerResources');
 const playerName = document.querySelector('#playerName');
 const characterSummary = document.querySelector('#characterSummary');
 const shipSummary = document.querySelector('#shipSummary');
+const questSummary = document.querySelector('#questSummary');
 const headerShipImage = document.querySelector('#headerShipImage');
 const headerCharacterImage = document.querySelector('#headerCharacterImage');
 const characterClose = document.querySelector('#characterClose');
 const characterPage = document.querySelector('#characterPage');
 const shipPage = document.querySelector('#shipPage');
+const questPage = document.querySelector('#questPage');
 const shipStats = document.querySelector('#shipStats');
 const detailShipImage = document.querySelector('#detailShipImage');
 const detailCharacterImage = document.querySelector('#detailCharacterImage');
@@ -22,6 +24,7 @@ const headerPoints = document.querySelector('#headerPoints');
 const headerPointsValue = headerPoints.querySelector('strong');
 const headerCreditsValue = document.querySelector('#headerCredits').querySelector('strong');
 let showingDetails = null;
+let currentQuest = null;
 let socket;
 let showingStarPath = false;
 status.setAttribute('role', 'status');
@@ -32,14 +35,37 @@ function showDetails(page) {
   const show = Boolean(page);
   characterPage.hidden = page !== 'character';
   shipPage.hidden = page !== 'ship';
+  questPage.hidden = page !== 'quest';
   playerResources.hidden = show;
   status.hidden = show;
   controlsContainer.hidden = show;
   characterSummary.hidden = show;
   shipSummary.hidden = show;
+  questSummary.hidden = show || !currentQuest;
   characterClose.hidden = !show;
   characterSummary.setAttribute('aria-expanded', String(page === 'character'));
   shipSummary.setAttribute('aria-expanded', String(page === 'ship'));
+  questSummary.setAttribute('aria-expanded', String(page === 'quest'));
+}
+
+function renderQuest(quest) {
+  currentQuest = quest;
+  if (!quest && showingDetails === 'quest') showDetails(null);
+  questSummary.hidden = Boolean(showingDetails) || !quest;
+  document.querySelector('#questTitle').textContent = quest?.title || '';
+  document.querySelector('#questHint').textContent = quest?.hint || '';
+  document.querySelector('#questProgress').textContent = quest
+    ? `Pasos: ${quest.completed}/${quest.total} · Turnos restantes: ${quest.turnsRemaining}` : '';
+  document.querySelector('#questClues').replaceChildren(...(quest?.clues || []).map(clue => {
+    const item = document.createElement('li');
+    item.textContent = `${clue.hint} ${clue.text}`;
+    return item;
+  }));
+  document.querySelector('#questItems').textContent = quest?.items.length ? quest.items.join(', ') : 'Ninguno';
+  document.querySelector('#questReward').textContent = quest
+    ? `Recompensa: ${quest.reward.score} puntos y ${quest.reward.credits} créditos.` : '';
+  document.querySelector('#questPenalty').textContent = quest
+    ? `Penalización: ${quest.penalty.score} puntos, ${quest.penalty.credits} créditos y ${quest.penalty.health} de salud.` : '';
 }
 
 function renderCharacter(character) {
@@ -179,6 +205,10 @@ shipSummary.addEventListener('click', () => {
   dismissStarPath();
   showDetails('ship');
 });
+questSummary.addEventListener('click', () => {
+  dismissStarPath();
+  if (currentQuest) showDetails('quest');
+});
 characterClose.addEventListener('click', () => {
   dismissStarPath();
   showDetails(null);
@@ -234,6 +264,7 @@ if (typeof window.io !== 'function') {
     renderPlayerResources(view.resources);
     renderShip(view.resources);
     renderCharacter(view.character);
+    renderQuest(view.sideQuest || null);
     showingStarPath = Boolean(view.controls?.find(control => control.id === 'mapNavigation')?.showStarPath);
     renderControls(controlsContainer, view.controls || [], (controlId, value) => {
       socket.emit('pad:action', {

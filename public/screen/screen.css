@@ -22,6 +22,8 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .map-label.explored, .map-label.explored.selected { color: #aeb5bf; text-shadow: 0 1px 3px #000; }
 .player-markers { position: absolute; left: 0; top: 0; display: flex; flex-direction: row; gap: 4px; pointer-events: none; }
 .player-markers[hidden] { display: none; }
+.quest-map-markers { position: absolute; left: 0; top: 0; color: #ffd166; font-size: 24px; font-weight: 900; text-shadow: 0 0 8px #000, 0 0 12px #f4a11a; pointer-events: none; }
+.quest-map-markers[hidden] { display: none; }
 .player-marker { width: 28px; height: 28px; border: 3px solid var(--player-color, #fff); border-radius: 50%; background: #020e1b; object-fit: cover; box-shadow: 0 0 8px var(--player-color, #fff), 0 1px 3px #000; }
 #spaceContainer.hyperspace::after { content: ""; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: jump-flash var(--hyperspace-duration, 2.5s) ease-out forwards; }
 @keyframes jump-flash { 0%, 62% { opacity: 0; } 68% { opacity: .8; } 100% { opacity: 0; } }
@@ -77,6 +79,7 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .site-place.clue img { border-color: #b8f5c8; filter: none; opacity: 1; }
 .site-discovery { position: absolute; right: -9%; bottom: -9%; display: grid; width: 38%; aspect-ratio: 1; place-items: center; border-radius: 50%; background: #071b2c; color: #3ddc84; font-size: clamp(20px, 2.4vw, 38px); line-height: 1; text-shadow: 0 0 8px currentColor; }
 .site-occupant { position: absolute; right: -9%; bottom: -9%; display: grid; width: 45%; aspect-ratio: 1; place-items: center; border: 1px solid #8ce7f0; border-radius: 50%; background: #071b2c; font-size: clamp(16px, 1.8vw, 28px); line-height: 1; }
+.site-quest { position: absolute; left: -12%; top: -15%; padding: 2px 6px; border-radius: 50%; background: #071b2c; color: #ffd166; font-weight: 900; font-size: clamp(17px, 1.8vw, 26px); text-shadow: 0 0 8px #ffb52e; }
 .site-place.clue .site-discovery { color: #b8f5c8; }
 @keyframes site-pulse { 0% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
 .site-player { position: absolute; z-index: 2; width: clamp(36px, 3.2vw, 54px); height: clamp(36px, 3.2vw, 54px); transform: translate(10%, -120%); transition: left .5s ease, top .5s ease; }
@@ -121,6 +124,8 @@ main { position: relative; min-height: 100%; display: grid; grid-template-rows: 
 .encounter-overlay.artifact-found .encounter-image { height: clamp(200px, 50vh, 800px); background: transparent; filter: drop-shadow(0 0 25px #ffe4a088); }
 .encounter-overlay.artifact-found .encounter-title { color: #ffe4a0; text-shadow: 0 0 18px #ffa64f99; }
 .clue-journal { position: absolute; z-index: 2; left: 20px; bottom: 20px; max-width: min(440px, 42vw); padding: 12px 16px; border-left: 2px solid #b8f5c8; background: #07111be8; text-align: left; box-shadow: 0 0 22px #0008; }
+.quest-progress-banner { position: absolute; z-index: 2; top: 12px; right: 12px; max-width: min(380px, 38vw); padding: 8px 12px; border-left: 2px solid #ffd166; background: #07111be8; color: #fff1bd; text-align: left; font-size: clamp(12px, 1vw, 16px); }
+.quest-progress-banner[hidden] { display: none; }
 .clue-journal[hidden] { display: none; }
 .clue-journal h2 { margin: 0 0 6px; color: #b8f5c8; font-size: 12px; letter-spacing: .12em; }
 .clue-journal ul { margin: 0; padding: 0; list-style: none; font-size: clamp(12px, 1.1vw, 16px); line-height: 1.45; }

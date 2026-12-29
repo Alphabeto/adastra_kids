@@ -20,6 +20,7 @@
         <button id="shipSummary" class="ship-summary" type="button" aria-label="Ver detalles de la nave" aria-expanded="false">
           <img id="headerShipImage" alt="">
         </button>
+        <button id="questSummary" class="quest-summary" type="button" aria-label="Ver misión secundaria" aria-expanded="false" hidden>Misión</button>
       </div>
       <div class="header-actions">
         <span id="headerCredits" class="header-points header-credits" aria-label="Créditos" aria-live="polite">
@@ -52,6 +53,17 @@
         <h1>Tu nave</h1>
       </div>
       <div id="shipStats" class="ship-stats"></div>
+    </section>
+    <section id="questPage" aria-label="Misión secundaria" hidden>
+      <h1 id="questTitle"></h1>
+      <p id="questHint"></p>
+      <p id="questProgress"></p>
+      <h2>Pistas anteriores</h2>
+      <ul id="questClues"></ul>
+      <h2>Objetos de misión</h2>
+      <p id="questItems"></p>
+      <p id="questReward"></p>
+      <p id="questPenalty"></p>
     </section>
   </main>
   <script src="/socket.io/socket.io.js"></script>

@@ -57,6 +57,7 @@ export function createLabels(container, galaxy) {
   }
 
   const markerRows = new Map();
+  const questRows = new Map();
   function getMarkerRow(key) {
     let row = markerRows.get(key);
     if (!row) {
@@ -97,7 +98,7 @@ export function createLabels(container, galaxy) {
       : `translate(-50%, 0) translate(${anchor.x}px, ${anchor.y + 18}px)`;
   }
 
-  function update(camera, stars, planets, locations, visitedIds, artifactMarkers, playerMarkers, exploration, width, height) {
+  function update(camera, stars, planets, locations, visitedIds, artifactMarkers, playerMarkers, exploration, width, height, questMarkers = []) {
     function project(object, verticalOffset, horizontalOffset = 0, localOffset = false) {
       if (!object) return null;
       const position = object.getWorldPosition(new THREE.Vector3());
@@ -132,6 +133,26 @@ export function createLabels(container, galaxy) {
         : null;
       return [anchor, players];
     };
+    const placeQuests = (level, field, id, object, offset, horizontalOffset = 0, localOffset = false) => {
+      const key = `${level}:${id}`;
+      const quests = currentLevel === level ? questMarkers.filter(marker => marker[field] === id) : [];
+      const anchor = quests.length ? project(object, offset, horizontalOffset, localOffset) : null;
+      let row = questRows.get(key);
+      if (!anchor) {
+        if (row) row.hidden = true;
+        return;
+      }
+      if (!row) {
+        row = document.createElement('div');
+        row.className = 'quest-map-markers';
+        container.append(row);
+        questRows.set(key, row);
+      }
+      row.textContent = `${quests.some(quest => quest.type === 'available') ? '!' : ''}${quests.some(quest => quest.type === 'target') ? '◆' : ''}`;
+      row.title = quests.map(quest => `${quest.type === 'available' ? 'Disponible' : 'Objetivo'}: ${quest.title}`).join(' · ');
+      row.hidden = false;
+      row.style.transform = `translate(-50%, -100%) translate(${anchor.x}px, ${anchor.y - 12}px)`;
+    };
 
     for (const [id, label] of starLabels) {
       label.classList.toggle('artifact-found', artifactMarkers.found.systemIds.includes(id));
@@ -140,6 +161,7 @@ export function createLabels(container, galaxy) {
       place(label, stars.get(id), 0.55);
       const [anchor, players] = markersAt('system', 'systemId', id, stars.get(id), 0.55);
       placeMarkers(`system:${id}`, anchor && { x: anchor.x, y: anchor.y + 10 }, players);
+      placeQuests('system', 'systemId', id, stars.get(id), 0.55);
     }
     for (const [id, label] of planetLabels) {
       const object = planets.get(id);
@@ -151,6 +173,7 @@ export function createLabels(container, galaxy) {
       place(label, object, offset, 0, true);
       const [anchor, players] = markersAt('planet', 'planetId', id, object, offset, 0, true);
       placeMarkers(`planet:${id}`, anchor && { x: anchor.x, y: anchor.y + 10 }, players);
+      placeQuests('planet', 'planetId', id, object, offset, 0, true);
     }
     for (const [id, label] of locationLabels) {
       label.classList.toggle('artifact-found', artifactMarkers.found.locationIds.includes(id));
@@ -158,10 +181,11 @@ export function createLabels(container, galaxy) {
       place(label, locations.get(id), 0, 8);
       const [anchor, players] = markersAt('location', 'locationId', id, locations.get(id), 0, 8);
       placeMarkers(`location:${id}`, anchor, players, 'left');
+      placeQuests('location', 'locationId', id, locations.get(id), 0, 8);
     }
   }
   function dispose() {
-    for (const labels of [starLabels, planetLabels, locationLabels, markerRows]) {
+    for (const labels of [starLabels, planetLabels, locationLabels, markerRows, questRows]) {
       for (const label of labels.values()) label.remove();
       labels.clear();
     }

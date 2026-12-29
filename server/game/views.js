@@ -6,6 +6,7 @@ import { canAfford, getFuelCost, getStarFuelCost, getStarTravelCost, getTravelCo
 import { getClueDestination } from './encounters.js';
 import { getHealthServices, getShipServices } from './services.js';
 import { getNextUpgrades, getOwnedUpgrade, UPGRADE_TRACKS } from './upgrades.js';
+import { formatSideQuestHint, getActiveSideQuestStep, sideQuestHint } from './side-quests.js';
 
 function controlButton(id, label, style = 'primary') {
   return { type: 'button', id, label, style };
@@ -76,8 +77,45 @@ function getPadCharacter(state, content) {
   };
 }
 
+function buildSideQuestView(state, content) {
+  const active = getActiveSideQuestStep(state, content);
+  if (!active) return null;
+  const { quest, assignment } = active;
+  return {
+    title: quest.title,
+    hint: sideQuestHint(state, content, active),
+    completed: assignment.completedSteps.length,
+    total: quest.steps.length,
+    clues: quest.steps.filter(step => assignment.completedSteps.includes(step.id)).map(step => ({
+      hint: formatSideQuestHint(state, assignment, step),
+      text: [step.interaction.text, step.onSuccess.text].filter(Boolean).join(' ')
+    })),
+    turnsRemaining: assignment.turnsRemaining,
+    items: (state.sideQuestItems || []).map(id => {
+      const item = content.sideQuests.items.find(entry => entry.id === id);
+      if (!item) throw new Error(`No se pudo encontrar el objeto secundario ${id}.`);
+      return item.name;
+    }),
+    reward: quest.reward,
+    penalty: quest.penalty
+  };
+}
+
 export function buildPadView(state, content) {
+  return { ...buildPadControlsView(state, content), sideQuest: buildSideQuestView(state, content) };
+}
+
+function buildPadControlsView(state, content) {
   const padCharacter = getPadCharacter(state, content);
+  if (state.sideQuestNotice) {
+    return {
+      turn: padCharacter?.name || 'Equipo',
+      prompt: state.sideQuestNotice.text,
+      character: padCharacter,
+      controls: [controlButton('continue', 'Continuar')],
+      resources: getPlayerResources(state, content)
+    };
+  }
   if (state.recoveryTurns > 0 && !['TRAVEL_RESULT', 'TRAVEL_ADRIFT'].includes(state.stage)) {
     return {
       turn: padCharacter?.name || 'Equipo',
@@ -355,20 +393,27 @@ export function buildPadView(state, content) {
     controls = [{
       type: 'choice',
       id: 'riddle_answer',
-      options: (puzzle?.data.choices || []).map(answer => ({ id: answer, label: answer }))
+      options: state.interaction?.kind === 'sideQuestStep'
+        ? state.interaction.options
+        : (puzzle?.data.choices || []).map(answer => ({ id: answer, label: answer }))
     }];
   } else if (state.stage === 'ROOM_DEFENSE') {
     const skillLabels = { agilidad: 'Esquivar', ingenio: 'Usar un invento', labia: 'Despistar' };
     controls = [{
       type: 'choice',
       id: 'defense',
-      options: content.config.encounters.defenseSkills.map(skill => ({
+      options: state.interaction?.kind === 'sideQuestStep' ? state.interaction.options : content.config.encounters.defenseSkills.map(skill => ({
         id: skill,
         label: skillLabels[skill] || skill
       }))
     }];
   } else if (state.stage === 'ROOM_DIALOGUE') {
-    if (['friend', 'bonusClue'].includes(state.interaction?.kind)) {
+    if (state.interaction?.kind === 'sideQuestOffer') {
+      controls = [
+        controlButton('accept_side_quest', 'Aceptar'),
+        controlButton('reject_side_quest', 'Rechazar', 'secondary')
+      ];
+    } else if (['friend', 'bonusClue'].includes(state.interaction?.kind)) {
       const clue = getInformantClue(state, content, state.interaction.clueId);
       const price = clue ? state.interaction.cluePrice || 0 : 0;
       controls = [
@@ -393,6 +438,11 @@ export function buildPadView(state, content) {
   // }
   if (['ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)) {
     controls = controls.filter(control => control.id !== 'inventory');
+  }
+  if (state.interaction?.kind === 'sideQuestStep') {
+    prompt = [state.interaction.text, state.interaction.hint].filter(Boolean).join(' ');
+  } else if (['GALAXY_MAP', 'PLANET_MAP', 'LOCATION_MAP', 'ROOM_SCENE'].includes(state.stage)) {
+    prompt = [prompt, sideQuestHint(state, content)].filter(Boolean).join(' ');
   }
   return {
     turn: padCharacter ? padCharacter.name : 'Equipo',
@@ -439,6 +489,21 @@ function buildArtifactMarkers(state, content) {
     }
   }
   return markers;
+}
+
+function buildSideQuestMarkers(state, content) {
+  if (!state.galaxy || state.collectedArtifacts.length === content.artifacts.length) return [];
+  const available = (state.sideQuestAssignments || [])
+    .filter(assignment => assignment.status === 'available')
+    .map(assignment => ({
+      type: 'available',
+      title: content.sideQuests.quests.find(quest => quest.id === assignment.questId)?.title || assignment.questId,
+      ...assignment.giver
+    }));
+  const active = getActiveSideQuestStep(state, content);
+  return active ? [...available, {
+    type: 'target', title: active.quest.title, ...active.destination, placeId: active.placeId
+  }] : available;
 }
 
 function buildPlayerMarkers(state, content) {
@@ -492,7 +557,7 @@ function getOccupantBadge(state, content, place) {
   return '👤';
 }
 
-function buildSiteView(state, content, planet, location, activeCharacter) {
+function buildSiteView(state, content, planet, location, activeCharacter, questMarkers) {
   const site = state.site;
   const focused = site.places.find(place => place.id === site.focusPlaceId);
   const discovery = site.discoveries?.[focused?.id];
@@ -527,6 +592,8 @@ function buildSiteView(state, content, planet, location, activeCharacter) {
         id: place.id, x: place.x, y: place.y, icon: place.icon,
         status: site.placeStatus[place.id], selectable: isSelectablePlace(place),
         discovery: site.discoveries?.[place.id] || null,
+        questMarkers: questMarkers.filter(marker => marker.locationId === site.locationId && marker.placeId === place.id)
+          .map(({ type, title }) => ({ type, title })),
         ...(badge ? { badge } : {}),
         ...(place.id === site.focusPlaceId ? {
           name: place.name?.replaceAll('{planet}', planet?.name || '').replaceAll('{location}', location?.name || '')
@@ -573,6 +640,7 @@ export function buildScreenView(state, content, padConnected = false) {
   const planetLocations = planet ? getPlanetLocations(planet) : [];
   const selectedLocation = planetLocations.find(location => location.id === state.selectedLocationId) || null;
   const selectedLocationRecord = content.adastra_locations.find(entry => entry.id === selectedLocation?.id) || null;
+  const questMarkers = buildSideQuestMarkers(state, content);
   const scene = mapStages.includes(state.stage)
     ? {
         name: 'space_nav',
@@ -597,6 +665,7 @@ export function buildScreenView(state, content, padConnected = false) {
           showStarPath: state.stage === 'GALAXY_MAP' && Boolean(state.showStarPath),
           exploration: getExplorationProgress(state),
           artifactMarkers: buildArtifactMarkers(state, content),
+          questMarkers,
           playerMarkers: buildPlayerMarkers(state, content),
           travel: state.travel,
           mission: {
@@ -676,6 +745,7 @@ export function buildScreenView(state, content, padConnected = false) {
       found: (state.collectedArtifacts || []).includes(artifact.id)
     })),
     clueJournal: buildClueJournal(state, content),
+    sideQuest: buildSideQuestView(state, content),
     playerScores: state.characters.map(player => {
       const character = content.characters.find(entry => entry.id === player.characterId);
       return {
@@ -688,7 +758,7 @@ export function buildScreenView(state, content, padConnected = false) {
           : player.gameState?.artifactScore ?? 0
       };
     }).sort((a, b) => b.score - a.score),
-    encounter: ['TRAVEL_CHOICE', 'TRAVEL_RESULT', 'TRAVEL_ADRIFT'].includes(state.stage)
+    encounter: state.sideQuestNotice || (['TRAVEL_CHOICE', 'TRAVEL_RESULT', 'TRAVEL_ADRIFT'].includes(state.stage)
       ? state.stage === 'TRAVEL_CHOICE'
         ? { title: state.interaction?.title, text: state.interaction?.text, visual: state.interaction?.visual, roll: null }
         : { title: state.stage === 'TRAVEL_ADRIFT' ? 'A la deriva' : 'Viaje espacial', text: state.lastResult, roll: state.lastRoll, visual: state.resultVisual || null }
@@ -724,7 +794,7 @@ export function buildScreenView(state, content, padConnected = false) {
               roll: null
             }
           : null
-      : null,
+      : null),
     time: {
       absoluteDay: state.absoluteDay ?? 3546,
       gameDay: state.gameDay ?? 1
@@ -751,7 +821,7 @@ export function buildScreenView(state, content, padConnected = false) {
     site: ['ROOM_SCENE', 'ROOM_RESULT', 'ROOM_DIALOGUE', 'ROOM_RIDDLE', 'ROOM_DEFENSE'].includes(state.stage)
       && state.site?.locationId === state.currentLocationId
       && !state.serviceMenuOpen && !state.healthMenuOpen && !state.upgradeMenuOpen
-      ? buildSiteView(state, content, planet, selectedLocation, activeCharacter)
+      ? buildSiteView(state, content, planet, selectedLocation, activeCharacter, questMarkers)
       : null,
     seed: state.galaxy ? state.seed : '',
     padConnected,

@@ -86,7 +86,8 @@ test('location map renders places, discoveries, other players and updates the sa
     addEventListener() {}
   };
   const listeners = {};
-  const socket = { on(name, callback) { listeners[name] = callback; }, emit() {} };
+  const emitted = [];
+  const socket = { on(name, callback) { listeners[name] = callback; }, emit(...args) { emitted.push(args); } };
   const source = readFileSync(new URL('../public/screen/screen.js', import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '')
     .replace("import('./space/director.js')", 'Promise.resolve(fakeDirector)');
@@ -145,11 +146,24 @@ test('location map renders places, discoveries, other players and updates the sa
   assert.equal(document.querySelector('#siteMap').hidden, false);
   assert.equal(document.querySelector('#encounterOverlay').hidden, false);
   assert.equal(document.querySelector('#encounterTitle').textContent, 'Encuentro');
+  listeners['screen:view']({
+    ...view,
+    site: { ...view.site, places: view.site.places.map(place => place.id === 'one'
+      ? { ...place, questMarkers: [{ type: 'available', title: 'Oferta' }, { type: 'target', title: 'Ruta' }] } : place) }
+  });
+  const questBadge = document.querySelector('#sitePlaces').children[0].children.find(child => child.className === 'site-quest');
+  assert.equal(questBadge.textContent, '!◆');
+  assert.match(questBadge.attributes['aria-label'], /Misión disponible: Oferta/);
   listeners['debug:view']({
-    state: { site: { focusPlaceId: 'one', places: [{ id: 'one', name: 'Lugar' }], placeStatus: {}, occupants: { one: [{ kind: 'service' }] } } },
+    state: { sideQuestAssignments: [{ questId: 'test', status: 'available' }],
+      site: { focusPlaceId: 'one', places: [{ id: 'one', name: 'Lugar' }], placeStatus: {}, occupants: { one: [{ kind: 'service' }] } } },
     padView: { controls: [] }
   });
   assert.match(document.querySelector('#debugSite').textContent, /"kind": "service"/);
+  assert.match(document.querySelector('#debugSideQuests').textContent, /"questId": "test"/);
+  document.querySelector('#debugSideQuestId').value = 'test';
+  document.querySelector('#debugForceSideQuest').listeners.click();
+  assert.deepEqual(emitted.at(-1), ['screen:debug:sideQuest:offer', 'test']);
 });
 
 test('opening narration plays once per game with a late-loaded Spanish voice and can be retried', () => {
@@ -361,6 +375,14 @@ test('dialogues speak once per displayed text, prefer Spanish male voices, and s
   assert.equal(spoken[6].voice, undefined);
   assert.equal(spoken[6].lang, 'es-ES');
   assert.equal(spoken[6].pitch, 0.8);
+  listeners['screen:view']({
+    ...title, stage: 'GALAXY_MAP',
+    encounter: { title: 'Misión secundaria', text: 'La misión ha caducado.', roll: null }
+  });
+  assert.equal(document.querySelector('#encounterOverlay').hidden, false);
+  assert.equal(spoken[7].text, 'La misión ha caducado.');
+  listeners['screen:view'](dialogue);
+  assert.equal(spoken[8].text, dialogue.encounter.text);
 });
 
 test('roll result and narration wait for the scan and follow the latest encounter', () => {

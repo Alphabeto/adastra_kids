@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-export const SAVE_SCHEMA_VERSION = 15;
+export const SAVE_SCHEMA_VERSION = 16;
 
 const playerStateFields = [
   'stage',
@@ -58,7 +58,10 @@ const playerStateFields = [
   'lastRoll',
   'travelWarning',
   'travelWarningId',
-  'position'
+  'position',
+  'sideQuestItems',
+  'activeSideQuest',
+  'retryCooldowns'
 ];
 
 export function capturePlayerState(state) {
@@ -116,6 +119,9 @@ export function activatePlayer(state, playerId) {
     travelWarningId: player.gameState.travelWarningId ?? 0,
     recoveryTurns: player.gameState.recoveryTurns ?? 0,
     recoveryPendingStart: player.gameState.recoveryPendingStart ?? false,
+    sideQuestItems: player.gameState.sideQuestItems ?? [],
+    activeSideQuest: player.gameState.activeSideQuest ?? null,
+    retryCooldowns: player.gameState.retryCooldowns ?? {},
     visitedSitePlaces: player.gameState.visitedSitePlaces ?? [],
     scoredSiteLocations: player.gameState.scoredSiteLocations ?? [],
     activePlayerId: playerId
@@ -282,6 +288,11 @@ export function createInitialState(content, seed = randomUUID()) {
     turnIndex: 0,
     lastResult: '',
     resultVisual: null,
-    resultSecondaryVisual: null
+    resultSecondaryVisual: null,
+    sideQuestAssignments: [],
+    sideQuestItems: [],
+    activeSideQuest: null,
+    retryCooldowns: {},
+    sideQuestNotice: null
   };
 }

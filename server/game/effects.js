@@ -10,6 +10,8 @@ export const EFFECT_NAMES = new Set([
   'score',
   'giveItem',
   'removeItem',
+  'giveQuestItem',
+  'takeQuestItem',
   'setFlag',
   'clearFlag',
   'missionProgress',
@@ -31,6 +33,10 @@ export function validateEffect(effect, label = 'effect') {
     throw new Error(`${label} debe tener el campo "do" como texto.`);
   }
   if (!EFFECT_NAMES.has(effect.do)) throw new Error(`Efecto desconocido "${effect.do}" en ${label}.`);
+  if (['giveQuestItem', 'takeQuestItem'].includes(effect.do)
+    && typeof effect.itemId !== 'string') {
+    throw new Error(`${label}.itemId debe ser texto.`);
+  }
   const healthRange = effect.do === 'health' && (Object.hasOwn(effect, 'minDelta') || Object.hasOwn(effect, 'maxDelta'));
   if (healthRange && (Object.hasOwn(effect, 'delta')
     || !Number.isSafeInteger(effect.minDelta) || !Number.isSafeInteger(effect.maxDelta)
@@ -56,6 +62,7 @@ function cloneState(state) {
     ...state,
     ship: { ...state.ship },
     inventory: [...(state.inventory || [])],
+    sideQuestItems: [...(state.sideQuestItems || [])],
     flags: { ...(state.flags || {}) },
     missionProgress: { ...(state.missionProgress || {}) },
     statuses: { ...(state.statuses || {}) },
@@ -154,6 +161,19 @@ export function applyEffects(state, effects, ctx = {}) {
         if (typeof effect.itemId !== 'string') throw new Error('removeItem.itemId debe ser texto.');
         next.inventory = next.inventory.filter(itemId => itemId !== effect.itemId);
         break;
+      case 'giveQuestItem': {
+        if (typeof effect.itemId !== 'string') throw new Error('giveQuestItem.itemId debe ser texto.');
+        next.sideQuestItems = [...(next.sideQuestItems || [])];
+        if (!next.sideQuestItems.includes(effect.itemId)) next.sideQuestItems.push(effect.itemId);
+        fx.push({ type: 'quest_item_gained', itemId: effect.itemId });
+        break;
+      }
+      case 'takeQuestItem': {
+        if (typeof effect.itemId !== 'string') throw new Error('takeQuestItem.itemId debe ser texto.');
+        next.sideQuestItems = (next.sideQuestItems || []).filter(itemId => itemId !== effect.itemId);
+        fx.push({ type: 'quest_item_removed', itemId: effect.itemId });
+        break;
+      }
       case 'setFlag':
         if (typeof effect.key !== 'string') throw new Error('setFlag.key debe ser texto.');
         next.flags[effect.key] = Object.hasOwn(effect, 'value') ? effect.value : true;

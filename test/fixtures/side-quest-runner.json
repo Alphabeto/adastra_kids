@@ -1,0 +1,87 @@
+{
+  "id": "test_relay",
+  "title": "El relevo de prueba",
+  "tier": "easy",
+  "narration": {
+    "offer": "¿Puedes completar el relevo?",
+    "success": "El relevo está completo.",
+    "failure": "El relevo ha terminado."
+  },
+  "giver": { "locationTypes": ["city", "Orbit"] },
+  "targets": {
+    "station": { "locationTypes": ["city", "forest", "sea", "Orbit"], "system": "same" },
+    "terminal": { "locationTypes": ["city", "forest", "sea", "Orbit"], "system": "same" }
+  },
+  "grants": ["carta_estelar"],
+  "maxTurns": 6,
+  "reward": { "score": 25, "credits": 11 },
+  "penalty": { "score": 10, "credits": 0, "health": 0 },
+  "steps": [
+    {
+      "id": "exchange",
+      "hint": "Lleva la carta a {station}; después vuelve a {giver}.",
+      "at": "station",
+      "interaction": { "type": "dialogue", "speaker": "Enlace", "text": "¿Traes la carta?" },
+      "requires": { "items": ["carta_estelar"], "credits": 15 },
+      "onSuccess": {
+        "text": "Recibes una respuesta.",
+        "effects": [
+          { "type": "credits", "delta": -15 },
+          { "type": "takeQuestItem", "item": "carta_estelar" },
+          { "type": "giveQuestItem", "item": "respuesta" }
+        ]
+      },
+      "onFailure": { "text": "Vuelve luego.", "effects": [] }
+    },
+    {
+      "id": "route",
+      "hint": "Elige la ruta en {station}.",
+      "at": "station",
+      "interaction": {
+        "type": "choice",
+        "speaker": "Guía",
+        "text": "¿Qué ruta escoges?",
+        "options": [
+          { "id": "north", "label": "Norte", "correct": false },
+          { "id": "south", "label": "Sur", "correct": true }
+        ]
+      },
+      "requires": { "items": ["respuesta"], "credits": 0 },
+      "onSuccess": { "text": "Ruta elegida.", "effects": [] },
+      "onFailure": { "text": "Ruta equivocada.", "effects": [{ "type": "credits", "delta": -3 }] }
+    },
+    {
+      "id": "code",
+      "hint": "Descifra el código en {terminal}.",
+      "at": "terminal",
+      "interaction": {
+        "type": "puzzle",
+        "speaker": "Operadora",
+        "difficulty": {
+          "kid": { "question": "Pregunta infantil", "choices": ["uno", "dos"], "answer": "dos", "hint": "Pista infantil" },
+          "adult": { "question": "Pregunta adulta", "choices": ["tres", "cuatro"], "answer": "tres", "hint": "Pista adulta" }
+        }
+      },
+      "requires": { "items": [], "credits": 0 },
+      "onSuccess": { "text": "Código correcto.", "effects": [] },
+      "onFailure": { "text": "Código incorrecto.", "effects": [{ "type": "health", "delta": -2 }] }
+    },
+    {
+      "id": "return",
+      "hint": "Defiende la respuesta en {giver}.",
+      "at": "giver",
+      "interaction": {
+        "type": "defense",
+        "speaker": "Guardián",
+        "text": "Demuestra tu habilidad.",
+        "options": [
+          { "skill": "agilidad", "label": "Saltar" },
+          { "skill": "labia", "label": "Conversar" }
+        ]
+      },
+      "requires": { "items": ["respuesta"], "credits": 0 },
+      "onSuccess": { "text": "Defensa superada.", "effects": [{ "type": "takeQuestItem", "item": "respuesta" }] },
+      "onFailure": { "text": "Defensa fallida.", "effects": [{ "type": "health", "delta": -5 }] }
+    }
+  ]
+}
